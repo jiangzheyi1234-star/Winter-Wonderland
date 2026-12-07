@@ -1,16 +1,19 @@
 # Third-party notices
 
-## Three.js r128
+## Original Christmas Snow Globe scene
 
-- Project: https://github.com/mrdoob/three.js
-- Version: r128
-- Copyright: © 2010-2021 three.js authors
+- Repository: https://github.com/talizen/christmas-snow-globe
+- Pinned revision: `6cdc31ad6b5934070ad3defa957cd719c46580c5`
 - License: MIT
-- Distribution: the Three.js core and the post-processing scripts used by this project are bundled inline in `index.html`.
+- The original project provides the 3D winter village, Christmas tree, animated characters, character walk cycles, couple interactions, entrance animation, rendering and UI code.
+- The GitHub Actions workflow fetches this pinned revision, applies the custom Winter Wonderland configuration and publishes its Vite build.
 
-The MIT License
+The original project's MIT license:
 
-Copyright © 2010-2021 three.js authors
+```text
+MIT License
+
+Copyright (c) Talizen Motion and contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -19,14 +22,14 @@ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
 copies of the Software, and to permit persons to whom the Software is
 furnished to do so, subject to the following conditions:
 
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+```
 
+## Runtime dependencies
+
+The upstream project declares React, React DOM, Three.js and Vite dependencies in its `package.json` and `package-lock.json`. Their respective licenses and notices remain with their packages in the upstream build process.
