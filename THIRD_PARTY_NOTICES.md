@@ -38,9 +38,8 @@ The upstream project declares React, React DOM, Three.js and Vite dependencies i
 
 The GitHub Actions build downloads and bundles the following pinned v1 LOD0 GLB models from [tevy.dev](https://tevy.dev/):
 
-- Decorated Christmas Tree — 38,926 triangles
 - Father Christmas — 27,997 triangles
 - Reindeer — 26,998 triangles (three scene instances)
 - Sleigh — 13,216 triangles
 
-The model assets are dedicated to the public domain under **CC0 1.0 Universal**. Model metadata and license information: https://tevy.dev/models/christmas-tree, https://tevy.dev/models/santa, https://tevy.dev/models/reindeer, https://tevy.dev/models/sleigh. Pinned model downloads use each asset's `/v1/lod0.glb` URL.
+The model assets are dedicated to the public domain under **CC0 1.0 Universal**. Model metadata and license information: https://tevy.dev/models/santa, https://tevy.dev/models/reindeer, https://tevy.dev/models/sleigh. Pinned model downloads use each asset's `/v1/lod0.glb` URL.
