@@ -33,9 +33,9 @@ jobs:
         working-directory: upstream
         run: npm install
 
-      - name: Build production site
+      - name: Build production site for repository subpath
         working-directory: upstream
-        run: npm run build
+        run: npm run build -- --base=/Winter-Wonderland/
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
