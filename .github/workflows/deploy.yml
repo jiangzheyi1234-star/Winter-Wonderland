@@ -105,6 +105,12 @@ jobs:
           ])
 
           edit("src/lib/demos/xmas/xmas.js", [
+              ('gnd: [0.095, 0.11, 0.155], skyAmb: N0.skyAmb.map((c) => c * 1.45)',
+               'gnd: [0.12, 0.17, 0.24], skyAmb: N0.skyAmb.map((c) => c * 1.55)',
+               "cool the moonlit snow bounce"),
+              ('top: 0x070b1e, mid: 0x101a3a, hor: 0x243460, bg: 0x0b1230',
+               'top: 0x07172f, mid: 0x163a67, hor: 0x6a91c8, bg: 0x0d1e3e',
+               "shift the winter sky to icy sapphire"),
               ('i: 2.9, mode: 0, near', 'i: 1.8, mode: 0, near', "reduce tree fill-light intensity"),
               ('k: 1.1, seed: b.seed, ph: b.ph', 'k: 0.6, seed: b.seed, ph: b.ph', "soften colored light pools under the tree"),
               ('[TREE.x, 1.4, TREE.z, 7.5, 4.2, [1, 0.6, 0.3], 0.05], [TREE.x, 3.2, TREE.z, 5.4, 5.2, [1, 0.62, 0.34], 0.045], [TREE.x, TREE.star, TREE.z, 2.2, 2.2, [1, 0.82, 0.5], 0.05]',
@@ -125,7 +131,7 @@ jobs:
               ('star.uni.uK.value = (0.92 + 0.08 * Math.sin(t * 1.7)) * (st.starFlash || 1);',
                'star.uni.uK.value = (0.97 + 0.03 * Math.sin(t * 1.2)) * (st.starFlash || 1);',
                "make the star mesh pulse barely perceptible"),
-              ('{ n: o.flakes || 2600, col: 0x8a97b8 }', '{ n: o.flakes || 1900, col: 0x8a97b8 }', "reduce snow density slightly"),
+              ('{ n: o.flakes || 1900, col: 0x8a97b8 }', '{ n: o.flakes || 2800, col: 0xd6ecff }', "increase icy-white snowfall"),
               ('U.uEmis.value = 4 * st.lightK * tm.lampK;', 'U.uEmis.value = 2.4 * st.lightK * tm.lampK;', "keep emissive gain consistent during the scene")
           ])
 
