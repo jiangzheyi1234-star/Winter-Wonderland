@@ -184,99 +184,98 @@ jobs:
           ])
           PY
 
-      - name: Generate original sweet romantic love theme
+      - name: Add the requested YouTube love song player
         working-directory: upstream
         run: |
-          mkdir -p public/audio src/lib/demos/xmas
-          python3 - <<'PY'
-          import math, wave, struct
-          from pathlib import Path
-          sr=22050; bpm=76; beat=60/bpm; bars=8; duration=bars*4*beat
-          nframes=int(sr*duration); left=[0.0]*nframes; right=[0.0]*nframes
-          def midi(n): return 440.0*(2**((n-69)/12))
-          def tone(freq,start,dur,amp,kind="pluck",pan=0.0):
-              i0=max(0,int(start*sr)); i1=min(nframes,int((start+dur)*sr)); f=freq
-              for i in range(i0,i1):
-                  t=(i-i0)/sr
-                  if kind=="pad":
-                      env=(min(1,t/.42)**1.5)*min(1,max(0,(dur-t)/.55))*amp
-                      val=(math.sin(2*math.pi*f*t)+.24*math.sin(2*math.pi*f*2.003*t)+.10*math.sin(2*math.pi*f*3.01*t))/1.34*env
-                  elif kind=="bass":
-                      env=amp*min(1,t/.08)*math.exp(-t*1.45)
-                      val=(math.sin(2*math.pi*f*t)+.18*math.sin(2*math.pi*f*2*t))*env
-                  else:
-                      env=amp*(1-math.exp(-t*42))*math.exp(-t*3.4)
-                      val=(math.sin(2*math.pi*f*t)+.32*math.sin(2*math.pi*f*2.01*t)+.12*math.sin(2*math.pi*f*3.98*t))/1.44*env
-                  left[i]+=val*math.sqrt((1-pan)*.5); right[i]+=val*math.sqrt((1+pan)*.5)
-          chords=[([48,55,59,64,67],48),([47,54,57,62,67],47),([45,52,55,60,64],45),([41,48,52,57,60],41),([40,47,52,55,60],40),([38,45,50,53,57],38),([43,50,53,57,62],43),([36,43,47,52,55,59],36)]
-          for bar,(notes,root) in enumerate(chords):
-              st=bar*4*beat
-              for j,n in enumerate(notes): tone(midi(n),st,4*beat,.040 if j else .052,"pad",-.18 if j%2 else .18)
-              tone(midi(root-12),st,3.8*beat,.085,"bass",-.08)
-          melody=[(76,0,.85),(79,1,.65),(81,2,.85),(79,3,.72),(74,4,.72),(76,5,.72),(79,6,.85),(76,7,.72),(72,8,.8),(76,9,.8),(81,10,1.15),(79,11.4,.55),(77,12,.78),(76,13,.78),(74,14,.78),(72,15,.78),(76,16,.75),(79,17,.75),(84,18,1.0),(81,19,.8),(77,20,.8),(74,21,.8),(77,22,.8),(81,23,.8),(79,24,.8),(77,25,.8),(74,26,.8),(71,27,.8),(72,28,1.15),(76,29,.85),(79,30,.85),(84,31,1.4)]
-          for idx,(n,bp,length) in enumerate(melody):
-              tone(midi(n),bp*beat,length*beat,.105,"pluck",-.16 if idx%2 else .16)
-              if idx in (2,10,18,31): tone(midi(n+12),bp*beat,length*beat*.72,.022,"pluck",.12)
-          for n,bp in [(67,2.5),(71,6.5),(72,10.5),(69,14.5),(67,18.5),(69,22.5),(71,26.5),(76,30.5)]:
-              tone(midi(n),bp*beat,.38*beat,.025,"pluck",.28)
-          dl,dr=left[:],right[:]
-          for delay,gain,cross in [(int(.19*sr),.17,False),(int(.37*sr),.095,True),(int(.61*sr),.045,False)]:
-              for i in range(nframes-delay):
-                  if cross: left[i+delay]+=dr[i]*gain; right[i+delay]+=dl[i]*gain
-                  else: left[i+delay]+=dl[i]*gain; right[i+delay]+=dr[i]*gain
-          peak=max(max(map(abs,left)),max(map(abs,right)),1e-8); scale=.88/peak; out=bytearray()
-          fi=int(.35*sr); fo=int(.85*sr)
-          for i in range(nframes):
-              fade=min(1,i/max(1,fi),(nframes-i)/max(1,fo))
-              l=max(-.98,min(.98,left[i]*scale*fade)); r=max(-.98,min(.98,right[i]*scale*fade))
-              out.extend(struct.pack("<hh",int(l*32767),int(r*32767)))
-          path=Path("public/audio/romantic-love.wav")
-          with wave.open(str(path),"wb") as wav:
-              wav.setnchannels(2); wav.setsampwidth(2); wav.setframerate(sr); wav.writeframes(out)
-          print(f"Generated original romantic score: {duration:.1f}s")
-          PY
           cat > src/lib/demos/xmas/love-music.js <<'JS'
-          // Original sweet romantic instrumental: celesta-like piano, warm sustained chords and soft stereo echo.
+          // Official YouTube embed for the user's selected song.
+          // Browsers allow muted autoplay; audible playback is enabled by the first user gesture.
           export function makeLoveMusic(root) {
             const button = root.querySelector('[data-k="loveMusic"]');
             if (!button) return;
-            const track = new Audio(import.meta.env.BASE_URL + "audio/romantic-love.wav");
-            track.loop = true;
-            track.preload = "auto";
-            track.volume = 0.72;
-            let playing = false;
-            let started = false;
-            const label = () => {
-              button.textContent = playing ? "♫ 暂停恋曲" : "♫ 甜蜜恋曲";
-              button.classList.toggle("on", playing);
-              button.setAttribute("aria-pressed", String(playing));
+            const videoId = "vEEpj8fTKwY";
+            const card = document.createElement("section");
+            card.className = "xm-love-player";
+            card.setAttribute("aria-label", "甜蜜爱情音乐播放器");
+            card.innerHTML = '<div class="xm-love-player-title"><span>♡ 甜蜜爱情 · 永远爱小张</span><span class="xm-love-player-state">静音预播放</span></div><div class="xm-love-player-frame"></div>';
+            const frame = document.createElement("iframe");
+            frame.title = "用户选择的 YouTube 爱情歌曲";
+            frame.width = "200";
+            frame.height = "200";
+            frame.allow = "autoplay; encrypted-media; picture-in-picture; web-share";
+            frame.referrerPolicy = "strict-origin-when-cross-origin";
+            frame.src = "https://www.youtube.com/embed/" + videoId +
+              "?enablejsapi=1&autoplay=1&mute=1&playsinline=1&controls=1&loop=1&playlist=" + videoId +
+              "&rel=0&origin=" + encodeURIComponent(location.origin);
+            card.querySelector(".xm-love-player-frame").appendChild(frame);
+            root.appendChild(card);
+
+            const style = document.createElement("style");
+            style.textContent = `
+              .xm-root .xm-love-player{position:absolute;z-index:30;right:14px;bottom:14px;width:224px;padding:8px;border:1px solid rgba(245,214,165,.48);border-radius:14px;background:rgba(8,17,35,.78);box-shadow:0 8px 28px rgba(0,0,0,.32);backdrop-filter:blur(12px);color:#ffebc9}
+              .xm-root .xm-love-player-title{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:0 2px 7px;font:11px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+              .xm-root .xm-love-player-state{color:#e9c5d5;font-size:10px;white-space:nowrap}
+              .xm-root .xm-love-player iframe{display:block;width:200px;height:200px;max-width:100%;margin:auto;border:0;border-radius:8px;background:#080d19}
+              .xm-root .xm-love-player button{border-color:rgba(255,225,185,.5)}
+              @media(max-width:520px){.xm-root .xm-love-player{right:8px;bottom:8px;width:216px;padding:6px}.xm-root .xm-love-player iframe{width:200px;height:200px}}
+            `;
+            root.prepend(style);
+
+            let audible = false;
+            const state = card.querySelector(".xm-love-player-state");
+            const send = (func, args = []) => {
+              if (!frame.contentWindow) return;
+              frame.contentWindow.postMessage(JSON.stringify({ event: "command", func, args }), "https://www.youtube.com");
             };
-            async function play() {
-              try {
-                await track.play();
-                playing = true;
-                started = true;
-                label();
-              } catch (error) {
-                button.textContent = "♫ 点击播放恋曲";
-                console.warn("Romantic soundtrack could not start:", error);
+            function enableAudio() {
+              // These commands run synchronously inside the user's click/tap handler.
+              send("playVideo");
+              send("unMute");
+              send("setVolume", [72]);
+              audible = true;
+              state.textContent = "正在播放";
+              button.textContent = "♫ 暂停 / 播放";
+              button.classList.add("on");
+            }
+            function toggleAudio() {
+              if (!audible) {
+                enableAudio();
+              } else {
+                send("pauseVideo");
+                audible = false;
+                state.textContent = "已暂停";
+                button.textContent = "♫ 播放爱情歌曲";
+                button.classList.remove("on");
               }
             }
-            function pause() {
-              track.pause();
-              playing = false;
-              label();
-            }
-            button.addEventListener("click", () => playing ? pause() : play());
+            button.textContent = "♫ 播放爱情歌曲";
+            button.addEventListener("click", toggleAudio);
+            // The original entrance button is already a deliberate user gesture.
             root.querySelector('[data-k="intro"]')?.addEventListener("click", () => {
-              if (!started && !playing) play();
+              if (!audible) enableAudio();
             }, { once: true });
-            window.addEventListener("pagehide", () => { track.pause(); track.removeAttribute("src"); track.load(); }, { once: true });
-            label();
-            return { play, pause };
+            return { play: enableAudio, pause: () => { send("pauseVideo"); audible = false; } };
           }
           JS
 
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("src/lib/demos/xmas/main.js")
+          s=p.read_text(encoding="utf-8")
+          old='import { makeNeon } from "./neon.js";'
+          new=old+'\\nimport { makeLoveMusic } from "./love-music.js";'
+          if s.count(old)!=1: raise SystemExit("Could not uniquely locate makeNeon import")
+          s=s.replace(old,new,1)
+          old='  const sleep = (ms) => new Promise((r) => env.timeout(r, ms));'
+          new=old+'\\n  makeLoveMusic(root);'
+          if s.count(old)!=1: raise SystemExit("Could not uniquely locate scene initialization point")
+          s=s.replace(old,new,1)
+          old='<button data-k="intro" title="I">▶ 入场</button>'
+          new=old+'<button data-k="loveMusic" title="播放用户选择的 YouTube 爱情歌曲">♫ 播放爱情歌曲</button>'
+          if s.count(old)!=1: raise SystemExit("Could not uniquely locate original entrance button")
+          s=s.replace(old,new,1)
+          p.write_text(s,encoding="utf-8")
+          PY
       - name: Install locked dependencies
         working-directory: upstream
         run: npm ci
