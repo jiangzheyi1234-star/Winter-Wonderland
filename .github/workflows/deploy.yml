@@ -28,8 +28,14 @@ jobs:
           cache: npm
           cache-dependency-path: upstream/package-lock.json
 
-      - name: Restore the original two-character snow globe project
-        run: git clone --depth 1 https://github.com/talizen/christmas-snow-globe.git upstream
+      - name: Restore the original two-character snow globe project (pinned source revision)
+        run: |
+          mkdir upstream
+          cd upstream
+          git init
+          git remote add origin https://github.com/talizen/christmas-snow-globe.git
+          git fetch --depth 1 origin 6cdc31ad6b5934070ad3defa957cd719c46580c5
+          git checkout FETCH_HEAD
 
       - name: Apply Winter Wonderland customizations without replacing the original scene
         working-directory: upstream
