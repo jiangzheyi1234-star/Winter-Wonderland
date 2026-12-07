@@ -20,6 +20,15 @@ A customized edition of the original interactive Christmas Snow Globe. This proj
 - Settings panel folded initially to keep the scene unobstructed; reopen it with the **布置** button
 - Opening animation plays automatically on first load
 
+## Romantic YouTube soundtrack
+
+The project embeds the exact YouTube video selected by the user:
+https://www.youtube.com/watch?v=vEEpj8fTKwY
+
+The embedded player starts muted where the browser permits muted autoplay. Audible playback is enabled by the first deliberate user gesture (the entrance button or the "播放爱情歌曲" button), because Chrome, Safari, iOS and WeChat browsers generally block audible autoplay without a user gesture. The YouTube player remains visible and uses YouTube's official embed; playback is subject to the video's embedding availability and regional restrictions.
+
+The tree dedication is **永远爱小张**.
+
 ## Controls
 
 - Desktop: WASD / arrow keys to walk, Shift to run, drag to orbit, wheel to zoom
