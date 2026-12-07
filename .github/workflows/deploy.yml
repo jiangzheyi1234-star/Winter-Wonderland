@@ -256,6 +256,83 @@ jobs:
             return { play: () => button.click() };
           }
           JS
+      - name: Add the romantic letter surprise to gift interactions
+        working-directory: upstream
+        run: |
+          cat > src/lib/demos/xmas/love-letter.js <<'JS'
+          // A one-time romantic letter revealed by the first gift the visitor opens.
+          export function makeLoveLetter(root) {
+            const overlay = document.createElement("div");
+            overlay.className = "xm-love-letter-overlay";
+            overlay.hidden = true;
+            overlay.innerHTML = '<div class="xm-love-letter-backdrop"></div><section class="xm-love-letter-card" role="dialog" aria-modal="true" aria-labelledby="xm-love-letter-title"><button class="xm-love-letter-close" type="button" aria-label="关闭情书">×</button><div class="xm-love-letter-sparkle">✧　♡　✧</div><div class="xm-love-letter-kicker">A LITTLE CHRISTMAS LOVE LETTER</div><h2 id="xm-love-letter-title">给小张：</h2><div class="xm-love-letter-body"><p>你知道吗，<br>你就是我收到过最好的礼物。</p><p>和你在一起以后，<br>连风都是甜的，<br>连下雪的夜晚都像童话。</p><p>如果圣诞老人真的会实现愿望，<br>那我的愿望很简单：</p><p>就是以后每一年，<br>都能继续喜欢你、陪着你、爱着你。</p></div><div class="xm-love-letter-sign">永远爱小张 <span>♥</span></div><div class="xm-love-letter-foot">MERRY CHRISTMAS · WITH ALL MY LOVE</div><div class="xm-love-letter-seal">♡</div></section>';
+            root.appendChild(overlay);
+
+            const style = document.createElement("style");
+            style.textContent = [
+              '.xm-root .xm-love-letter-overlay{position:absolute;inset:0;z-index:80;display:grid;place-items:center;padding:18px;box-sizing:border-box}',
+              '.xm-root .xm-love-letter-overlay[hidden]{display:none}',
+              '.xm-root .xm-love-letter-backdrop{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(19,23,48,.48),rgba(3,8,22,.82));backdrop-filter:blur(7px);animation:xmLoveFade .35s ease both}',
+              '.xm-root .xm-love-letter-card{position:relative;width:min(470px,94vw);max-height:min(82vh,720px);overflow:auto;box-sizing:border-box;padding:34px 34px 30px;border:1px solid rgba(207,160,104,.72);border-radius:8px 8px 18px 18px;background:linear-gradient(145deg,#fff9eb 0%,#f8ecd7 48%,#f4e2ca 100%);color:#654653;box-shadow:0 24px 80px rgba(0,0,0,.48),inset 0 0 0 5px rgba(255,255,255,.38),inset 0 0 34px rgba(188,137,94,.12);text-align:center;transform-origin:50% 8%;animation:xmLoveOpen .72s cubic-bezier(.18,.82,.22,1.12) both}',
+              '.xm-root .xm-love-letter-card:before{content:"";position:absolute;inset:12px;border:1px solid rgba(183,132,91,.28);border-radius:4px;pointer-events:none}',
+              '.xm-root .xm-love-letter-close{position:absolute;z-index:2;right:17px;top:13px;width:30px;height:30px;padding:0;border-radius:50%;border:1px solid rgba(143,88,89,.25);background:rgba(255,255,255,.52);color:#8c5262;font:24px/1 Georgia,serif;text-shadow:none}',
+              '.xm-root .xm-love-letter-sparkle{color:#bd7c88;font:20px Georgia,serif;letter-spacing:5px;margin:0 0 9px}',
+              '.xm-root .xm-love-letter-kicker{font:9px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;letter-spacing:3px;color:#a98468;margin-bottom:17px}',
+              '.xm-root .xm-love-letter-card h2{position:relative;margin:0 0 18px;color:#9a5267;font:italic 27px/1.3 Georgia,"Songti SC","Noto Serif CJK SC",serif;font-weight:500}',
+              '.xm-root .xm-love-letter-body{position:relative;font:15px/1.95 Georgia,"Songti SC","Noto Serif CJK SC","PingFang SC",serif;letter-spacing:.35px;color:#6e5960}',
+              '.xm-root .xm-love-letter-body p{margin:0 0 13px}',
+              '.xm-root .xm-love-letter-sign{position:relative;margin:19px 0 7px;color:#b34f70;font:italic 25px/1.4 "Brush Script MT","STKaiti","KaiTi",cursive;letter-spacing:1px}',
+              '.xm-root .xm-love-letter-sign span{font:17px Georgia,serif;color:#d76e88}',
+              '.xm-root .xm-love-letter-foot{position:relative;color:#b69a82;font:8px/1.6 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:2px}',
+              '.xm-root .xm-love-letter-seal{position:absolute;left:50%;bottom:-18px;transform:translateX(-50%);display:grid;place-items:center;width:39px;height:39px;border:2px solid #b75e72;border-radius:50%;background:radial-gradient(circle at 35% 30%,#e9a5ae,#a94864 72%);color:#fff0e8;font:22px Georgia,serif;box-shadow:0 3px 12px #69384b55}',
+              '@keyframes xmLoveFade{from{opacity:0}to{opacity:1}}',
+              '@keyframes xmLoveOpen{0%{opacity:0;transform:perspective(900px) rotateX(-18deg) translateY(28px) scale(.88)}70%{opacity:1;transform:perspective(900px) rotateX(3deg) translateY(-3px) scale(1.015)}100%{opacity:1;transform:perspective(900px) rotateX(0) translateY(0) scale(1)}}',
+              '@media(max-width:520px){.xm-root .xm-love-letter-overlay{padding:12px}.xm-root .xm-love-letter-card{width:min(420px,96vw);max-height:84vh;padding:29px 23px 26px}.xm-root .xm-love-letter-card h2{font-size:24px}.xm-root .xm-love-letter-body{font-size:14px;line-height:1.9}.xm-root .xm-love-letter-sign{font-size:23px}}',
+              '@media(prefers-reduced-motion:reduce){.xm-root .xm-love-letter-backdrop,.xm-root .xm-love-letter-card{animation:none}}'
+            ].join("\\n");
+            root.prepend(style);
+
+            const closeButton = overlay.querySelector(".xm-love-letter-close");
+            let shown = false;
+            const close = () => { overlay.hidden = true; };
+            const open = () => {
+              if (shown) return;
+              shown = true;
+              overlay.hidden = false;
+              closeButton.focus({ preventScroll: true });
+            };
+            closeButton.addEventListener("click", close);
+            overlay.querySelector(".xm-love-letter-backdrop").addEventListener("click", close);
+            const onKey = (event) => { if (event.key === "Escape" && !overlay.hidden) close(); };
+            window.addEventListener("keydown", onKey);
+            window.addEventListener("pagehide", () => window.removeEventListener("keydown", onKey), { once: true });
+            return { open, close, get shown() { return shown; } };
+          }
+          JS
+
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("src/lib/demos/xmas/main.js")
+          s = p.read_text(encoding="utf-8")
+
+          def once(old, new, label):
+              global s
+              count = s.count(old)
+              if count != 1:
+                  raise SystemExit(f"main.js: expected one {label} anchor, found {count}")
+              s = s.replace(old, new, 1)
+
+          once('import { makeLoveMusic } from "./love-music.js";',
+               'import { makeLoveMusic } from "./love-music.js";\nimport { makeLoveLetter } from "./love-letter.js";',
+               "love letter import")
+          once('  makeLoveMusic(root);',
+               '  makeLoveMusic(root);\n  const loveLetter = makeLoveLetter(root);',
+               "love letter initialization")
+          once('if (gi >= 0) { gifts.click(gi); lastTap = null; return true; }',
+               'if (gi >= 0) { gifts.click(gi); loveLetter.open(); lastTap = null; return true; }',
+               "gift click interaction")
+          p.write_text(s, encoding="utf-8")
+          PY
       - name: Install locked dependencies
         working-directory: upstream
         run: npm ci
