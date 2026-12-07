@@ -624,7 +624,7 @@ jobs:
           once('  world.setLevel(L);',
                '  world.setLevel(L);\n  const santaSleigh = makeSantaSleigh(world);',
                "Santa sleigh scene creation")
-          once('      world.update(t);',
+          once('    world.update(t);',
                '      world.update(t);\n      santaSleigh.update(dt, t);',
                "Santa sleigh animation update")
           p.write_text(s, encoding="utf-8")
