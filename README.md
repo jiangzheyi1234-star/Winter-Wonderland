@@ -1,53 +1,51 @@
-# Winter Wonderland
+# Winter Wonderland 🎄
 
-An original, single-file interactive 3D Christmas snow globe.
+A customized edition of the original interactive Christmas Snow Globe. This project deliberately preserves the original 3D winter village, the two walking characters, their animations, and their relationship interactions.
 
 **Live experience:** https://jiangzheyi1234-star.github.io/Winter-Wonderland/
 
-## What is in the scene
+## What is preserved from the original scene
 
-- Procedural conifer built from **5,460 instanced needles**, **6,200 foliage points** and 140 curved branch structures
-- A rising gold garland with **168 animated fairy lights**, 42 glossy ornaments and a beveled star
-- A transparent glass hemisphere with specular arcs, metallic trim and an enamel pedestal
-- Procedural snowdrifts, four miniature winter cottages, fir trees, a winding cobblestone lane, timber fences, lanterns, a snowman and gift boxes
-- Drifting firefly motes and chimney wisps, plus a slow cinematic camera dolly during the opening
-- 520 snow particles inside the globe, 950 foreground/background flakes and 1,500 distant stars
-- Three.js WebGL rendering, ACES tone mapping, shadow maps and Unreal Bloom
-- A Canvas renderer fallback when WebGL is unavailable
-- Original synthesized bell music; no external image or audio assets
+- Two fully animated 3D characters with their original clothing, walk cycles, footprints, breath and idle gestures
+- Original character interactions: hand-holding, hugging, watching the tree together, dancing, and independent wandering
+- Original Christmas tree, gifts, snowy island, village houses, forest, lanterns, sled and reflective ice
+- Original 13-second staged entrance animation: the island, tree, decorations, gifts, village details, characters and lights appear in sequence
+- Original keyboard movement, mobile joystick, camera orbit/zoom, snow and scene controls
 
-## Interaction
+## Winter Wonderland customizations
 
-| Input | Action |
-|---|---|
-| Drag | Rotate the snow globe |
-| Mouse wheel | Zoom in / out |
-| Two-finger pinch | Zoom on touch screens |
-| Click the scene / **许愿** | Trigger a star-dust burst |
-| **飘雪** | Toggle snowfall |
-| **自动旋转** | Toggle slow rotation |
-| **灯光模式** | Aurora → Champagne → Ice Blue |
-| **音乐** | Toggle the original synthesized chime |
-| **全屏** | Enter / exit fullscreen |
+- Default two-person autonomous stroll mode: both characters choose walkable destinations around the tree, pause and look toward the tree; keyboard/mobile joystick can still take over the lead character
+- Chinese greeting: **愿所有美好如约而至**
+- Fairytale night-sky lighting, snowfall and slow camera rotation by default
+- Settings panel folded initially to keep the scene unobstructed; reopen it with the **布置** button
+- Opening animation plays automatically on first load
 
-Keyboard shortcuts: `Space` rotation, `S` snow, `W` wish, `R` reset view, `M` music.
+## Controls
 
-## Run locally
+- Desktop: WASD / arrow keys to walk, Shift to run, drag to orbit, wheel to zoom
+- Mobile: use the on-screen joystick to move the lead character; drag to rotate the camera; pinch to zoom
+- The **布置** panel lets you change the two characters' appearance and choose hand-holding, hug, watching the tree, dancing or independent wandering
+- The top controls replay the entrance, toggle rotation and open photo mode
 
-Open `index.html` directly in a modern browser. The file embeds Three.js r128 and its post-processing modules, so the WebGL version does not need a build step or network access. If WebGL is unavailable, the page falls back to its Canvas renderer.
+## Build and deployment
 
-## Deployment
+GitHub Actions restores the upstream scene at a pinned source revision, applies only the Winter Wonderland configuration and the additional two-person stroll behavior, runs the original Vite production build, and publishes `dist/` to GitHub Pages.
 
-GitHub Actions publishes `index.html` to GitHub Pages whenever a commit is pushed to `main`. The workflow is in `.github/workflows/deploy.yml`.
+The scene source is pinned to:
+- Upstream: https://github.com/talizen/christmas-snow-globe
+- Revision: `6cdc31ad6b5934070ad3defa957cd719c46580c5`
 
-## Visual research
+To reproduce locally:
 
-The implementation uses original scene code and procedural geometry. Its visual direction was informed by studying:
-- [simmszh/christmas_tree](https://github.com/simmszh/christmas_tree) — dense foliage/light particles and a spiral garland
-- [talizen/christmas-snow-globe](https://github.com/talizen/christmas-snow-globe) — miniature winter-world composition, glass, lighting and camera interaction
+```bash
+git clone https://github.com/talizen/christmas-snow-globe.git
+cd christmas-snow-globe
+npm ci
+npm run dev
+```
 
-No project source code, images, or audio files from those references are bundled here.
+For the customized GitHub Pages build, see `.github/workflows/deploy.yml`.
 
-## Third-party software
+## Credits and license
 
-Three.js r128 is embedded in the HTML under the MIT License. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The original scene and its 3D character animation are by the authors of [talizen/christmas-snow-globe](https://github.com/talizen/christmas-snow-globe), licensed under MIT. This repository's customization workflow and documentation are also MIT-licensed. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
