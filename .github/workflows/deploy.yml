@@ -1,5 +1,4 @@
-name: Deploy Winter Wonderland to GitHub Pages
-run-name: Publish Winter Wonderland · ${{ github.sha }}
+name: Build and deploy original Winter Wonderland scene
 
 on:
   push:
@@ -16,48 +15,101 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout project
+      - name: Checkout project configuration
         uses: actions/checkout@v4
 
-      - name: Set up Node.js for inline script validation
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: upstream/package-lock.json
 
-      - name: Validate interactive scene JavaScript
+      - name: Restore the original two-character snow globe project
+        run: git clone --depth 1 https://github.com/talizen/christmas-snow-globe.git upstream
+
+      - name: Apply Winter Wonderland customizations without replacing the original scene
+        working-directory: upstream
         run: |
           python3 - <<'PY'
-          import re
           from pathlib import Path
-          html = Path("index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script>(.*?)</script>", html, flags=re.S)
-          if not scripts:
-              raise SystemExit("No inline application script found")
-          Path("/tmp/winter-wonderland-app.js").write_text(scripts[-1], encoding="utf-8")
+
+          def edit(path, pairs):
+              p = Path(path)
+              s = p.read_text(encoding="utf-8")
+              for old, new, label in pairs:
+                  count = s.count(old)
+                  if count != 1:
+                      raise SystemExit(f"{path}: expected exactly one match for {label}, found {count}")
+                  s = s.replace(old, new, 1)
+              p.write_text(s, encoding="utf-8")
+
+          edit("src/lib/demos/xmas/config.js", [
+              ('export const ACTS = [["free", "各走各的"], ["hand", "牵手"], ["hug", "拥抱"], ["watch", "一起看树"], ["dance", "转圈圈"]];',
+               'export const ACTS = [["tour", "绕树漫步"], ["free", "各走各的"], ["hand", "牵手"], ["hug", "拥抱"], ["watch", "一起看树"], ["dance", "转圈圈"]];',
+               "add the original-scene autonomous stroll mode"),
+              ('  v: 3,      // 存档的版本：老存档读进来按下面 loadCfg 里的规矩升一下',
+               '  v: 4,      // 存档版本：保留原始双人角色与互动配置',
+               "bump saved configuration version"),
+              ('people: clone(LOOKS), two: true, edit: 0, ctrl: 0, act: "hand",',
+               'people: clone(LOOKS), two: true, edit: 0, ctrl: 0, act: "tour",',
+               "enable two characters and default to strolling around the tree"),
+              ('neon: { on: true, text: "Merry Christmas", font: "pacifico", col: "pink", blink: true, at: null },',
+               'neon: { on: true, text: "愿所有美好如约而至", font: "pacifico", col: "warm", blink: true, at: null },',
+               "set the Chinese greeting"),
+              ('scene: { time: "dusk", bg: 1, lights: 1, snow: 1, spin: false, res: "std" },',
+               'scene: { time: "night", bg: 0, lights: 1, snow: 1, spin: true, res: "std" },',
+               "set the fairytale night scene"),
+              ('  panel: true,',
+               '  panel: false,',
+               "fold the settings panel by default"),
+              ('  c.v = DEFAULT.v;',
+               '  if (s && (s.v || 1) < 4) { c.two = true; c.act = "tour"; c.neon.text = "愿所有美好如约而至"; c.neon.col = "warm"; c.scene.time = "night"; c.scene.bg = 0; c.scene.lights = 1; c.scene.snow = 1; c.scene.spin = true; c.panel = false; }\n  c.v = DEFAULT.v;',
+               "migrate previous saved settings to the two-person storybook defaults")
+          ])
+
+          edit("src/lib/demos/xmas/couple.js", [
+              ('      if (act === "free") {\n        st.wanderT -= dt; if (!st.wander || st.wanderT <= 0) { st.wander = pickWander(B); st.wanderT = 5 + Math.random() * 6; }\n        const v = seek(B, st.wander[0], st.wander[1], 0.85, 0.08); dB = { v, avoid: avoidOf(A), face: v ? undefined : (st.wanderT % 6 < 3 ? towardTree(B) : faceTo(B, A.x, A.z)) };\n      } else if (act === "hand" || !settled) {',
+               '      if (act === "free") {\n        st.wanderT -= dt; if (!st.wander || st.wanderT <= 0) { st.wander = pickWander(B); st.wanderT = 5 + Math.random() * 6; }\n        const v = seek(B, st.wander[0], st.wander[1], 0.85, 0.08); dB = { v, avoid: avoidOf(A), face: v ? undefined : (st.wanderT % 6 < 3 ? towardTree(B) : faceTo(B, A.x, A.z)) };\n      } else if (act === "tour") {\n        // 两个人都沿着树周围的小路自主漫步；用户仍可用键盘 / 手机摇杆接管领队。\n        st.tour ||= [{ p: null, t: 0 }, { p: null, t: 0 }];\n        const walkers = [A, B], drives = [];\n        for (let i = 0; i < 2; i++) {\n          const h = walkers[i], other = walkers[1 - i], route = st.tour[i];\n          route.t -= dt;\n          if (!route.p || route.t <= 0) { route.p = pickWander(h); route.t = 5.5 + Math.random() * 4.5; }\n          const manual = i === 0 ? vA : null;\n          if (manual) route.p = null;\n          const v = manual || seek(h, route.p[0], route.p[1], .78, .09);\n          if (!v && route.t <= 0) route.p = null;\n          drives.push({ v, avoid: avoidOf(other), face: v ? undefined : towardTree(h) });\n        }\n        dA = drives[0]; dB = drives[1];\n      } else if (act === "hand" || !settled) {',
+               "add autonomous two-person tree stroll")
+          ])
+
+          edit("src/lib/demos/xmas/main.js", [
+              ('  if (q.get("intro") === "1") playIntro();',
+               '  if (q.get("intro") !== "0") playIntro();',
+               "play the cinematic entrance by default")
+          ])
+
+          edit("index.html", [
+              ('<meta name="theme-color" content="#090b10"/>',
+               '<meta name="theme-color" content="#08162b"/><meta property="og:title" content="Winter Wonderland · 圣诞童话水晶球"/><meta property="og:description" content="两位旅人漫步在圣诞树下 · 愿所有美好如约而至"/>',
+               "social sharing preview"),
+              ('<title>Christmas Snow Globe — Talizen Motion</title>',
+               '<title>Winter Wonderland · 愿所有美好如约而至</title>',
+               "page title")
+          ])
           PY
-          node --check /tmp/winter-wonderland-app.js
+
+      - name: Install locked dependencies
+        working-directory: upstream
+        run: npm ci
+
+      - name: Build for GitHub Pages project path
+        working-directory: upstream
+        run: npm run build -- --base=/Winter-Wonderland/
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
         with:
           enablement: true
 
-      - name: Prepare static site
-        run: |
-          mkdir -p dist
-          cp index.html dist/index.html
-          touch dist/.nojekyll
-
-      - name: Upload Pages artifact
+      - name: Upload production build
         uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: upstream/dist
 
       - name: Deploy to GitHub Pages
         id: deployment
