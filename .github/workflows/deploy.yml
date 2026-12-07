@@ -1,4 +1,5 @@
 name: Deploy Winter Wonderland to GitHub Pages
+run-name: Publish Winter Wonderland · ${{ github.sha }}
 
 on:
   push:
