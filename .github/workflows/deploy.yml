@@ -25,6 +25,24 @@ jobs:
       - name: Checkout project
         uses: actions/checkout@v4
 
+      - name: Set up Node.js for inline script validation
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate interactive scene JavaScript
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script>(.*?)</script>", html, flags=re.S)
+          if not scripts:
+              raise SystemExit("No inline application script found")
+          Path("/tmp/winter-wonderland-app.js").write_text(scripts[-1], encoding="utf-8")
+          PY
+          node --check /tmp/winter-wonderland-app.js
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
         with:
