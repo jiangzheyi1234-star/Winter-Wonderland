@@ -1167,6 +1167,7 @@ THE SOFTWARE.
   let renderer = null, composer = null, bloomPass = null, scene = null, camera = null, world = null, treeRoot = null, innerScene = null;
   let insideSnow = null, outsideSnow = null, starField = null, burstSystem = null, burstVel = [], burstLife = 0;
   let leafMaterial = null, bulbMeshes = [], ornamentMeshes = [], keyLight = null, fillLight = null, clock = null;
+  let animatedMotes = [], smokePuffs = [], introCameraFrom = 10.8;
   let introStart = 0, drag = null, pointerMap = new Map(), pinchDistance = 0, lastTap = 0;
 
   function makeGlowTexture() {
@@ -1324,6 +1325,95 @@ THE SOFTWARE.
     const bow2=bow1.clone();bow2.position.x=size*.1;bow2.rotation.z=-Math.PI/2;g.add(bow2);
   }
 
+  // Extra storybook details: a winding village lane, lanterns, fences, a snow friend and drifting fireflies.
+  function createImmersiveVillage(parent, glowTexture) {
+    const stoneMat=new THREE.MeshStandardMaterial({color:0x71869a,roughness:.94});
+    const snowStone=new THREE.MeshStandardMaterial({color:0xeaf3fb,roughness:.98});
+    const pathCurve=new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-.12,-.035,1.62),
+      new THREE.Vector3(-.24,-.025,1.28),
+      new THREE.Vector3(-.08,-.018,.98),
+      new THREE.Vector3(.20,-.025,.70),
+      new THREE.Vector3(.28,-.035,.38)
+    ]);
+    const path=new THREE.Mesh(new THREE.TubeGeometry(pathCurve,64,.095,10,false),stoneMat);
+    path.receiveShadow=true; parent.add(path);
+    const pathEdge=new THREE.Mesh(new THREE.TubeGeometry(pathCurve,64,.112,10,false),snowStone);
+    pathEdge.scale.set(1,.48,1); pathEdge.position.y=.018; parent.add(pathEdge);
+    for(let i=0;i<19;i++){
+      const t=.06+i*.048,p=pathCurve.getPoint(t);
+      const pebble=new THREE.Mesh(new THREE.SphereGeometry(.052+Math.random()*.025,12,8),stoneMat);
+      pebble.scale.set(1.45,.28,.82); pebble.position.set(p.x+(Math.random()-.5)*.07,.025,p.z); pebble.rotation.y=Math.random()*Math.PI; parent.add(pebble);
+    }
+
+    // A pair of smaller cottages gives the village a layered, lived-in silhouette.
+    createHouse(parent,-1.48,-.16,.52);
+    createHouse(parent,1.48,-.22,.50);
+
+    // Snow-capped timber fences along the little lane.
+    const woodMat=new THREE.MeshStandardMaterial({color:0x76543e,roughness:.78});
+    const railSnow=new THREE.MeshStandardMaterial({color:0xeaf4fc,roughness:.95});
+    for(const side of [-1,1]){
+      for(let i=0;i<4;i++){
+        const z=.12+i*.24,x=side*(1.48-.05*i);
+        const post=new THREE.Mesh(new THREE.CylinderGeometry(.025,.032,.34,8),woodMat);post.position.set(x,.08,z);parent.add(post);
+        const cap=new THREE.Mesh(new THREE.SphereGeometry(.045,10,8),railSnow);cap.position.set(x,.255,z);parent.add(cap);
+      }
+      for(const y of [.08,.19]){
+        const rail=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.78,8),woodMat);
+        rail.rotation.x=Math.PI/2;rail.position.set(side*1.42,y,.48);parent.add(rail);
+      }
+    }
+
+    // A friendly snowman, with scarf, coal eyes and a tiny carrot nose.
+    const snowman=new THREE.Group();snowman.position.set(-1.03,-.035,.78);parent.add(snowman);
+    const snowMat=new THREE.MeshPhysicalMaterial({color:0xf2f7fc,roughness:.82,clearcoat:.25});
+    const body=new THREE.Mesh(new THREE.SphereGeometry(.19,24,18),snowMat);body.position.y=.19;snowman.add(body);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.125,24,18),snowMat);head.position.y=.47;snowman.add(head);
+    const scarfMat=new THREE.MeshStandardMaterial({color:0x9d405e,roughness:.48});
+    const scarf=new THREE.Mesh(new THREE.TorusGeometry(.132,.035,10,32),scarfMat);scarf.position.y=.36;scarf.rotation.x=Math.PI/2;snowman.add(scarf);
+    const scarfTail=new THREE.Mesh(new THREE.BoxGeometry(.055,.19,.035),scarfMat);scarfTail.position.set(.09,.27,.12);scarfTail.rotation.z=-.2;snowman.add(scarfTail);
+    const coal=new THREE.MeshStandardMaterial({color:0x182338,roughness:.35});
+    for(const x of [-.045,.045]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.018,10,8),coal);eye.position.set(x,.49,.113);snowman.add(eye);}
+    const nose=new THREE.Mesh(new THREE.ConeGeometry(.027,.15,10),new THREE.MeshStandardMaterial({color:0xe58b4c,roughness:.55}));
+    nose.rotation.x=Math.PI/2;nose.position.set(0,.445,.19);snowman.add(nose);
+    for(const y of [.18,.25]){const button=new THREE.Mesh(new THREE.SphereGeometry(.018,10,8),gold);button.position.set(0,y,.184);snowman.add(button);}
+    const hat=new THREE.Mesh(new THREE.CylinderGeometry(.085,.11,.09,16),new THREE.MeshStandardMaterial({color:0x263d61,roughness:.55}));hat.position.y=.59;snowman.add(hat);
+    const pom=new THREE.Mesh(new THREE.SphereGeometry(.035,12,10),snowMat);pom.position.set(0,.65,0);snowman.add(pom);
+
+    // Two warm lanterns frame the path and cast local pools of light.
+    for(const x of [-1.55,1.55]){
+      const z=.73;
+      const pole=new THREE.Mesh(new THREE.CylinderGeometry(.025,.038,.58,12),gold);pole.position.set(x,.25,z);parent.add(pole);
+      const arm=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.19,8),gold);arm.rotation.z=Math.PI/2;arm.position.set(x+(x<0?.08:-.08),.54,z);parent.add(arm);
+      const lantern=new THREE.Mesh(new THREE.OctahedronGeometry(.105,1),new THREE.MeshPhysicalMaterial({color:0xffd28a,emissive:0xffad55,emissiveIntensity:1.4,roughness:.2,metalness:.12,transparent:true,opacity:.88}));
+      lantern.position.set(x,.68,z);parent.add(lantern);
+      const cap=new THREE.Mesh(new THREE.ConeGeometry(.105,.10,8),gold);cap.position.set(x,.79,z);parent.add(cap);
+      const glow=addGlow(parent,glowTexture,0xffc56e,.52,new THREE.Vector3(x,.68,z));
+      const light=new THREE.PointLight(0xffbd73,.58,2.6,2);light.position.set(x,.68,z);parent.add(light);
+      animatedMotes.push({object:glow,base:glow.position.clone(),phase:Math.random()*6.28,kind:'lamp'});
+    }
+
+    // Slow drifting magical motes, like tiny fireflies in the snow globe.
+    const moteColors=[0xffdf9b,0xb8e7ff,0xf7c5dd,0xd6c8ff];
+    for(let i=0;i<34;i++){
+      const a=Math.random()*Math.PI*2,r=.55+Math.random()*1.18,y=.12+Math.random()*1.55;
+      const p=new THREE.Vector3(Math.cos(a)*r,y,Math.sin(a)*r);
+      const sprite=addGlow(parent,glowTexture,moteColors[i%4],.075+Math.random()*.09,p);
+      animatedMotes.push({object:sprite,base:p,phase:Math.random()*6.28,kind:'mote'});
+    }
+
+    // Delicate chimney wisps drift upward behind the cottages.
+    const smokeMat=new THREE.MeshBasicMaterial({color:0xd9e9f5,transparent:true,opacity:.12,depthWrite:false});
+    for(const [x,z] of [[-1.48,-.16],[1.48,-.22]]){
+      for(let i=0;i<4;i++){
+        const puff=new THREE.Mesh(new THREE.SphereGeometry(.045+i*.009,12,10),smokeMat.clone());
+        puff.position.set(x+.18+i*.018,.86+i*.13,z-.02);parent.add(puff);
+        smokePuffs.push({object:puff,base:puff.position.clone(),phase:i*.9+(x>0?1.7:0)});
+      }
+    }
+  }
+
   function createSnowGlobe() {
     scene=new THREE.Scene(); scene.fog=new THREE.Fog(0x071426,12,28);
     camera=new THREE.PerspectiveCamera(36,innerWidth/innerHeight,.1,80); camera.position.set(0,.22,8.65); camera.lookAt(0,.02,0);
@@ -1376,6 +1466,7 @@ THE SOFTWARE.
     const lampPole=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,.5,10),gold);lampPole.position.set(1.55,.24,.6);innerScene.add(lampPole);
     const lampGlass=new THREE.Mesh(new THREE.SphereGeometry(.105,18,14),new THREE.MeshBasicMaterial({color:0xffd18b}));lampGlass.position.set(1.55,.54,.6);innerScene.add(lampGlass);addGlow(innerScene,glowTexture,0xffc56e,.5,new THREE.Vector3(1.55,.55,.6));
     const lanternLight=new THREE.PointLight(0xffbd6b,.65,2.3,2);lanternLight.position.set(1.55,.54,.7);innerScene.add(lanternLight);
+    createImmersiveVillage(innerScene,glowTexture);
 
     // Soft floating dust inside the dome.
     insideSnow=makeSnow(520,2.05,1.95,.035,.66,-.04); world.add(insideSnow.points);
@@ -1423,7 +1514,7 @@ THE SOFTWARE.
     else if(rendererMode==='canvas'){canvasBurst=1.5;}
     toast('愿望已被星光听见'); hint.textContent='星尘绽放，再次汇聚成祝福';
   }
-  function startIntro() { state.started=true;state.intro=0;introStart=performance.now();$('intro').classList.add('hide');hint.textContent='星光正在汇聚，欢迎来到 Winter Wonderland'; if(rendererMode==='canvas')canvasIntro=0; }
+  function startIntro() { state.started=true;state.intro=0;introStart=performance.now();$('intro').classList.add('hide');hint.textContent='星光正在汇聚，欢迎来到 Winter Wonderland'; if(rendererMode==='three'&&camera){introCameraFrom=innerWidth<620?11.25:10.65;camera.position.z=introCameraFrom;camera.position.y=.58;camera.lookAt(0,.02,0);} if(rendererMode==='canvas'){canvasIntro=0;canvasZoom=-1.05;} }
   function onPointerDown(e) {
     e.preventDefault(); renderer.domElement.setPointerCapture?.(e.pointerId); pointerMap.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(pointerMap.size===2){const a=[...pointerMap.values()];pinchDistance=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);drag=null;return;}
@@ -1449,7 +1540,9 @@ THE SOFTWARE.
     if(state.spin&&!drag)world.rotation.y+=dt*.12;
     if(treeRoot&&treeRoot.userData.star)treeRoot.userData.star.rotation.z=Math.sin(t*1.3)*.045;
     if(leafMaterial)leafMaterial.uniforms.uTime.value=t;
-    if(state.started&&state.intro<1){state.intro=Math.min(1,(performance.now()-introStart)/2600);const p=state.intro;const ease=1+2.2*Math.pow(p-1,3)+1.2*Math.pow(p-1,2);innerScene.scale.setScalar(Math.max(.001,ease));}
+    for(const m of animatedMotes){const q=m.phase+t*(m.kind==='lamp'?.7:1.15);m.object.position.set(m.base.x+Math.sin(q)*.055,m.base.y+Math.sin(q*1.35)*.075,m.base.z+Math.cos(q*.8)*.045);m.object.material.opacity=m.kind==='lamp'?.55:.28+.48*(.5+.5*Math.sin(q*2.1));}
+    for(const p of smokePuffs){const q=t*.42+p.phase;p.object.position.set(p.base.x+Math.sin(q)*.055,p.base.y+(q%(Math.PI*2))*.025,p.base.z);p.object.material.opacity=.06+.07*(.5+.5*Math.sin(q));}
+    if(state.started&&state.intro<1){state.intro=Math.min(1,(performance.now()-introStart)/3200);const p=state.intro;const ease=1+2.2*Math.pow(p-1,3)+1.2*Math.pow(p-1,2);innerScene.scale.setScalar(Math.max(.001,ease));const dolly=p*p*(3-2*p);camera.position.z=THREE.MathUtils.lerp(introCameraFrom,innerWidth<620?9.55:8.65,dolly);camera.position.y=THREE.MathUtils.lerp(.58,.22,dolly);camera.lookAt(0,.02,0);}
     if(state.snow){updateSnow(insideSnow,dt,t);updateSnow(outsideSnow,dt,t);}
     if(burstLife>0&&burstSystem){burstLife-=dt;const a=burstSystem.g.attributes.position.array;for(let i=0;i<burstSystem.count;i++){const v=burstSystem.vel[i];a[i*3]+=v.x*dt;a[i*3+1]+=v.y*dt;a[i*3+2]+=v.z*dt;v.y-=.28*dt;}burstSystem.g.attributes.position.needsUpdate=true;burstSystem.points.material.opacity=Math.max(0,Math.min(1,burstLife));}
     if(bulbMeshes.length){const pulse=.86+.14*Math.sin(t*2.2);for(let i=0;i<bulbMeshes.length;i++){const m=bulbMeshes[i];m.scale.setScalar(pulse*(.92+.08*Math.sin(t*2.7+i*.7)));}}
@@ -1470,7 +1563,7 @@ THE SOFTWARE.
     for(let i=0;i<42;i++){const t=.12+Math.random()*.76,a=Math.random()*Math.PI*2,r=rad(t)*(.88+Math.random()*.08);cOrnaments.push({x:Math.cos(a)*r,y:.12+t*1.55,z:Math.sin(a)*r,c:palette[i%palette.length],s:rand(4.5,7.5)});}
     for(let i=0;i<1100;i++)cSnow.push({x:rand(-7,7),y:rand(-4.5,4.5),z:rand(-4,4),s:rand(.6,2.1),v:rand(.2,.8),p:rand(0,6.28),inside:i<360});
     for(let i=0;i<900;i++)cStars.push({x:rand(-1,1),y:rand(-1,1),z:rand(-1,1),s:rand(.4,1.6),p:rand(0,6.28)});
-    cHouses=[{x:-1.25,z:-.62,s:.82},{x:1.22,z:-.72,s:.75}]; cGifts=[{x:-.62,z:.58,s:.42,c:'#9e3f5b'},{x:.62,z:.58,s:.48,c:'#315c88'},{x:.05,z:.82,s:.3,c:'#b58a42'}];
+    cHouses=[{x:-1.25,z:-.62,s:.82},{x:1.22,z:-.72,s:.75},{x:-1.48,z:-.16,s:.52},{x:1.48,z:-.22,s:.50}]; cGifts=[{x:-.62,z:.58,s:.42,c:'#9e3f5b'},{x:.62,z:.58,s:.48,c:'#315c88'},{x:.05,z:.82,s:.3,c:'#b58a42'}];
     resizeCanvas();canvas.addEventListener('pointerdown',canvasPointerDown);canvas.addEventListener('pointermove',canvasPointerMove);canvas.addEventListener('pointerup',canvasPointerUp);canvas.addEventListener('pointercancel',canvasPointerUp);canvas.addEventListener('wheel',e=>{e.preventDefault();canvasZoom=Math.max(-1.5,Math.min(3,canvasZoom-e.deltaY*.003));},{passive:false});
     requestAnimationFrame(animateCanvas);
   }
@@ -1489,10 +1582,15 @@ THE SOFTWARE.
     // Snowy village silhouettes behind the main tree.
     ctx.save();ctx.translate(cx,cy);
     for(const house of cHouses){const x=house.x*unit,z=house.z*unit;ctx.fillStyle='#9fb4c5';ctx.fillRect(x-.23*unit,z*.03-.12*unit,.46*unit,.34*unit);ctx.fillStyle='#293e5d';ctx.beginPath();ctx.moveTo(x-.3*unit,z*.03-.12*unit);ctx.lineTo(x,z*.03-.43*unit);ctx.lineTo(x+.3*unit,z*.03-.12*unit);ctx.closePath();ctx.fill();ctx.fillStyle='#ffd18a';ctx.shadowColor='#ffbc70';ctx.shadowBlur=14;ctx.fillRect(x-.12*unit,z*.03+.01*unit,.07*unit,.1*unit);ctx.fillRect(x+.05*unit,z*.03+.01*unit,.07*unit,.1*unit);ctx.shadowBlur=0;}
+    // A curved cobblestone lane leads the eye into the little village.
+    ctx.beginPath();ctx.moveTo(-.12*unit,1.62*unit);ctx.bezierCurveTo(-.34*unit,1.25*unit,.34*unit,.92*unit,.28*unit,.38*unit);ctx.lineWidth=.17*unit;ctx.lineCap='round';ctx.strokeStyle='#71869a';ctx.stroke();ctx.lineWidth=.035*unit;ctx.strokeStyle='rgba(239,246,252,.8)';ctx.stroke();
+    for(let i=0;i<12;i++){const q=i/12,x=(-.12+q*.28+Math.sin(q*Math.PI)*.18)*unit,y=(1.58-q*1.15)*unit;ctx.fillStyle=i%2?'#899bad':'#a8b8c8';ctx.beginPath();ctx.ellipse(x,y,.045*unit,.025*unit,q*.5,0,Math.PI*2);ctx.fill();}
+    // A tiny snow friend beside the lane.
+    ctx.fillStyle='#f1f6fc';ctx.beginPath();ctx.arc(-1.02*unit,.38*unit,.13*unit,0,Math.PI*2);ctx.arc(-1.02*unit,.19*unit,.19*unit,0,Math.PI*2);ctx.fill();ctx.fillStyle='#26344a';ctx.beginPath();ctx.arc(-1.06*unit,.39*unit,.018*unit,0,Math.PI*2);ctx.arc(-.98*unit,.39*unit,.018*unit,0,Math.PI*2);ctx.fill();ctx.fillStyle='#e58b4c';ctx.beginPath();ctx.moveTo(-1.02*unit,.35*unit);ctx.lineTo(-.91*unit,.33*unit);ctx.lineTo(-1.02*unit,.31*unit);ctx.fill();ctx.strokeStyle='#a84f68';ctx.lineWidth=.045*unit;ctx.beginPath();ctx.arc(-1.02*unit,.24*unit,.14*unit,.1,Math.PI-.1);ctx.stroke();
     // The snow globe's continuous ground and snow banks.
     const ground=ctx.createRadialGradient(0,.05*unit,.1*unit,0,.05*unit,2.15*unit);ground.addColorStop(0,'#f5f8fc');ground.addColorStop(.62,'#dce9f4');ground.addColorStop(1,'#a6c1d7');ctx.fillStyle=ground;ctx.beginPath();ctx.ellipse(0,0,2.12*unit,.38*unit,0,0,Math.PI*2);ctx.fill();
     // Miniature firs.
-    for(const [x,z,s] of [[-1.52,.08,.92],[1.53,-.02,.86],[-.98,-1.05,.62],[.98,-1.02,.62]]){const px=x*unit,py=z*unit*.15;for(let k=0;k<4;k++){ctx.fillStyle=['#174d3b','#1c6048','#236e50','#2b7958'][k];ctx.beginPath();ctx.moveTo(px,py-(.18+k*.22)*unit*s);ctx.lineTo(px-(.28-k*.045)*unit*s,py+(.12+k*.02)*unit*s);ctx.lineTo(px+(.28-k*.045)*unit*s,py+(.12+k*.02)*unit*s);ctx.closePath();ctx.fill();}}
+    for(const [x,z,s] of [[-1.52,.08,.92],[1.53,-.02,.86],[-.98,-1.05,.62],[.98,-1.02,.62],[-1.72,-.58,.48],[1.72,-.62,.48]]){const px=x*unit,py=z*unit*.15;for(let k=0;k<4;k++){ctx.fillStyle=['#174d3b','#1c6048','#236e50','#2b7958'][k];ctx.beginPath();ctx.moveTo(px,py-(.18+k*.22)*unit*s);ctx.lineTo(px-(.28-k*.045)*unit*s,py+(.12+k*.02)*unit*s);ctx.lineTo(px+(.28-k*.045)*unit*s,py+(.12+k*.02)*unit*s);ctx.closePath();ctx.fill();}}
     // Gift boxes.
     for(const g of cGifts){const x=g.x*unit,y=.12*unit;ctx.fillStyle=g.c;ctx.fillRect(x-g.s*unit/2,y-g.s*unit*.34,g.s*unit,g.s*unit*.68);ctx.fillStyle='#e8c77e';ctx.fillRect(x-g.s*unit*.07,y-g.s*unit*.34,g.s*unit*.14,g.s*unit*.68);ctx.fillRect(x-g.s*unit/2,y-g.s*unit*.07,g.s*unit,g.s*unit*.13);}
     // Main tree: branch silhouette, thousands of needles, then ornaments and tinsel.
@@ -1530,7 +1628,7 @@ THE SOFTWARE.
     if(canvasBurst>0){canvasBurst=Math.max(0,canvasBurst-dt);for(let i=0;i<90;i++){const a=i*2.399,t=1.5-canvasBurst,r=(.12+t*.9)*unit,x=cx+Math.cos(a)*r,y=cy-.45*unit+Math.sin(a)*r*.8;ctx.fillStyle=`rgba(255,225,160,${canvasBurst/1.5})`;ctx.shadowColor='#ffe5a2';ctx.shadowBlur=9;ctx.beginPath();ctx.arc(x,y,1.2+Math.random()*1.4,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;}}
   }
   let lastCanvasTime=0;
-  function animateCanvas(now){if(!canvas||!canvas.isConnected)return;const t=now/1000,dt=Math.min(.04,(now-lastCanvasTime)/1000||.016);lastCanvasTime=now;if(state.spin&&!canvasDrag)canvasYaw+=dt*.12;if(state.started&&canvasIntro<1)canvasIntro=Math.min(1,canvasIntro+dt/2.6);drawCanvasScene(t,dt);requestAnimationFrame(animateCanvas);}
+  function animateCanvas(now){if(!canvas||!canvas.isConnected)return;const t=now/1000,dt=Math.min(.04,(now-lastCanvasTime)/1000||.016);lastCanvasTime=now;if(state.spin&&!canvasDrag)canvasYaw+=dt*.12;if(state.started&&canvasIntro<1){canvasIntro=Math.min(1,canvasIntro+dt/3.2);canvasZoom=-1.05*(1-canvasIntro);}drawCanvasScene(t,dt);requestAnimationFrame(animateCanvas);}
 
   function resize() {
     if(renderer&&camera){camera.aspect=innerWidth/innerHeight;camera.fov=innerWidth<620?39:36;camera.position.z=innerWidth<620?9.55:8.65;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);if(composer)composer.setSize(innerWidth,innerHeight);if(leafMaterial)leafMaterial.uniforms.uPixelRatio.value=renderer.getPixelRatio();}
