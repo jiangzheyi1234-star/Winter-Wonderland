@@ -263,11 +263,11 @@ jobs:
           p=Path("src/lib/demos/xmas/main.js")
           s=p.read_text(encoding="utf-8")
           old='import { makeNeon } from "./neon.js";'
-          new=old+'\\nimport { makeLoveMusic } from "./love-music.js";'
+          new=old+'\nimport { makeLoveMusic } from "./love-music.js";'
           if s.count(old)!=1: raise SystemExit("Could not uniquely locate makeNeon import")
           s=s.replace(old,new,1)
           old='  const sleep = (ms) => new Promise((r) => env.timeout(r, ms));'
-          new=old+'\\n  makeLoveMusic(root);'
+          new=old+'\n  makeLoveMusic(root);'
           if s.count(old)!=1: raise SystemExit("Could not uniquely locate scene initialization point")
           s=s.replace(old,new,1)
           old='<button data-k="intro" title="I">▶ 入场</button>'
