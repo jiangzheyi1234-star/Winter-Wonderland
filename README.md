@@ -20,12 +20,14 @@ A customized edition of the original interactive Christmas Snow Globe. This proj
 - Settings panel folded initially to keep the scene unobstructed; reopen it with the **布置** button
 - Opening animation plays automatically on first load
 
-## Romantic YouTube soundtrack
+## Romantic Bilibili soundtrack
 
-The project embeds the exact YouTube video selected by the user:
-https://www.youtube.com/watch?v=vEEpj8fTKwY
+The project embeds the matching Bilibili video for Karencici — **爱你但说不出口**:
 
-The embedded player starts muted where the browser permits muted autoplay. Audible playback is enabled by the first deliberate user gesture (the entrance button or the "播放爱情歌曲" button), because Chrome, Safari, iOS and WeChat browsers generally block audible autoplay without a user gesture. The YouTube player remains visible and uses YouTube's official embed; playback is subject to the video's embedding availability and regional restrictions.
+- Video: https://www.bilibili.com/video/BV1bS42197xd/
+- Embedded player: https://player.bilibili.com/player.html?bvid=BV1bS42197xd
+
+The player requests muted autoplay on page load where the browser permits it. The entrance button or the **开启爱情音乐** button then requests playback with sound. Browser autoplay policies may still require tapping the Bilibili player's own play control. Playback is subject to Bilibili availability, account/region restrictions and the uploader's embed settings.
 
 The tree dedication is **永远爱小张**.
 
