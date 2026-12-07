@@ -8,14 +8,19 @@ A customized edition of the original interactive Christmas Snow Globe. This proj
 
 - Two fully animated 3D characters with their original clothing, walk cycles, footprints, breath and idle gestures
 - Original character interactions: hand-holding, hugging, watching the tree together, dancing, and independent wandering
-- Original Christmas tree, gifts, snowy island, village houses, forest, lanterns, sled and reflective ice
+- Original snowy island, village houses, forest, lanterns, sled, reflective ice, gift targets and gift-opening interactions
+- A new detailed decorated spruce GLB replaces the old procedural tree: 38,926 triangles, 40 glass baubles and warm lights, with additional frost flecks, icy-blue ornaments and hanging icicles
+- A detailed animated Father Christmas figure stands on the snowy ground beside a red sleigh; three animated reindeer stand harnessed in front, including a softly glowing ruby nose
+- New ice-crystal clusters and cool moonlit fill lighting create an icy sapphire winter-kingdom atmosphere
 - Original 13-second staged entrance animation: the island, tree, decorations, gifts, village details, characters and lights appear in sequence
 - Original keyboard movement, mobile joystick, camera orbit/zoom, snow and scene controls
 
 ## Winter Wonderland customizations
 
 - Default two-person autonomous stroll mode: both characters choose walkable destinations around the tree, pause and look toward the tree; keyboard/mobile joystick can still take over the lead character
-- Chinese greeting: **愿所有美好如约而至**
+- Tree dedication: **永远爱小张**
+- Chinese greeting and romantic dedication are rendered on the tree-side neon sign
+- High-detail CC0 GLB assets for the decorated tree, Santa, reindeer and sleigh are downloaded and bundled into the Pages build
 - Fairytale night-sky lighting, snowfall and slow camera rotation by default
 - Settings panel folded initially to keep the scene unobstructed; reopen it with the **布置** button
 - Opening animation plays automatically on first load
@@ -50,7 +55,7 @@ The letter can be dismissed with its close button, by tapping the dark backdrop,
 
 ## Build and deployment
 
-GitHub Actions restores the upstream scene at a pinned source revision, applies only the Winter Wonderland configuration and the additional two-person stroll behavior, runs the original Vite production build, and publishes `dist/` to GitHub Pages.
+GitHub Actions restores the upstream scene at a pinned source revision, applies the Winter Wonderland configuration and two-person stroll behavior, downloads pinned CC0 GLB assets, copies the Three.js KTX2 transcoder, runs the original Vite production build, and publishes `dist/` to GitHub Pages.
 
 The scene source is pinned to:
 - Upstream: https://github.com/talizen/christmas-snow-globe
