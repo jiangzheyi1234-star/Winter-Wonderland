@@ -89,6 +89,82 @@ jobs:
                "play the cinematic entrance by default")
           ])
 
+          # Low-glare pass: keep the scene luminous, but make the tree, ornaments and village readable.
+          edit("src/lib/demos/xmas/hd/post.js", [
+              ('const EXPO = 0.88;', 'const EXPO = 0.84;', "slightly lower global exposure"),
+              ('bloom: { value: 0.36 }', 'bloom: { value: 0.12 }', "reduce broad bloom halos")
+          ])
+
+          edit("src/lib/demos/xmas/xmas.js", [
+              ('i: 2.9, mode: 0, near', 'i: 1.8, mode: 0, near', "reduce tree fill-light intensity"),
+              ('k: 1.1, seed: b.seed, ph: b.ph', 'k: 0.6, seed: b.seed, ph: b.ph', "soften colored light pools under the tree"),
+              ('[TREE.x, 1.4, TREE.z, 7.5, 4.2, [1, 0.6, 0.3], 0.05], [TREE.x, 3.2, TREE.z, 5.4, 5.2, [1, 0.62, 0.34], 0.045], [TREE.x, TREE.star, TREE.z, 2.2, 2.2, [1, 0.82, 0.5], 0.05]',
+               '[TREE.x, 1.4, TREE.z, 7.5, 4.2, [1, 0.6, 0.3], 0.025], [TREE.x, 3.2, TREE.z, 5.4, 5.2, [1, 0.62, 0.34], 0.022], [TREE.x, TREE.star, TREE.z, 2.2, 2.2, [1, 0.82, 0.5], 0.025]',
+               "reduce tree halo cards"),
+              ('U.uEmis.value = 4; U.uLampK.value = 1;', 'U.uEmis.value = 2.4; U.uLampK.value = 1;', "reduce emissive material gain"),
+              ('treeGlow.material.uniforms.uFill.value.set(1.0, 0.72, 0.4).multiplyScalar(o.fill ?? 0.065);',
+               'treeGlow.material.uniforms.uFill.value.set(1.0, 0.72, 0.4).multiplyScalar(o.fill ?? 0.04);',
+               "soften warm light bleeding through the foliage"),
+              ('i: 2.6, mode: 0, shadow: true', 'i: 1.2, mode: 0, shadow: true', "reduce star point-light intensity"),
+              ('const st = { pat: 0, patT: 0, on: 1, want: 1, auto: true, last: 0, snow: 1, lightK: 1, rise: 99, starK: 1 };',
+               'const st = { pat: 0, patT: 0, on: 1, want: 1, auto: false, last: 0, snow: 1, lightK: 1, rise: 99, starK: 1 };',
+               "keep fairy lights steady instead of cycling through flashing patterns"),
+              ('const lampBoost = 1.3;', 'const lampBoost = 0.9;', "reduce accent lamp brightness"),
+              ('if (l === STAR_L) kk = l.i * (0.92 + 0.08 * Math.sin(t * 1.7)) * lampBoost * st.starK;',
+               'if (l === STAR_L) kk = l.i * (0.97 + 0.03 * Math.sin(t * 1.2)) * lampBoost * st.starK;',
+               "make the star light pulse barely perceptible"),
+              ('star.uni.uK.value = (0.92 + 0.08 * Math.sin(t * 1.7)) * (st.starFlash || 1);',
+               'star.uni.uK.value = (0.97 + 0.03 * Math.sin(t * 1.2)) * (st.starFlash || 1);',
+               "make the star mesh pulse barely perceptible"),
+              ('{ n: o.flakes || 2600, col: 0x8a97b8 }', '{ n: o.flakes || 1900, col: 0x8a97b8 }', "reduce snow density slightly"),
+              ('U.uEmis.value = 4 * st.lightK * tm.lampK;', 'U.uEmis.value = 2.4 * st.lightK * tm.lampK;', "keep emissive gain consistent during the scene")
+          ])
+
+          edit("src/lib/demos/xmas/fx.js", [
+              ('float tw = .55 + .45 * sin(uTime * (1.2 + h21(g + 7.) * 2.6) + hs * 60.);',
+               'float tw = .88 + .12 * sin(uTime * (0.8 + h21(g + 7.) * 1.4) + hs * 60.);',
+               "reduce sky-star twinkling"),
+              ('toHDR(0xe8eeff).multiplyScalar(1.4)', 'toHDR(0xe8eeff).multiplyScalar(1.0)', "reduce sky-star intensity"),
+              ('toHDR(0xfff4d8).multiplyScalar(1.5)', 'toHDR(0xfff4d8).multiplyScalar(1.15)', "soften moon highlight"),
+              ('toHDR(0x34446e).multiplyScalar(0.55)', 'toHDR(0x34446e).multiplyScalar(0.32)', "soften moon halo"),
+              ('float steady = .8 + .2 * sin(t * 1.3 + seed * 37.);', 'float steady = .94 + .06 * sin(t * 0.9 + seed * 37.);', "reduce bulb breathing"),
+              ('const steady = 0.8 + 0.2 * Math.sin(t * 1.3 + seed * 37)', 'const steady = 0.94 + 0.06 * Math.sin(t * 0.9 + seed * 37)', "keep CPU bulb lighting in sync"),
+              ('return step(bHash(floor(t * 16. + seed * 7.3) + seed * 57.1), u * u * 1.15);',
+               'return smoothstep(0., 1., u);',
+               "replace rapid entrance flicker with a smooth light fade"),
+              ('return bHash(Math.floor(t * 16 + seed * 7.3) + seed * 57.1) < u * u * 1.15 ? 1 : 0;',
+               'return u * u * (3 - 2 * u);',
+               "keep CPU entrance lighting smooth"),
+              ('uK: { value: 6 }', 'uK: { value: 4.5 }', "reduce fairy bulb peak brightness"),
+              ('uGain: { value: 2.4 }', 'uGain: { value: 1.3 }', "reduce additive foliage glow"),
+              ('toHDR(0xfff2cc).multiplyScalar(0.4)', 'toHDR(0xfff2cc).multiplyScalar(0.22)', "soften star rays"),
+              ('toHDR(0xfffae8).multiplyScalar(1.6)', 'toHDR(0xfffae8).multiplyScalar(1.25)', "soften star core")
+          ])
+
+          edit("src/lib/demos/xmas/props.js", [
+              ('i: 3.4, mode: 0, shadow: true, flicker: (t) => 0.97 + 0.03 * Math.sin(t * 7.3 + x) * Math.sin(t * 2.1)',
+               'i: 2.1, mode: 0, shadow: true, flicker: (t) => 0.99 + 0.01 * Math.sin(t * 4.0 + x) * Math.sin(t * 1.4)',
+               "reduce lantern brightness and flicker"),
+              ('out.glows.push([x, 1.95, z, 1.0, 1.0, [1, 0.72, 0.42], 0.5]);',
+               'out.glows.push([x, 1.95, z, 1.0, 1.0, [1, 0.72, 0.42], 0.28]);',
+               "reduce lantern halo strength")
+          ])
+
+          edit("src/lib/demos/xmas/hd/kit.js", [
+              ('(.94 + .06 * sin(uTime * 6.3 + iCol.a) * sin(uTime * 2.1 + iCol.a * 3.))',
+               '(.985 + .015 * sin(uTime * 1.8 + iCol.a) * sin(uTime * 0.8 + iCol.a * 3.))',
+               "make environmental glow cards steady")
+          ])
+
+          edit("src/lib/demos/xmas/intro.js", [
+              ('{ const u = span(t, PHASE.lights, PHASE.lights + 0.7); st.lightK = u >= 1 ? 1 : u <= 0 ? 0 : (hashF(Math.floor(t * 22)) < 0.35 + u * 0.6 ? 1 : 0.08); }',
+               '{ const u = span(t, PHASE.lights, PHASE.lights + 0.7); st.lightK = u; }',
+               "replace strobing light reveal with a smooth fade"),
+              ('st.starFlash = 1 + 2.2 * Math.exp(-Math.max(0, t - T0 - 0.2) * 4)',
+               'st.starFlash = 1 + 0.28 * Math.exp(-Math.max(0, t - T0 - 0.2) * 4)',
+               "remove the harsh star flash")
+          ])
+
           edit("index.html", [
               ('<meta name="theme-color" content="#090b10"/>',
                '<meta name="theme-color" content="#08162b"/><meta property="og:title" content="Winter Wonderland · 圣诞童话水晶球"/><meta property="og:description" content="两位旅人漫步在圣诞树下 · 愿所有美好如约而至"/>',
