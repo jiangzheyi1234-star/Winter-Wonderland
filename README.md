@@ -9,7 +9,8 @@ An original, single-file interactive 3D Christmas snow globe.
 - Procedural conifer built from **5,460 instanced needles**, **6,200 foliage points** and 140 curved branch structures
 - A rising gold garland with **168 animated fairy lights**, 42 glossy ornaments and a beveled star
 - A transparent glass hemisphere with specular arcs, metallic trim and an enamel pedestal
-- Procedural snowdrifts, miniature winter cottages, fir trees, lantern and gift boxes
+- Procedural snowdrifts, four miniature winter cottages, fir trees, a winding cobblestone lane, timber fences, lanterns, a snowman and gift boxes
+- Drifting firefly motes and chimney wisps, plus a slow cinematic camera dolly during the opening
 - 520 snow particles inside the globe, 950 foreground/background flakes and 1,500 distant stars
 - Three.js WebGL rendering, ACES tone mapping, shadow maps and Unreal Bloom
 - A Canvas renderer fallback when WebGL is unavailable
