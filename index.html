@@ -1327,6 +1327,7 @@ THE SOFTWARE.
 
   // Extra storybook details: a winding village lane, lanterns, fences, a snow friend and drifting fireflies.
   function createImmersiveVillage(parent, glowTexture) {
+    const villageGold=new THREE.MeshPhysicalMaterial({color:0xd8b36f,metalness:.84,roughness:.22,clearcoat:1});
     const stoneMat=new THREE.MeshStandardMaterial({color:0x71869a,roughness:.94});
     const snowStone=new THREE.MeshStandardMaterial({color:0xeaf3fb,roughness:.98});
     const pathCurve=new THREE.CatmullRomCurve3([
@@ -1377,18 +1378,18 @@ THE SOFTWARE.
     for(const x of [-.045,.045]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.018,10,8),coal);eye.position.set(x,.49,.113);snowman.add(eye);}
     const nose=new THREE.Mesh(new THREE.ConeGeometry(.027,.15,10),new THREE.MeshStandardMaterial({color:0xe58b4c,roughness:.55}));
     nose.rotation.x=Math.PI/2;nose.position.set(0,.445,.19);snowman.add(nose);
-    for(const y of [.18,.25]){const button=new THREE.Mesh(new THREE.SphereGeometry(.018,10,8),gold);button.position.set(0,y,.184);snowman.add(button);}
+    for(const y of [.18,.25]){const button=new THREE.Mesh(new THREE.SphereGeometry(.018,10,8),villageGold);button.position.set(0,y,.184);snowman.add(button);}
     const hat=new THREE.Mesh(new THREE.CylinderGeometry(.085,.11,.09,16),new THREE.MeshStandardMaterial({color:0x263d61,roughness:.55}));hat.position.y=.59;snowman.add(hat);
     const pom=new THREE.Mesh(new THREE.SphereGeometry(.035,12,10),snowMat);pom.position.set(0,.65,0);snowman.add(pom);
 
     // Two warm lanterns frame the path and cast local pools of light.
     for(const x of [-1.55,1.55]){
       const z=.73;
-      const pole=new THREE.Mesh(new THREE.CylinderGeometry(.025,.038,.58,12),gold);pole.position.set(x,.25,z);parent.add(pole);
-      const arm=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.19,8),gold);arm.rotation.z=Math.PI/2;arm.position.set(x+(x<0?.08:-.08),.54,z);parent.add(arm);
+      const pole=new THREE.Mesh(new THREE.CylinderGeometry(.025,.038,.58,12),villageGold);pole.position.set(x,.25,z);parent.add(pole);
+      const arm=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.19,8),villageGold);arm.rotation.z=Math.PI/2;arm.position.set(x+(x<0?.08:-.08),.54,z);parent.add(arm);
       const lantern=new THREE.Mesh(new THREE.OctahedronGeometry(.105,1),new THREE.MeshPhysicalMaterial({color:0xffd28a,emissive:0xffad55,emissiveIntensity:1.4,roughness:.2,metalness:.12,transparent:true,opacity:.88}));
       lantern.position.set(x,.68,z);parent.add(lantern);
-      const cap=new THREE.Mesh(new THREE.ConeGeometry(.105,.10,8),gold);cap.position.set(x,.79,z);parent.add(cap);
+      const cap=new THREE.Mesh(new THREE.ConeGeometry(.105,.10,8),villageGold);cap.position.set(x,.79,z);parent.add(cap);
       const glow=addGlow(parent,glowTexture,0xffc56e,.52,new THREE.Vector3(x,.68,z));
       const light=new THREE.PointLight(0xffbd73,.58,2.6,2);light.position.set(x,.68,z);parent.add(light);
       animatedMotes.push({object:glow,base:glow.position.clone(),phase:Math.random()*6.28,kind:'lamp'});
