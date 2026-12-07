@@ -1,4 +1,4 @@
-name: Build and deploy Winter Wonderland
+name: Deploy Winter Wonderland to GitHub Pages
 
 on:
   push:
@@ -15,66 +15,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout project
         uses: actions/checkout@v4
-
-      - name: Get full 3D scene source
-        run: git clone --depth 1 https://github.com/talizen/christmas-snow-globe.git upstream
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Customize scene defaults and update Three.js runtime
-        working-directory: upstream
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("src/lib/demos/xmas/config.js")
-          s = p.read_text(encoding="utf-8")
-          s = s.replace('v: 3,', 'v: 4,')
-          s = s.replace('text: "Merry Christmas", font: "pacifico"', 'text: "愿所有美好如约而至", font: "pacifico"')
-          s = s.replace('scene: { time: "dusk", bg: 1, lights: 1, snow: 1, spin: false, res: "std" }',
-                        'scene: { time: "night", bg: 2, lights: 1, snow: 1, spin: true, res: "std" }')
-          s = s.replace('panel: true,', 'panel: false,')
-          s = s.replace('c.v = DEFAULT.v;',
-                        'if (s && (s.v || 1) < 4) { c.panel = false; c.scene.spin = true; c.neon.text = "愿所有美好如约而至"; }\n  c.v = DEFAULT.v;')
-          p.write_text(s, encoding="utf-8")
-          p = Path("src/lib/demos/xmas/main.js")
-          s = p.read_text(encoding="utf-8")
-          s = s.replace('if (q.get("intro") === "1") playIntro();',
-                        'if (q.get("intro") !== "0") playIntro();')
-          p.write_text(s, encoding="utf-8")
-          p = Path("index.html")
-          s = p.read_text(encoding="utf-8")
-          s = s.replace('<meta name="theme-color" content="#090b10"/>',
-                        '<meta name="theme-color" content="#08162b"/><meta property="og:title" content="Winter Wonderland · 圣诞水晶球"/><meta property="og:description" content="愿所有美好如约而至 · Interactive 3D Christmas Snow Globe"/>')
-          s = s.replace('<title>Christmas Snow Globe — Talizen Motion</title>',
-                        '<title>Winter Wonderland · 愿所有美好如约而至</title>')
-          p.write_text(s, encoding="utf-8")
-          PY
-
-      - name: Install dependencies
-        working-directory: upstream
-        run: npm ci
-
-      - name: Build production site for repository subpath
-        working-directory: upstream
-        run: npm run build -- --base=/Winter-Wonderland/
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
         with:
           enablement: true
 
-      - name: Upload built site
+      - name: Prepare static site
+        run: |
+          mkdir -p dist
+          cp index.html dist/index.html
+          touch dist/.nojekyll
+
+      - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: upstream/dist
+          path: dist
 
       - name: Deploy to GitHub Pages
         id: deployment
