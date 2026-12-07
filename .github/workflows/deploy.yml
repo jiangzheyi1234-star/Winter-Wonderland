@@ -104,13 +104,22 @@ jobs:
               ('bloom: { value: 0.36 }', 'bloom: { value: 0.12 }', "reduce broad bloom halos")
           ])
 
-          edit("src/lib/demos/xmas/xmas.js", [
+          edit("src/lib/demos/xmas/tree.js", [
+              ('{ snow: 0.16, ramp: R.tree, lift: 0.7, tipRo: 0.38, cav: 0.05 }',
+               '{ snow: 0.22, ramp: R.tree, lift: 0.7, tipRo: 0.38, cav: 0.05 }',
+               "add a little more snow to the original layered branches"),
+              ('  // 玻璃冰柱：挂在大枝尖下面',
+               '  // 冰蓝玻璃球：沿着原有九层树冠分布，补充冰雪王国的冷色高光\n  const ICEBALL = flat("iceBall", [158, 210, 236], 0.16, 0.38, 0.06);\n  for (let i = 0; i < 18; i++) {\n    const rad = 0.048 + rnd() * 0.018, s = onSurf(0.8, 5.25, rad * 0.8);\n    if (!s) continue; taken.push(s.p);\n    const p = [s.p[0], s.p[1] - rad * 0.25, s.p[2]];\n    mark("orn", null, () => { k.sphere(TG, p[0], p[1], p[2], rad, rad * 1.02, rad, ICEBALL, 12, 8); TG.cyl(p[0], p[2], p[1] + rad * 0.9, p[1] + rad * 1.2, rad * 0.3, rad * 0.28, 6, CAP, CAP); });\n  }\n  // 玻璃冰柱：挂在大枝尖下面',
+               "add restrained icy-blue glass ornaments while retaining the original tree design")
+          ])
+
+                    edit("src/lib/demos/xmas/xmas.js", [
               ('gnd: [0.095, 0.11, 0.155], skyAmb: N0.skyAmb.map((c) => c * 1.45)',
-               'gnd: [0.12, 0.17, 0.24], skyAmb: N0.skyAmb.map((c) => c * 1.55)',
-               "cool the moonlit snow bounce"),
+               'gnd: [0.11, 0.14, 0.19], skyAmb: N0.skyAmb.map((c) => c * 1.48)',
+               "add subtle cool bounce without washing out the scene"),
               ('top: 0x070b1e, mid: 0x101a3a, hor: 0x243460, bg: 0x0b1230',
-               'top: 0x07172f, mid: 0x163a67, hor: 0x6a91c8, bg: 0x0d1e3e',
-               "shift the winter sky to icy sapphire"),
+               'top: 0x08132a, mid: 0x14294a, hor: 0x3c5d86, bg: 0x0c1932',
+               "use a restrained winter-blue night sky"),
               ('i: 2.9, mode: 0, near', 'i: 1.8, mode: 0, near', "reduce tree fill-light intensity"),
               ('k: 1.1, seed: b.seed, ph: b.ph', 'k: 0.6, seed: b.seed, ph: b.ph', "soften colored light pools under the tree"),
               ('[TREE.x, 1.4, TREE.z, 7.5, 4.2, [1, 0.6, 0.3], 0.05], [TREE.x, 3.2, TREE.z, 5.4, 5.2, [1, 0.62, 0.34], 0.045], [TREE.x, TREE.star, TREE.z, 2.2, 2.2, [1, 0.82, 0.5], 0.05]',
@@ -131,7 +140,7 @@ jobs:
               ('star.uni.uK.value = (0.92 + 0.08 * Math.sin(t * 1.7)) * (st.starFlash || 1);',
                'star.uni.uK.value = (0.97 + 0.03 * Math.sin(t * 1.2)) * (st.starFlash || 1);',
                "make the star mesh pulse barely perceptible"),
-              ('{ n: o.flakes || 2600, col: 0x8a97b8 }', '{ n: o.flakes || 2800, col: 0xd6ecff }', "increase icy-white snowfall"),
+              ('{ n: o.flakes || 2600, col: 0x8a97b8 }', '{ n: o.flakes || 2400, col: 0xb7cbe0 }', "restore softer natural snowfall"),
               ('U.uEmis.value = 4 * st.lightK * tm.lampK;', 'U.uEmis.value = 2.4 * st.lightK * tm.lampK;', "keep emissive gain consistent during the scene")
           ])
 
@@ -339,21 +348,20 @@ jobs:
                "gift click interaction")
           p.write_text(s, encoding="utf-8")
           PY
-      - name: Download high-detail winter models and wire the ground scene
+      - name: Add ground Santa, sleigh, reindeer and subtle ice details
         working-directory: upstream
         run: |
           mkdir -p public/models
-          curl -fL --retry 3 https://tevy.dev/models/christmas-tree/v1/lod0.glb -o public/models/christmas-tree.glb
           curl -fL --retry 3 https://tevy.dev/models/santa/v1/lod0.glb -o public/models/santa.glb
           curl -fL --retry 3 https://tevy.dev/models/reindeer/v1/lod0.glb -o public/models/reindeer.glb
           curl -fL --retry 3 https://tevy.dev/models/sleigh/v1/lod0.glb -o public/models/sleigh.glb
           cp ../winter-assets.js src/lib/demos/xmas/winter-assets.js
           cat > public/models/ASSET-NOTICES.txt <<'TXT'
-          All GLB models below are CC0 1.0 Universal assets from https://tevy.dev/
-          - Decorated Christmas Tree v1 LOD0: 38,926 triangles
+          CC0 1.0 Universal models from https://tevy.dev/
           - Father Christmas v1 LOD0: 27,997 triangles
-          - Reindeer v1 LOD0: 26,998 triangles (instanced three times)
+          - Reindeer v1 LOD0: 26,998 triangles (three animated instances)
           - Sleigh v1 LOD0: 13,216 triangles
+          The original nine-tier procedural Christmas tree from the upstream project is retained and enhanced.
           TXT
           python3 - <<'PY'
           from pathlib import Path
@@ -369,24 +377,21 @@ jobs:
 
           once('import { makeLoveLetter } from "./love-letter.js";',
                'import { makeLoveLetter } from "./love-letter.js";\nimport { loadWinterAssets } from "./winter-assets.js";',
-               "winter asset loader import")
+               "winter character asset loader import")
           once('  const gen = buildXmasWorldGen(',
                '  const winterAssetsPromise = loadWinterAssets(renderer);\n  const gen = buildXmasWorldGen(',
-               "start detailed model loading while the scene builds")
+               "start loading ground characters while original tree scene builds")
           once('  const world = r.value, U = world.U, L = world.level;',
                '  const world = r.value, U = world.U, L = world.level;\n  const winterAssets = await winterAssetsPromise;\n  winterAssets?.install(world);',
-               "install new tree and ground Santa before shadow baking")
+               "install ground Santa and reindeer before shadow baking")
           once('    world.update(t);',
                '    world.update(t);\n    winterAssets?.update(dt, t);',
-               "animate tree, Santa and reindeer")
+               "animate Santa and reindeer")
           p.write_text(s, encoding="utf-8")
           PY
       - name: Install locked dependencies
         working-directory: upstream
-        run: |
-          npm ci
-          mkdir -p public/basis
-          cp -a node_modules/three/examples/jsm/libs/basis/. public/basis/
+        run: npm ci
 
       - name: Build for GitHub Pages project path
         working-directory: upstream
