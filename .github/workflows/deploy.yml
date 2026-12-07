@@ -1,4 +1,4 @@
-name: Deploy Winter Wonderland to GitHub Pages
+name: Build and deploy Winter Wonderland
 
 on:
   push:
@@ -11,26 +11,45 @@ permissions:
   id-token: write
 
 concurrency:
-  group: "pages"
+  group: pages
   cancel-in-progress: true
 
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout project
         uses: actions/checkout@v4
-      - name: Configure and enable Pages
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: upstream/package-lock.json
+
+      - name: Get full 3D scene source
+        run: |
+          git clone --depth 1 https://github.com/talizen/christmas-snow-globe.git upstream
+
+      - name: Install dependencies
+        working-directory: upstream
+        run: npm install
+
+      - name: Build production site
+        working-directory: upstream
+        run: npm run build
+
+      - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
         with:
           enablement: true
-      - name: Upload site
+
+      - name: Upload built site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
-      - name: Deploy
+          path: upstream/dist
+
+      - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
