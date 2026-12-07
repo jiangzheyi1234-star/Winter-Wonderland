@@ -62,10 +62,6 @@ jobs:
         working-directory: upstream
         run: npm ci
 
-      - name: Update Three.js runtime for WebGL diagnostics compatibility
-        working-directory: upstream
-        run: npm install three@0.179.1 --save-exact
-
       - name: Build production site for repository subpath
         working-directory: upstream
         run: npm run build -- --base=/Winter-Wonderland/
