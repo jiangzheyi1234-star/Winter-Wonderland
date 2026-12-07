@@ -219,14 +219,14 @@ jobs:
             root.appendChild(card);
 
             const style = document.createElement("style");
-            style.textContent = \`
+            style.textContent = `
               .xm-root .xm-love-player{position:absolute;z-index:30;right:14px;bottom:14px;width:274px;padding:9px;border:1px solid rgba(245,196,211,.58);border-radius:15px;background:rgba(13,17,39,.82);box-shadow:0 8px 30px rgba(0,0,0,.34),0 0 22px rgba(224,139,177,.12);backdrop-filter:blur(13px);color:#ffebf1}
               .xm-root .xm-love-player-title{display:flex;flex-direction:column;gap:2px;margin:0 3px 7px;font:600 12px/1.45 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#ffe0eb}
               .xm-root .xm-love-player-state{font-size:10px;font-weight:400;color:#e6c1d1}
               .xm-root .xm-love-player iframe{display:block;width:256px;height:144px;max-width:100%;margin:auto;border:0;border-radius:9px;background:#080d19}
               .xm-root .xm-love-player-caption{margin:6px 3px 0;font:10px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;color:#d8c5d1}
               @media(max-width:520px){.xm-root .xm-love-player{right:7px;bottom:7px;width:224px;padding:7px}.xm-root .xm-love-player iframe{width:208px;height:117px}}
-            \`;
+            `;
             root.prepend(style);
 
             let soundRequested = false;
