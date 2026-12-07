@@ -29,9 +29,35 @@ jobs:
         with:
           node-version: 22
 
+      - name: Customize scene defaults
+        working-directory: upstream
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("src/lib/demos/xmas/config.js")
+          s = p.read_text(encoding="utf-8")
+          s = s.replace('text: "Merry Christmas", font: "pacifico"', 'text: "愿所有美好如约而至", font: "pacifico"')
+          s = s.replace('scene: { time: "dusk", bg: 1, lights: 1, snow: 1, spin: false, res: "std" }',
+                        'scene: { time: "night", bg: 2, lights: 1, snow: 1, spin: true, res: "std" }')
+          s = s.replace('panel: true,', 'panel: false,')
+          p.write_text(s, encoding="utf-8")
+          p = Path("src/lib/demos/xmas/main.js")
+          s = p.read_text(encoding="utf-8")
+          s = s.replace('if (q.get("intro") === "1") playIntro();',
+                        'if (q.get("intro") !== "0") playIntro();')
+          p.write_text(s, encoding="utf-8")
+          p = Path("index.html")
+          s = p.read_text(encoding="utf-8")
+          s = s.replace('<meta name="theme-color" content="#090b10"/>',
+                        '<meta name="theme-color" content="#08162b"/><meta property="og:title" content="Winter Wonderland · 圣诞水晶球"/><meta property="og:description" content="愿所有美好如约而至 · Interactive 3D Christmas Snow Globe"/>')
+          s = s.replace('<title>Christmas Snow Globe — Talizen Motion</title>',
+                        '<title>Winter Wonderland · 愿所有美好如约而至</title>')
+          p.write_text(s, encoding="utf-8")
+          PY
+
       - name: Install dependencies
         working-directory: upstream
-        run: npm install
+        run: npm ci
 
       - name: Build production site for repository subpath
         working-directory: upstream
