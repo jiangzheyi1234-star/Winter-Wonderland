@@ -21,13 +21,6 @@ jobs:
       - name: Checkout project configuration
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: upstream/package-lock.json
-
       - name: Restore the original two-character snow globe project (pinned source revision)
         run: |
           mkdir upstream
@@ -36,6 +29,13 @@ jobs:
           git remote add origin https://github.com/talizen/christmas-snow-globe.git
           git fetch --depth 1 origin 6cdc31ad6b5934070ad3defa957cd719c46580c5
           git checkout FETCH_HEAD
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: upstream/package-lock.json
 
       - name: Apply Winter Wonderland customizations without replacing the original scene
         working-directory: upstream
