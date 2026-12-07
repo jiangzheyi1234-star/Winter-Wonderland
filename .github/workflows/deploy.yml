@@ -21,16 +21,13 @@ jobs:
       - name: Checkout project
         uses: actions/checkout@v4
 
+      - name: Get full 3D scene source
+        run: git clone --depth 1 https://github.com/talizen/christmas-snow-globe.git upstream
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: upstream/package-lock.json
-
-      - name: Get full 3D scene source
-        run: |
-          git clone --depth 1 https://github.com/talizen/christmas-snow-globe.git upstream
 
       - name: Install dependencies
         working-directory: upstream
