@@ -619,13 +619,13 @@ jobs:
               s = s.replace(old, new, 1)
 
           once('import { makeLoveLetter } from "./love-letter.js";',
-               'import { makeLoveLetter } from "./love-letter.js";\\nimport { makeSantaSleigh } from "./santa-sleigh.js";',
+               'import { makeLoveLetter } from "./love-letter.js";\nimport { makeSantaSleigh } from "./santa-sleigh.js";',
                "Santa sleigh import")
           once('  world.setLevel(L);',
-               '  world.setLevel(L);\\n  const santaSleigh = makeSantaSleigh(world);',
+               '  world.setLevel(L);\n  const santaSleigh = makeSantaSleigh(world);',
                "Santa sleigh scene creation")
           once('      world.update(t);',
-               '      world.update(t);\\n      santaSleigh.update(dt, t);',
+               '      world.update(t);\n      santaSleigh.update(dt, t);',
                "Santa sleigh animation update")
           p.write_text(s, encoding="utf-8")
           PY
