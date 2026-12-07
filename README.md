@@ -31,6 +31,16 @@ The player requests muted autoplay on page load where the browser permits it. Th
 
 The tree dedication is **永远爱小张**.
 
+## Gift surprise: a romantic letter
+
+The first time a visitor clicks any gift beneath the Christmas tree, the gift keeps its original opening animation and a cream-and-gold letter unfolds above the scene. It contains the sweeter selected message:
+
+> 给小张：你知道吗，你就是我收到过最好的礼物。和你在一起以后，连风都是甜的，连下雪的夜晚都像童话。如果圣诞老人真的会实现愿望，那我的愿望很简单：就是以后每一年，都能继续喜欢你、陪着你、爱着你。
+>
+> 永远爱小张。
+
+The letter can be dismissed with its close button, by tapping the dark backdrop, or by pressing Escape. The other gift interactions and the original two-character scene remain intact.
+
 ## Controls
 
 - Desktop: WASD / arrow keys to walk, Shift to run, drag to orbit, wheel to zoom
