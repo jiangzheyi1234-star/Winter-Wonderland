@@ -333,279 +333,22 @@ jobs:
                "gift click interaction")
           p.write_text(s, encoding="utf-8")
           PY
-      - name: Add animated Santa, reindeer and sleigh to the original scene
+      - name: Download high-detail winter models and wire the ground scene
         working-directory: upstream
         run: |
-          cat > src/lib/demos/xmas/santa-sleigh.js <<'JS'
-          import * as THREE from "three";
-
-          // A small storybook Santa procession gliding through the sky behind the tree.
-          export function makeSantaSleigh(world) {
-            const root = new THREE.Group();
-            root.name = "Winter Wonderland Santa Sleigh";
-            world.scene.add(root);
-
-            const mat = (color, roughness = .55, metalness = 0, extra = {}) =>
-              new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
-            const red = mat(0x9f243e, .34, .28);
-            const redBright = mat(0xc83d55, .32, .22);
-            const gold = mat(0xe8c477, .24, .78, { emissive: 0x6b4217, emissiveIntensity: .18 });
-            const goldDark = mat(0x8d6333, .35, .58);
-            const fur = mat(0xfff2dc, .92);
-            const furShadow = mat(0xd8c5a8, .9);
-            const skin = mat(0xf0bd91, .65);
-            const beard = mat(0xfff8e9, .9);
-            const brown = mat(0x8a5736, .72);
-            const brownLight = mat(0xb57b4c, .62);
-            const hoofMat = mat(0x342b32, .38, .12);
-            const black = mat(0x211c24, .3);
-            const green = mat(0x315b4b, .65);
-            const bellMat = mat(0xf5ce70, .2, .78, { emissive: 0x9a6422, emissiveIntensity: .24 });
-            const noseMat = new THREE.MeshStandardMaterial({
-              color: 0xff334d, emissive: 0xe90027, emissiveIntensity: 1.7,
-              roughness: .2, metalness: .05
-            });
-
-            const sphere = (parent, material, position, scale, segments = 18) => {
-              const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, segments, Math.max(10, Math.round(segments * .7))), material);
-              mesh.position.set(...position);
-              mesh.scale.set(...scale);
-              mesh.castShadow = true;
-              mesh.receiveShadow = true;
-              parent.add(mesh);
-              return mesh;
-            };
-            const cylinderBetween = (parent, material, a, b, radiusA, radiusB = radiusA, segments = 10) => {
-              const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b);
-              const dir = new THREE.Vector3().subVectors(vb, va);
-              const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radiusB, radiusA, dir.length(), segments), material);
-              mesh.position.copy(va).add(vb).multiplyScalar(.5);
-              mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-              mesh.castShadow = true;
-              parent.add(mesh);
-              return mesh;
-            };
-            const tube = (parent, material, points, radius = .018, segments = 24) => {
-              const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
-              const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, segments, radius, 7, false), material);
-              mesh.castShadow = true;
-              parent.add(mesh);
-              return mesh;
-            };
-
-            // Reindeer: soft chestnut bodies, expressive faces, branched antlers and animated legs.
-            function makeReindeer(x, isLead = false) {
-              const deer = new THREE.Group();
-              deer.position.x = x;
-              root.add(deer);
-              sphere(deer, brown, [0, .43, 0], [.38, .22, .19], 20);
-              sphere(deer, brownLight, [-.22, .47, 0], [.16, .17, .19], 16);
-              const neck = sphere(deer, brown, [.22, .62, 0], [.15, .29, .14], 18);
-              neck.rotation.z = -.42;
-              sphere(deer, brownLight, [.39, .86, 0], [.19, .16, .15], 18);
-              sphere(deer, brown, [.52, .80, 0], [.13, .09, .115], 16);
-              sphere(deer, hoofMat, [.60, .80, 0], [.045, .045, .055], 12);
-              for (const side of [-1, 1]) {
-                sphere(deer, black, [.43, .89, side * .132], [.022, .026, .012], 10);
-                const ear = sphere(deer, brownLight, [.28, 1.015, side * .15], [.115, .045, .055], 12);
-                ear.rotation.z = -.35;
-                sphere(deer, furShadow, [.28, 1.025, side * .18], [.055, .018, .018], 10);
-
-                // Antlers fork upward and backward in a recognizable silhouette.
-                const z = side * .075;
-                tube(deer, goldDark, [
-                  [.35, .98, z], [.34, 1.12, z * 1.2], [.26, 1.24, z * 1.45],
-                  [.22, 1.38, z * 1.55]
-                ], .025, 14);
-                tube(deer, goldDark, [
-                  [.31, 1.18, z * 1.35], [.43, 1.25, z * 1.45], [.48, 1.36, z * 1.5]
-                ], .019, 10);
-                tube(deer, goldDark, [
-                  [.27, 1.26, z * 1.45], [.14, 1.31, z * 1.5], [.12, 1.42, z * 1.55]
-                ], .018, 10);
-              }
-              // A tiny green collar and a golden bell.
-              const collar = new THREE.Mesh(new THREE.TorusGeometry(.115, .035, 8, 18), green);
-              collar.position.set(.19, .63, 0);
-              collar.rotation.x = Math.PI / 2;
-              deer.add(collar);
-              sphere(deer, bellMat, [.23, .58, .145], [.045, .05, .035], 12);
-
-              const legs = [];
-              for (const lx of [-.22, .22]) for (const lz of [-.115, .115]) {
-                const leg = new THREE.Group();
-                leg.position.set(lx, .31, lz);
-                deer.add(leg);
-                cylinderBetween(leg, brown, [0, 0, 0], [.015, -.19, 0], .052, .036, 9);
-                cylinderBetween(leg, brownLight, [.015, -.19, 0], [.025, -.34, 0], .035, .023, 8);
-                sphere(leg, hoofMat, [.035, -.35, .005], [.055, .035, .045], 10);
-                legs.push(leg);
-              }
-              if (isLead) {
-                sphere(deer, noseMat, [.635, .825, 0], [.065, .06, .06], 16);
-                const noseLight = new THREE.PointLight(0xff3c55, 1.1, 2.2, 2);
-                noseLight.position.set(.66, .86, .08);
-                deer.add(noseLight);
-              }
-              return { deer, legs, phase: Math.random() * Math.PI * 2 };
-            }
-
-            const deerData = [
-              makeReindeer(-.1, false),
-              makeReindeer(.82, false),
-              makeReindeer(1.74, true)
-            ];
-
-            // Harness and reins connect the lead team to Santa's sleigh.
-            for (const x of [.0, .82, 1.74]) {
-              tube(root, goldDark, [[-1.05, .48, -.12], [x - .34, .49, -.12], [x - .36, .52, -.12]], .012, 12);
-              tube(root, goldDark, [[-1.05, .48, .12], [x - .34, .49, .12], [x - .36, .52, .12]], .012, 12);
-            }
-
-            // Sleigh body: sculpted red body, gold piping and curved runners.
-            const sleigh = new THREE.Group();
-            sleigh.position.set(-1.62, .06, 0);
-            root.add(sleigh);
-            const shape = new THREE.Shape();
-            shape.moveTo(-.62, .12);
-            shape.quadraticCurveTo(-.78, .23, -.63, .48);
-            shape.lineTo(.36, .43);
-            shape.quadraticCurveTo(.62, .37, .58, .16);
-            shape.lineTo(.40, .055);
-            shape.lineTo(-.43, .055);
-            shape.closePath();
-            const bodyGeo = new THREE.ExtrudeGeometry(shape, { depth: .52, bevelEnabled: true, bevelSegments: 3, steps: 1, bevelSize: .035, bevelThickness: .035 });
-            bodyGeo.translate(0, 0, -.26);
-            const body = new THREE.Mesh(bodyGeo, red);
-            body.castShadow = true;
-            sleigh.add(body);
-            // Gold trim around the sleigh's side.
-            tube(sleigh, gold, [[-.63, .18, -.285], [-.48, .12, -.285], [.30, .12, -.285], [.53, .20, -.285], [.55, .31, -.285]], .018, 28);
-            tube(sleigh, gold, [[-.63, .18, .285], [-.48, .12, .285], [.30, .12, .285], [.53, .20, .285], [.55, .31, .285]], .018, 28);
-            // Cushioned seat and a small backrest.
-            const seat = new THREE.Mesh(new THREE.BoxGeometry(.48, .12, .40), redBright);
-            seat.position.set(-.06, .49, 0);
-            seat.castShadow = true;
-            sleigh.add(seat);
-            const back = new THREE.Mesh(new THREE.BoxGeometry(.12, .42, .42), red);
-            back.position.set(-.42, .65, 0);
-            back.castShadow = true;
-            sleigh.add(back);
-            // Two sweeping golden runners.
-            for (const z of [-.22, .22]) {
-              tube(sleigh, gold, [
-                [-.68, .07, z], [-.58, .015, z], [-.32, .015, z],
-                [.25, .015, z], [.52, .07, z], [.67, .27, z], [.56, .31, z]
-              ], .026, 34);
-              cylinderBetween(sleigh, goldDark, [-.38, .10, z], [-.30, .35, z], .018, .018, 8);
-              cylinderBetween(sleigh, goldDark, [.32, .10, z], [.26, .34, z], .018, .018, 8);
-            }
-            // A tiny wrapped present in the sleigh.
-            const gift = new THREE.Group();
-            gift.position.set(-.32, .60, -.03);
-            sleigh.add(gift);
-            const giftBox = new THREE.Mesh(new THREE.BoxGeometry(.25, .22, .24), mat(0x315f82, .3, .25));
-            giftBox.castShadow = true;
-            gift.add(giftBox);
-            const giftRibbon = new THREE.Mesh(new THREE.BoxGeometry(.045, .23, .25), gold);
-            gift.add(giftRibbon);
-
-            // Santa Claus seated in the sleigh.
-            const santa = new THREE.Group();
-            santa.position.set(-1.72, .20, 0);
-            root.add(santa);
-            sphere(santa, redBright, [0, .52, 0], [.30, .38, .27], 20);
-            // White fur trim on coat and cuffs.
-            const coatTrim = new THREE.Mesh(new THREE.TorusGeometry(.245, .055, 10, 24), fur);
-            coatTrim.position.set(0, .33, 0);
-            coatTrim.rotation.x = Math.PI / 2;
-            santa.add(coatTrim);
-            const belt = new THREE.Mesh(new THREE.BoxGeometry(.46, .07, .36), black);
-            belt.position.set(0, .49, 0);
-            santa.add(belt);
-            const buckle = new THREE.Mesh(new THREE.BoxGeometry(.095, .09, .035), gold);
-            buckle.position.set(.02, .49, .19);
-            santa.add(buckle);
-            sphere(santa, skin, [.06, .98, 0], [.22, .23, .21], 20);
-            // Full white beard and moustache.
-            sphere(santa, beard, [.13, .80, .035], [.19, .20, .18], 18);
-            sphere(santa, beard, [.12, .68, .02], [.13, .16, .14], 16);
-            sphere(santa, beard, [.12, .91, .14], [.12, .07, .10], 16);
-            sphere(santa, skin, [.20, .96, .18], [.045, .04, .035], 12);
-            for (const z of [-.09, .09]) sphere(santa, black, [.12, 1.03, z + .13], [.018, .022, .012], 10);
-            // Santa hat and pom-pom.
-            const hatBase = new THREE.Mesh(new THREE.CylinderGeometry(.22, .25, .095, 20), fur);
-            hatBase.position.set(.015, 1.16, 0);
-            santa.add(hatBase);
-            const hat = new THREE.Mesh(new THREE.ConeGeometry(.19, .42, 20), redBright);
-            hat.position.set(-.035, 1.39, 0);
-            hat.rotation.z = -.30;
-            santa.add(hat);
-            sphere(santa, fur, [-.10, 1.59, 0], [.075, .075, .075], 12);
-            // Raised waving arm.
-            const arm = new THREE.Group();
-            arm.position.set(.13, .69, .23);
-            santa.add(arm);
-            cylinderBetween(arm, redBright, [0, 0, 0], [.11, .22, 0], .085, .065, 12);
-            sphere(arm, fur, [.12, .23, 0], [.09, .07, .075], 12);
-            sphere(arm, skin, [.14, .31, 0], [.07, .07, .07], 12);
-            santa.userData.waveArm = arm;
-
-            // Sack of presents behind Santa.
-            const sack = sphere(sleigh, mat(0x8d2940, .7), [-.42, .78, .05], [.25, .30, .22], 18);
-            sack.rotation.z = -.32;
-            sphere(sleigh, fur, [-.42, 1.02, .05], [.14, .07, .13], 14);
-
-            // A delicate trail of golden stardust follows the sleigh.
-            const count = 46;
-            const positions = new Float32Array(count * 3);
-            const colors = new Float32Array(count * 3);
-            for (let i = 0; i < count; i++) {
-              const u = i / count;
-              positions[i * 3] = -2.2 - u * 2.25;
-              positions[i * 3 + 1] = .32 + Math.sin(i * 1.73) * .22;
-              positions[i * 3 + 2] = Math.cos(i * 2.31) * .26;
-              const c = new THREE.Color(i % 3 === 0 ? 0xffe3a0 : 0xf3b8d1);
-              colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
-            }
-            const trailGeo = new THREE.BufferGeometry();
-            trailGeo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-            trailGeo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-            const trail = new THREE.Points(trailGeo, new THREE.PointsMaterial({
-              size: .075, vertexColors: true, transparent: true, opacity: .78,
-              depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true
-            }));
-            root.add(trail);
-
-            root.scale.setScalar(.76);
-            root.position.set(-8.4, 6.18, -4.35);
-            root.renderOrder = 4;
-
-            return {
-              update(dt, time) {
-                const period = 28;
-                const phase = (time % period) / period;
-                root.visible = phase < .965;
-                root.position.x = -8.5 + phase * 17;
-                root.position.y = 6.18 + Math.sin(time * 1.65) * .10;
-                root.position.z = -4.35 + Math.sin(time * .38) * .18;
-                root.rotation.y = Math.sin(time * .48) * .025;
-                root.rotation.z = Math.sin(time * 1.15) * .018;
-                sleigh.position.y = .06 + Math.sin(time * 2.1) * .025;
-                santa.userData.waveArm.rotation.z = -.25 + Math.sin(time * 2.4) * .24;
-                for (const d of deerData) {
-                  for (let i = 0; i < d.legs.length; i++) {
-                    const offset = i % 2 ? Math.PI : 0;
-                    d.legs[i].rotation.z = Math.sin(time * 8 + d.phase + offset) * .24;
-                  }
-                  d.deer.rotation.z = Math.sin(time * 2.2 + d.phase) * .018;
-                }
-                trail.material.opacity = .58 + .18 * (0.5 + 0.5 * Math.sin(time * 3.1));
-              }
-            };
-          }
-          JS
-
+          mkdir -p public/models
+          curl -fL --retry 3 https://tevy.dev/models/christmas-tree/v1/lod0.glb -o public/models/christmas-tree.glb
+          curl -fL --retry 3 https://tevy.dev/models/santa/v1/lod0.glb -o public/models/santa.glb
+          curl -fL --retry 3 https://tevy.dev/models/reindeer/v1/lod0.glb -o public/models/reindeer.glb
+          curl -fL --retry 3 https://tevy.dev/models/sleigh/v1/lod0.glb -o public/models/sleigh.glb
+          cp ../winter-assets.js src/lib/demos/xmas/winter-assets.js
+          cat > public/models/ASSET-NOTICES.txt <<'TXT'
+          All GLB models below are CC0 1.0 Universal assets from https://tevy.dev/
+          - Decorated Christmas Tree v1 LOD0: 38,926 triangles
+          - Father Christmas v1 LOD0: 27,997 triangles
+          - Reindeer v1 LOD0: 26,998 triangles (instanced three times)
+          - Sleigh v1 LOD0: 13,216 triangles
+          TXT
           python3 - <<'PY'
           from pathlib import Path
           p = Path("src/lib/demos/xmas/main.js")
@@ -619,19 +362,25 @@ jobs:
               s = s.replace(old, new, 1)
 
           once('import { makeLoveLetter } from "./love-letter.js";',
-               'import { makeLoveLetter } from "./love-letter.js";\nimport { makeSantaSleigh } from "./santa-sleigh.js";',
-               "Santa sleigh import")
-          once('  world.setLevel(L);',
-               '  world.setLevel(L);\n  const santaSleigh = makeSantaSleigh(world);',
-               "Santa sleigh scene creation")
+               'import { makeLoveLetter } from "./love-letter.js";\nimport { loadWinterAssets } from "./winter-assets.js";',
+               "winter asset loader import")
+          once('  const gen = buildXmasWorldGen(',
+               '  const winterAssetsPromise = loadWinterAssets(renderer);\n  const gen = buildXmasWorldGen(',
+               "start detailed model loading while the scene builds")
+          once('  const world = r.value, U = world.U, L = world.level;',
+               '  const world = r.value, U = world.U, L = world.level;\n  const winterAssets = await winterAssetsPromise;\n  winterAssets?.install(world);',
+               "install new tree and ground Santa before shadow baking")
           once('    world.update(t);',
-               '      world.update(t);\n      santaSleigh.update(dt, t);',
-               "Santa sleigh animation update")
+               '    world.update(t);\n    winterAssets?.update(dt, t);',
+               "animate tree, Santa and reindeer")
           p.write_text(s, encoding="utf-8")
           PY
       - name: Install locked dependencies
         working-directory: upstream
-        run: npm ci
+        run: |
+          npm ci
+          mkdir -p public/basis
+          cp -a node_modules/three/examples/jsm/libs/basis/. public/basis/
 
       - name: Build for GitHub Pages project path
         working-directory: upstream
