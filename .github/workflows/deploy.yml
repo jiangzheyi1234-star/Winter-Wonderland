@@ -58,13 +58,13 @@ jobs:
                'export const ACTS = [["tour", "绕树漫步"], ["free", "各走各的"], ["hand", "牵手"], ["hug", "拥抱"], ["watch", "一起看树"], ["dance", "转圈圈"]];',
                "add the original-scene autonomous stroll mode"),
               ('  v: 3,      // 存档的版本：老存档读进来按下面 loadCfg 里的规矩升一下',
-               '  v: 4,      // 存档版本：保留原始双人角色与互动配置',
+               '  v: 5,      // 存档版本：双人童话与爱情音乐版本',
                "bump saved configuration version"),
               ('people: clone(LOOKS), two: true, edit: 0, ctrl: 0, act: "hand",',
                'people: clone(LOOKS), two: true, edit: 0, ctrl: 0, act: "tour",',
                "enable two characters and default to strolling around the tree"),
               ('neon: { on: true, text: "Merry Christmas", font: "pacifico", col: "pink", blink: true, at: null },',
-               'neon: { on: true, text: "愿所有美好如约而至", font: "pacifico", col: "warm", blink: true, at: null },',
+               'neon: { on: true, text: "永远爱小张", font: "greatvibes", col: "pink", blink: true, at: null },',
                "set the Chinese greeting"),
               ('scene: { time: "dusk", bg: 1, lights: 1, snow: 1, spin: false, res: "std" },',
                'scene: { time: "night", bg: 0, lights: 1, snow: 1, spin: true, res: "std" },',
@@ -73,7 +73,7 @@ jobs:
                '  panel: false,',
                "fold the settings panel by default"),
               ('  c.v = DEFAULT.v;',
-               '  if (s && (s.v || 1) < 4) { c.two = true; c.act = "tour"; c.neon.text = "愿所有美好如约而至"; c.neon.col = "warm"; c.scene.time = "night"; c.scene.bg = 0; c.scene.lights = 1; c.scene.snow = 1; c.scene.spin = true; c.panel = false; }\n  c.v = DEFAULT.v;',
+               '  if (s && (s.v || 1) < 5) { c.two = true; c.act = "tour"; c.neon.text = "永远爱小张"; c.neon.font = "greatvibes"; c.neon.col = "pink"; c.scene.time = "night"; c.scene.bg = 0; c.scene.lights = 1; c.scene.snow = 1; c.scene.spin = true; c.panel = false; }\n  c.v = DEFAULT.v;',
                "migrate previous saved settings to the two-person storybook defaults")
           ])
 
@@ -84,6 +84,15 @@ jobs:
           ])
 
           edit("src/lib/demos/xmas/main.js", [
+              ('import { makeNeon } from "./neon.js";',
+               'import { makeNeon } from "./neon.js";\nimport { makeLoveMusic } from "./love-music.js";',
+               "import the romantic soundtrack controller"),
+              ('<button data-k="intro" title="I">▶ 入场</button>',
+               '<button data-k="intro" title="I">▶ 入场</button><button data-k="loveMusic" title="甜蜜爱情背景音乐">♫ 甜蜜恋曲</button>',
+               "add romantic music control"),
+              ('  const sleep = (ms) => new Promise((r) => env.timeout(r, ms));',
+               '  const sleep = (ms) => new Promise((r) => env.timeout(r, ms));\n  makeLoveMusic(root);',
+               "initialize romantic soundtrack"),
               ('  if (q.get("intro") === "1") playIntro();',
                '  if (q.get("intro") !== "0") playIntro();',
                "play the cinematic entrance by default")
@@ -167,13 +176,106 @@ jobs:
 
           edit("index.html", [
               ('<meta name="theme-color" content="#090b10"/>',
-               '<meta name="theme-color" content="#08162b"/><meta property="og:title" content="Winter Wonderland · 圣诞童话水晶球"/><meta property="og:description" content="两位旅人漫步在圣诞树下 · 愿所有美好如约而至"/>',
+               '<meta name="theme-color" content="#08162b"/><meta property="og:title" content="Winter Wonderland · 永远爱小张"/><meta property="og:description" content="两位旅人漫步在圣诞树下 · 永远爱小张"/>',
                "social sharing preview"),
               ('<title>Christmas Snow Globe — Talizen Motion</title>',
-               '<title>Winter Wonderland · 愿所有美好如约而至</title>',
+               '<title>Winter Wonderland · 永远爱小张</title>',
                "page title")
           ])
           PY
+
+      - name: Generate original sweet romantic love theme
+        working-directory: upstream
+        run: |
+          mkdir -p public/audio src/lib/demos/xmas
+          python3 - <<'PY'
+          import math, wave, struct
+          from pathlib import Path
+          sr=22050; bpm=76; beat=60/bpm; bars=8; duration=bars*4*beat
+          nframes=int(sr*duration); left=[0.0]*nframes; right=[0.0]*nframes
+          def midi(n): return 440.0*(2**((n-69)/12))
+          def tone(freq,start,dur,amp,kind="pluck",pan=0.0):
+              i0=max(0,int(start*sr)); i1=min(nframes,int((start+dur)*sr)); f=freq
+              for i in range(i0,i1):
+                  t=(i-i0)/sr
+                  if kind=="pad":
+                      env=(min(1,t/.42)**1.5)*min(1,max(0,(dur-t)/.55))*amp
+                      val=(math.sin(2*math.pi*f*t)+.24*math.sin(2*math.pi*f*2.003*t)+.10*math.sin(2*math.pi*f*3.01*t))/1.34*env
+                  elif kind=="bass":
+                      env=amp*min(1,t/.08)*math.exp(-t*1.45)
+                      val=(math.sin(2*math.pi*f*t)+.18*math.sin(2*math.pi*f*2*t))*env
+                  else:
+                      env=amp*(1-math.exp(-t*42))*math.exp(-t*3.4)
+                      val=(math.sin(2*math.pi*f*t)+.32*math.sin(2*math.pi*f*2.01*t)+.12*math.sin(2*math.pi*f*3.98*t))/1.44*env
+                  left[i]+=val*math.sqrt((1-pan)*.5); right[i]+=val*math.sqrt((1+pan)*.5)
+          chords=[([48,55,59,64,67],48),([47,54,57,62,67],47),([45,52,55,60,64],45),([41,48,52,57,60],41),([40,47,52,55,60],40),([38,45,50,53,57],38),([43,50,53,57,62],43),([36,43,47,52,55,59],36)]
+          for bar,(notes,root) in enumerate(chords):
+              st=bar*4*beat
+              for j,n in enumerate(notes): tone(midi(n),st,4*beat,.040 if j else .052,"pad",-.18 if j%2 else .18)
+              tone(midi(root-12),st,3.8*beat,.085,"bass",-.08)
+          melody=[(76,0,.85),(79,1,.65),(81,2,.85),(79,3,.72),(74,4,.72),(76,5,.72),(79,6,.85),(76,7,.72),(72,8,.8),(76,9,.8),(81,10,1.15),(79,11.4,.55),(77,12,.78),(76,13,.78),(74,14,.78),(72,15,.78),(76,16,.75),(79,17,.75),(84,18,1.0),(81,19,.8),(77,20,.8),(74,21,.8),(77,22,.8),(81,23,.8),(79,24,.8),(77,25,.8),(74,26,.8),(71,27,.8),(72,28,1.15),(76,29,.85),(79,30,.85),(84,31,1.4)]
+          for idx,(n,bp,length) in enumerate(melody):
+              tone(midi(n),bp*beat,length*beat,.105,"pluck",-.16 if idx%2 else .16)
+              if idx in (2,10,18,31): tone(midi(n+12),bp*beat,length*beat*.72,.022,"pluck",.12)
+          for n,bp in [(67,2.5),(71,6.5),(72,10.5),(69,14.5),(67,18.5),(69,22.5),(71,26.5),(76,30.5)]:
+              tone(midi(n),bp*beat,.38*beat,.025,"pluck",.28)
+          dl,dr=left[:],right[:]
+          for delay,gain,cross in [(int(.19*sr),.17,False),(int(.37*sr),.095,True),(int(.61*sr),.045,False)]:
+              for i in range(nframes-delay):
+                  if cross: left[i+delay]+=dr[i]*gain; right[i+delay]+=dl[i]*gain
+                  else: left[i+delay]+=dl[i]*gain; right[i+delay]+=dr[i]*gain
+          peak=max(max(map(abs,left)),max(map(abs,right)),1e-8); scale=.88/peak; out=bytearray()
+          fi=int(.35*sr); fo=int(.85*sr)
+          for i in range(nframes):
+              fade=min(1,i/max(1,fi),(nframes-i)/max(1,fo))
+              l=max(-.98,min(.98,left[i]*scale*fade)); r=max(-.98,min(.98,right[i]*scale*fade))
+              out.extend(struct.pack("<hh",int(l*32767),int(r*32767)))
+          path=Path("public/audio/romantic-love.wav")
+          with wave.open(str(path),"wb") as wav:
+              wav.setnchannels(2); wav.setsampwidth(2); wav.setframerate(sr); wav.writeframes(out)
+          print(f"Generated original romantic score: {duration:.1f}s")
+          PY
+          cat > src/lib/demos/xmas/love-music.js <<'JS'
+          // Original sweet romantic instrumental: celesta-like piano, warm sustained chords and soft stereo echo.
+          export function makeLoveMusic(root) {
+            const button = root.querySelector('[data-k="loveMusic"]');
+            if (!button) return;
+            const track = new Audio(import.meta.env.BASE_URL + "audio/romantic-love.wav");
+            track.loop = true;
+            track.preload = "auto";
+            track.volume = 0.72;
+            let playing = false;
+            let started = false;
+            const label = () => {
+              button.textContent = playing ? "♫ 暂停恋曲" : "♫ 甜蜜恋曲";
+              button.classList.toggle("on", playing);
+              button.setAttribute("aria-pressed", String(playing));
+            };
+            async function play() {
+              try {
+                await track.play();
+                playing = true;
+                started = true;
+                label();
+              } catch (error) {
+                button.textContent = "♫ 点击播放恋曲";
+                console.warn("Romantic soundtrack could not start:", error);
+              }
+            }
+            function pause() {
+              track.pause();
+              playing = false;
+              label();
+            }
+            button.addEventListener("click", () => playing ? pause() : play());
+            root.querySelector('[data-k="intro"]')?.addEventListener("click", () => {
+              if (!started && !playing) play();
+            }, { once: true });
+            window.addEventListener("pagehide", () => { track.pause(); track.removeAttribute("src"); track.load(); }, { once: true });
+            label();
+            return { play, pause };
+          }
+          JS
 
       - name: Install locked dependencies
         working-directory: upstream
