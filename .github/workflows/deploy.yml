@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout project configuration
         uses: actions/checkout@v4
@@ -413,7 +413,7 @@ jobs:
         timeout-minutes: 9
         run: |
           npm install --prefix "$RUNNER_TEMP/winter-smoke" --no-audit --no-fund playwright@1.56.1
-          "$RUNNER_TEMP/winter-smoke/node_modules/.bin/playwright" install chromium
+          "$RUNNER_TEMP/winter-smoke/node_modules/.bin/playwright" install --with-deps chromium
           mkdir -p "$RUNNER_TEMP/winter-preview"
           ln -s "$PWD/dist" "$RUNNER_TEMP/winter-preview/Winter-Wonderland"
           python3 -m http.server 4173 --bind 127.0.0.1 --directory "$RUNNER_TEMP/winter-preview" > "$RUNNER_TEMP/winter-http.log" 2>&1 &
