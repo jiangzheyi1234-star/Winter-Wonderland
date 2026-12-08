@@ -266,7 +266,7 @@ function makePhotonTree() {
     colors[i * 3] = c.r;
     colors[i * 3 + 1] = c.g;
     colors[i * 3 + 2] = c.b;
-    sizes[i] = shell ? 1.15 + Math.random() * 2.3 : .65 + Math.random() * 1.25;
+    sizes[i] = i < 10000 ? 1.2 + Math.random() * 2.1 : .8 + Math.random() * 1.4;
     phases[i] = Math.random() * Math.PI * 2;
     seeds[i] = Math.random();
   }
