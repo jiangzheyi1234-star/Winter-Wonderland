@@ -10,7 +10,9 @@ A customized edition of the original interactive Christmas Snow Globe. This proj
 - Original character interactions: hand-holding, hugging, watching the tree together, dancing, and independent wandering
 - Original snowy island, village houses, forest, lanterns, sled, reflective ice, gift targets and gift-opening interactions
 - Original nine-tier procedural spruce retained: dense branch tiers, garlands, 96 patterned baubles, icicles, candy canes, pinecones, bows, bells, gingerbread ornaments, snowflakes, 200+ colored bulbs and 300 fairy lights; additional snow on the branches and 18 icy-blue glass baubles
-- A detailed animated Father Christmas figure stands on the snowy ground beside a red sleigh; one animated reindeer stands harnessed in front, including a softly glowing ruby nose
+- An original low-poly cartoon Santa stands on a snowy display pad beside a red-and-gold sleigh; two cartoon reindeer stand harnessed in front, with a softly glowing Rudolph nose
+- Santa waves and bobs; reindeer nod and step; the sleigh gently rocks; its three gifts bounce and open when tapped
+- Tap Santa for a Christmas greeting, tap a reindeer for a bell-and-star surprise, tap the sleigh for a sparkle burst, or tap a sleigh gift to reveal a sweet message
 - New ice-crystal clusters and cool moonlit fill lighting create an icy sapphire winter-kingdom atmosphere
 - Original 13-second staged entrance animation: the island, tree, decorations, gifts, village details, characters and lights appear in sequence
 - Original keyboard movement, mobile joystick, camera orbit/zoom, snow and scene controls
@@ -20,7 +22,7 @@ A customized edition of the original interactive Christmas Snow Globe. This proj
 - Default two-person autonomous stroll mode: both characters choose walkable destinations around the tree, pause and look toward the tree; keyboard/mobile joystick can still take over the lead character
 - Tree dedication: **永远爱小张**
 - Chinese greeting and romantic dedication are rendered on the tree-side neon sign
-- High-detail CC0 GLB assets for Santa, reindeer and sleigh are downloaded and bundled into the Pages build; the original tree geometry, lighting, star topper and gift interactions are not replaced
+- The Santa / reindeer / sleigh set is built from original low-poly Three.js geometry; no external character model files are downloaded, and the original tree geometry, lighting, star topper and gift interactions are not replaced
 - Fairytale night-sky lighting, snowfall and slow camera rotation by default
 - Settings panel folded initially to keep the scene unobstructed; reopen it with the **布置** button
 - Opening animation plays automatically on first load
@@ -35,6 +37,8 @@ The project embeds the matching Bilibili video for Karencici — **爱你但说�
 The player requests muted autoplay on page load where the browser permits it. The entrance button or the **开启爱情音乐** button then requests playback with sound. Browser autoplay policies may still require tapping the Bilibili player's own play control. Playback is subject to Bilibili availability, account/region restrictions and the uploader's embed settings.
 
 The tree dedication is **永远爱小张**.
+
+The low-poly Santa set takes broad visual inspiration from the [Animated Low-Poly Santa's Sleigh with Reindeers reference](https://sketchfab.com/3d-models/animated-low-poly-santas-sleigh-with-reindeers-30382fc360644877927c647677150418). That Sketchfab model itself is not bundled or copied; the in-scene characters and props are original Three.js geometry.
 
 ## Gift surprise: a romantic letter
 
@@ -55,7 +59,7 @@ The letter can be dismissed with its close button, by tapping the dark backdrop,
 
 ## Build and deployment
 
-GitHub Actions restores the upstream scene at a pinned source revision, applies the Winter Wonderland configuration and two-person stroll behavior, downloads pinned CC0 GLB assets for the ground Santa procession, retains and enhances the original procedural tree, runs the original Vite production build, and publishes `dist/` to GitHub Pages.
+GitHub Actions restores the upstream scene at a pinned source revision, applies the Winter Wonderland configuration and two-person stroll behavior, copies the self-contained low-poly Santa scene module, retains and enhances the original procedural tree, runs the original Vite production build, and publishes `dist/` to GitHub Pages.
 
 The scene source is pinned to:
 - Upstream: https://github.com/talizen/christmas-snow-globe
