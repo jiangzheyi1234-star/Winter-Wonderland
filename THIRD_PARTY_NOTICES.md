@@ -34,12 +34,9 @@ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
 
 The upstream project declares React, React DOM, Three.js and Vite dependencies in its `package.json` and `package-lock.json`. Their respective licenses and notices remain with their packages in the upstream build process.
 
-## Tevy CC0 3D model assets
+## Visual reference: low-poly Santa's sleigh
 
-The GitHub Actions build downloads and bundles the following pinned v1 LOD0 GLB models from [tevy.dev](https://tevy.dev/):
-
-- Father Christmas — 27,997 triangles
-- Reindeer — 26,998 triangles (one animated scene instance)
-- Sleigh — 13,216 triangles
-
-The model assets are dedicated to the public domain under **CC0 1.0 Universal**. Model metadata and license information: https://tevy.dev/models/santa, https://tevy.dev/models/reindeer, https://tevy.dev/models/sleigh. Pinned model downloads use each asset's `/v1/lod0.glb` URL.
+- Reference page: https://sketchfab.com/3d-models/animated-low-poly-santas-sleigh-with-reindeers-30382fc360644877927c647677150418
+- Creator shown on the reference page: julija.pesticek
+- The Sketchfab model is used only as a broad visual and interaction reference. Its model files, textures and animation data are not included in this repository.
+- The Santa, two reindeer, sleigh, gifts, harness and interactions in Winter Wonderland are original Three.js geometry and animation code written for this project.
