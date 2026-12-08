@@ -158,8 +158,8 @@ function makeReindeer(isRudolph = false) {
     leg.position.set(x, .54, z);
     root.add(leg);
     rod(leg, brown, [0, 0, 0], [0, -.23, .015], .052, .038, 7);
-    rod(leg, tan, [0, -.21, .015], [0, -.38, .045], .038, .026, 7);
-    ball(leg, dark, [0, -.39, .09], [.055, .035, .09], 7);
+    rod(leg, tan, [0, -.21, .015], [0, -.49, .045], .038, .026, 7);
+    ball(leg, dark, [0, -.51, .09], [.055, .035, .09], 7);
     legs.push(leg);
   }
   const tail = ball(root, cream, [0, .73, -.42], [.055, .075, .09], 7);
@@ -190,8 +190,8 @@ function makeSleigh() {
   // White padded rim and gold side trim.
   tube(root, fur, [[-.53, .42, -.45], [-.52, .48, -.2], [-.52, .48, .25], [-.36, .50, .46], [0, .51, .48], [.36, .50, .46], [.52, .48, .25], [.52, .48, -.2], [.53, .42, -.45]], .028, 28);
   for (const side of [-1, 1]) {
-    tube(root, gold, [[side * .55, .18, -.48], [side * .58, .12, -.3], [side * .58, .10, .35], [side * .55, .14, .55], [side * .49, .32, .63]], .027, 26);
-    tube(root, darkGold, [[side * .55, .12, -.35], [side * .55, .10, .25], [side * .53, .16, .49]], .012, 20);
+    tube(root, gold, [[side * .55, .05, -.48], [side * .58, .03, -.3], [side * .58, .03, .35], [side * .55, .05, .55], [side * .49, .25, .63]], .027, 26);
+    tube(root, darkGold, [[side * .55, .065, -.35], [side * .55, .05, .25], [side * .53, .09, .49]], .012, 20);
   }
   block(root, redLight, [0, .58, -.36], [.76, .34, .10]);
   block(root, gold, [0, .43, -.36], [.82, .045, .12]);
@@ -200,7 +200,7 @@ function makeSleigh() {
   const giftData = [];
   const giftMats = [makeMat(0x315c83, .42, .12), makeMat(0x7d294c, .44, .08), makeMat(0x2e705e, .48, .05)];
   const ribbon = makeMat(0xf1cb7b, .3, .55);
-  const giftPositions = [[-.22, .66, -.12], [.18, .65, -.25], [0, .70, .08]];
+  const giftPositions = [[-.22, .56, -.12], [.18, .55, -.25], [0, .60, .08]];
   giftPositions.forEach((p, i) => {
     const gift = new THREE.Group();
     gift.position.set(...p);
@@ -230,23 +230,23 @@ function makeSleigh() {
 export async function loadWinterAssets(renderer, host) {
   const stage = new THREE.Group();
   stage.name = "Original low-poly Santa, reindeer and sleigh set";
-  stage.position.set(2.85, .15, .22);
+  stage.position.set(2.85, 0, .22);
   stage.rotation.y = .24;
 
   const santa = makeSanta();
-  santa.root.position.set(-.72, 0, -.16);
+  santa.root.position.set(-.72, .07, -.16);
   stage.add(santa.root);
 
   const sleigh = makeSleigh();
-  sleigh.root.position.set(.30, 0, -.68);
+  sleigh.root.position.set(.30, .107, -.68);
   stage.add(sleigh.root);
 
   const reindeer = [
     makeReindeer(false),
     makeReindeer(true)
   ];
-  reindeer[0].root.position.set(.12, 0, .98);
-  reindeer[1].root.position.set(.96, 0, .98);
+  reindeer[0].root.position.set(.12, .11, .98);
+  reindeer[1].root.position.set(.96, .11, .98);
   stage.add(reindeer[0].root, reindeer[1].root);
 
   // Twin leather reins connect the sleigh to both reindeer.
