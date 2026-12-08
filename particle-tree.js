@@ -199,21 +199,15 @@ const GROUND_FRAGMENT = [
   "}"
 ].join("\n");
 
-function makeTreeMaterial(renderer) {
-  return new THREE.ShaderMaterial({
-    uniforms: {
-      uTime: { value: 0 },
-      uPixelRatio: { value: Math.min(1.5, renderer.getPixelRatio()) },
-      uPointScale: { value: 2.35 },
-      uBurst: { value: 0 },
-      uLow: { value: new THREE.Color(0x05261c) },
-      uMid: { value: new THREE.Color(0x0b9f68) },
-      uHigh: { value: new THREE.Color(0x6cf5bd) },
-      uAccent: { value: new THREE.Color(0xffc35a) }
-    },
-    vertexShader: TREE_VERTEX,
-    fragmentShader: TREE_FRAGMENT,
+function makeGlowPointsMaterial(texture, { color = 0xffffff, size = 2, opacity = 0.9, vertexColors = false } = {}) {
+  return new THREE.PointsMaterial({
+    map: texture,
+    color,
+    size,
+    sizeAttenuation: false,
+    vertexColors,
     transparent: true,
+    opacity,
     depthWrite: false,
     depthTest: false,
     blending: THREE.AdditiveBlending,
@@ -251,14 +245,31 @@ export function makeReferenceParticleTree(renderer) {
   const radiusAt = (u) => BASE_RADIUS * Math.pow(Math.max(0, 1 - u), 1.08) + 0.075;
 
   // Branch whorls + volumetric needle cloud. A cone-only scatter loses this shape.
-  const foliage = { position: [], mix: [], accent: [], spark: [], size: [], phase: [] };
+  // Store explicit linear RGB vertex colours so the native point-sprite path
+  // produces visible emerald, mint and gold points on every WebGL device.
+  const foliage = { position: [], color: [], mix: [], accent: [], spark: [], size: [], phase: [] };
+  const sparkle = { position: [], color: [] };
+  const leafBase = new THREE.Color(0x13b96d);
+  const leafTip = new THREE.Color(0x9affd5);
+  const leafSpark = new THREE.Color(0xcaffed);
+  const goldSpark = new THREE.Color(0xffd27a);
+  const tempLeaf = new THREE.Color();
   const addFoliage = (x, y, z, mix, accent, spark, size, phase) => {
+    const m = clamp01(mix);
+    tempLeaf.copy(leafBase).lerp(leafTip, m);
+    if (accent) tempLeaf.copy(goldSpark);
+    else if (spark) tempLeaf.copy(leafSpark);
     foliage.position.push(x, y, z);
-    foliage.mix.push(clamp01(mix));
+    foliage.color.push(tempLeaf.r, tempLeaf.g, tempLeaf.b);
+    foliage.mix.push(m);
     foliage.accent.push(accent ? 1 : 0);
     foliage.spark.push(spark ? 1 : 0);
     foliage.size.push(size);
     foliage.phase.push(phase);
+    if (accent || spark) {
+      sparkle.position.push(x, y, z);
+      sparkle.color.push(tempLeaf.r, tempLeaf.g, tempLeaf.b);
+    }
   };
 
   for (let tier = 0; tier < 19; tier++) {
@@ -318,21 +329,35 @@ export function makeReferenceParticleTree(renderer) {
     );
   }
 
-  const treeMaterial = makeTreeMaterial(renderer);
+  const foliageMaterial = makeGlowPointsMaterial(glowTexture, {
+    size: mobile ? 1.75 : 2.05,
+    opacity: 0.92,
+    vertexColors: true
+  });
   const foliagePoints = new THREE.Points(
-    makePointGeometry(foliage, [["aMix", 1], ["aAccent", 1], ["aSpark", 1], ["aSize", 1], ["aPhase", 1]]),
-    treeMaterial
+    makePointGeometry(foliage, [["color", 3]]),
+    foliageMaterial
   );
   foliagePoints.frustumCulled = false;
   foliagePoints.renderOrder = 4;
   group.add(foliagePoints);
 
-  // Robust fallback layer: the same foliage positions are also rendered with
-  // Three.js' built-in PointsMaterial. If a custom GLSL program fails on a
-  // particular GPU/browser, the tree silhouette still remains visible.
+  // A separate, sparse high-energy subset creates unmistakable individual glints.
+  const sparkleMaterial = makeGlowPointsMaterial(glowTexture, {
+    size: mobile ? 2.7 : 3.25,
+    opacity: 0.98,
+    vertexColors: true
+  });
+  const sparklePoints = new THREE.Points(
+    makePointGeometry(sparkle, [["color", 3]]),
+    sparkleMaterial
+  );
+  sparklePoints.frustumCulled = false;
+  sparklePoints.renderOrder = 7;
+  group.add(sparklePoints);
 
   // The 6.25-turn garland is made of individual glowing points, not a solid tube.
-  const garland = { position: [], mix: [], accent: [], spark: [], size: [], phase: [] };
+  const garland = { position: [], color: [], mix: [], accent: [], spark: [], size: [], phase: [] };
   for (let i = 0; i < garlandCount; i++) {
     const u = i / (garlandCount - 1);
     const y = BASE_Y + 0.10 + u * (TREE_H - 0.24);
@@ -343,7 +368,9 @@ export function makeReferenceParticleTree(renderer) {
     const yy = y + gaussian() * 0.022;
     const spark = random() < 0.24;
     const size = spark ? 2.2 + random() * 2.0 : 1.6 + random() * 1.7;
+    const garlandColor = new THREE.Color(spark ? 0xfff2ca : 0xffc15f);
     garland.position.push(x, yy, z);
+    garland.color.push(garlandColor.r, garlandColor.g, garlandColor.b);
     garland.mix.push(0.82);
     garland.accent.push(1);
     garland.spark.push(spark ? 1 : 0);
@@ -351,9 +378,15 @@ export function makeReferenceParticleTree(renderer) {
     garland.phase.push(random());
   }
 
+  const garlandMaterial = makeGlowPointsMaterial(glowTexture, {
+    color: 0xffffff,
+    size: mobile ? 2.35 : 2.8,
+    opacity: 0.98,
+    vertexColors: true
+  });
   const garlandPoints = new THREE.Points(
-    makePointGeometry(garland, [["aMix", 1], ["aAccent", 1], ["aSpark", 1], ["aSize", 1], ["aPhase", 1]]),
-    treeMaterial
+    makePointGeometry(garland, [["color", 3]]),
+    garlandMaterial
   );
   garlandPoints.frustumCulled = false;
   garlandPoints.renderOrder = 6;
@@ -477,6 +510,7 @@ export function makeReferenceParticleTree(renderer) {
   let burstPower = 0;
   const stats = {
     foliage: foliage.size.length,
+    sparkleHighlights: sparkle.position.length / 3,
     garland: garlandCount,
     ornaments: ornamentCount,
     ground: groundCount,
@@ -493,9 +527,11 @@ export function makeReferenceParticleTree(renderer) {
     update(time, delta = 1 / 60) {
       burstPower = Math.max(0, burstPower - delta * 1.1);
       const pixelRatio = Math.min(1.5, renderer.getPixelRatio());
-      treeMaterial.uniforms.uTime.value = time;
-      treeMaterial.uniforms.uBurst.value = burstPower;
-      treeMaterial.uniforms.uPixelRatio.value = pixelRatio;
+      foliageMaterial.opacity = 0.82 + 0.10 * (0.5 + 0.5 * Math.sin(time * 1.15));
+      sparkleMaterial.opacity = 0.82 + 0.18 * (0.5 + 0.5 * Math.sin(time * 2.7));
+      garlandMaterial.opacity = 0.86 + 0.12 * (0.5 + 0.5 * Math.sin(time * 2.1));
+      foliagePoints.rotation.y = Math.sin(time * 0.18) * 0.008;
+      garlandPoints.rotation.y = Math.sin(time * 0.24) * 0.012;
       ornamentMaterial.uniforms.uTime.value = time;
       ornamentMaterial.uniforms.uPixelRatio.value = pixelRatio;
       groundMaterial.uniforms.uTime.value = time;
@@ -503,12 +539,14 @@ export function makeReferenceParticleTree(renderer) {
       fireflies.rotation.y = time * 0.025;
     },
     dispose() {
-      for (const object of [foliagePoints, garlandPoints, ornamentPoints, groundPoints, fireflies]) {
+      for (const object of [foliagePoints, sparklePoints, garlandPoints, ornamentPoints, groundPoints, fireflies]) {
         object.geometry?.dispose?.();
         if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose());
         else object.material?.dispose?.();
       }
-      treeMaterial.dispose();
+      foliageMaterial.dispose();
+      sparkleMaterial.dispose();
+      garlandMaterial.dispose();
       ornamentMaterial.dispose();
       groundMaterial.dispose();
       moteMaterial.dispose();

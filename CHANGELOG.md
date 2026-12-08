@@ -57,3 +57,12 @@
 - Matched the particle-tree radius to the physical canopy and recalibrated point size for the host orthographic camera.
 - Removed duplicate PointsMaterial fallback layers that doubled the same point geometry and muddied the visual appearance.
 - Kept the snow globe, village, star, Santa, reindeer, sleigh, gifts and interactions.
+
+
+## 1.5.1 — 2026-12-08
+
+- Replaced the foliage and spiral-garland custom shader path with native Three.js PointsMaterial point sprites, preserving additive blending and depth-test-disabled overlay.
+- Added explicit per-particle RGB colours for emerald foliage, mint highlights and warm-gold spiral lights.
+- Added a sparse, larger sparkle subset so individual glints remain distinguishable from the foliage cloud.
+- Added gentle opacity pulsing and subtle garland drift.
+- Deferred the Bilibili iframe until the visitor explicitly enables music, keeping the initial 3D canvas unobstructed.

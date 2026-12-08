@@ -226,11 +226,12 @@ jobs:
             frame.allow = "autoplay; encrypted-media; fullscreen; picture-in-picture";
             frame.allowFullscreen = true;
             frame.referrerPolicy = "strict-origin-when-cross-origin";
+            frame.loading = "lazy";
+            frame.hidden = true;
             const playerUrl = (muted) =>
               "https://player.bilibili.com/player.html?bvid=" + bvid +
               "&page=1&autoplay=1&muted=" + (muted ? "1" : "0") +
               "&danmaku=0&high_quality=1";
-            frame.src = playerUrl(true);
             card.querySelector(".xm-love-player-frame").appendChild(frame);
             root.appendChild(card);
 
@@ -251,7 +252,8 @@ jobs:
             button.setAttribute("aria-label", "开启 B 站爱情歌曲");
             button.addEventListener("click", () => {
               if (!soundRequested) {
-                // Reloading the official player inside the direct tap handler requests audible autoplay.
+                // Load the official player only after an explicit user gesture.
+                frame.hidden = false;
                 frame.src = playerUrl(false);
                 soundRequested = true;
                 state.textContent = "已请求有声播放 · 若未开始请点播放器";
