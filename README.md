@@ -10,7 +10,7 @@ A customized edition of the original interactive Christmas Snow Globe. This proj
 - Original character interactions: hand-holding, hugging, watching the tree together, dancing, and independent wandering
 - Original snowy island, village houses, forest, lanterns, sled, reflective ice, gift targets and gift-opening interactions
 - Original nine-tier procedural spruce retained: dense branch tiers, garlands, 96 patterned baubles, icicles, candy canes, pinecones, bows, bells, gingerbread ornaments, snowflakes, 200+ colored bulbs and 300 fairy lights; additional snow on the branches and 18 icy-blue glass baubles
-- A detailed animated Father Christmas figure stands on the snowy ground beside a red sleigh; three animated reindeer stand harnessed in front, including a softly glowing ruby nose
+- A detailed animated Father Christmas figure stands on the snowy ground beside a red sleigh; one animated reindeer stands harnessed in front, including a softly glowing ruby nose
 - New ice-crystal clusters and cool moonlit fill lighting create an icy sapphire winter-kingdom atmosphere
 - Original 13-second staged entrance animation: the island, tree, decorations, gifts, village details, characters and lights appear in sequence
 - Original keyboard movement, mobile joystick, camera orbit/zoom, snow and scene controls
