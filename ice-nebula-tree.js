@@ -32,7 +32,7 @@ function points(data,texture,size,opacity,order){
 function ribbon(seed,color,width,opacity){
  const positions=[],colors=[],uv=[],indices=[],rand=rng(seed),tint=new THREE.Color(color),segments=520;
  for(let i=0;i<=segments;i++){
-  const u=i/segments,a=u*TAU*3.4+seed*.71,rr=radiusAt(u)*(1.045+.025*Math.sin(u*TAU*2+seed)),y=C.baseY+u*C.height+Math.sin(u*TAU*2.1+seed)*.10,radial=new THREE.Vector3(Math.cos(a),0,Math.sin(a)),wave=Math.sin(u*TAU*8+seed)*width*.18;
+  const u=i/segments,turns=seed===1?2.75:seed===2?3.45:4.1,a=u*TAU*turns+seed*1.37,rr=radiusAt(u)*(1.045+.025*Math.sin(u*TAU*2+seed)),y=C.baseY+u*C.height+Math.sin(u*TAU*2.1+seed)*.10,radial=new THREE.Vector3(Math.cos(a),0,Math.sin(a)),wave=Math.sin(u*TAU*8+seed)*width*.18;
   for(let side=0;side<2;side++){const sign=side?1:-1,x=Math.cos(a)*(rr+wave)+radial.x*sign*width*.5,z=Math.sin(a)*(rr+wave)+radial.z*sign*width*.5;positions.push(x,y+sign*width*.5,z);const cc=tint.clone().lerp(new THREE.Color(C.palette.white),side?.48:.14),fade=Math.sin(Math.PI*u)*(.65+.35*rand());colors.push(cc.r*fade,cc.g*fade,cc.b*fade);uv.push(u*3.5,side);}
   if(i<segments){const q=i*2;indices.push(q,q+2,q+1,q+1,q+2,q+3);}
  }
@@ -41,19 +41,19 @@ function ribbon(seed,color,width,opacity){
  const mesh=new THREE.Mesh(g,m);mesh.frustumCulled=false;mesh.renderOrder=7;return {mesh,geometry:g,material:m};
 }
 function crystal(r){
- const g=new THREE.Group(),size=.055+r()*.105;
+ const g=new THREE.Group(),size=.085+r()*.15;
  const a=new THREE.Mesh(new THREE.OctahedronGeometry(size,0),new THREE.MeshBasicMaterial({color:r()>.65?C.palette.violet:C.palette.cyan,transparent:true,opacity:.72,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:true,toneMapped:false}));
  const b=new THREE.Mesh(new THREE.OctahedronGeometry(size*.42,0),new THREE.MeshBasicMaterial({color:C.palette.white,transparent:true,opacity:.88,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:true,toneMapped:false}));
  a.rotation.set(r()*TAU,r()*TAU,r()*TAU);g.add(a,b);return g;
 }
 function snowflake(texture){
- const g=new THREE.Group(),v=[],R=.42;
- for(let i=0;i<6;i++){const a=i*TAU/6,dx=Math.cos(a),dy=Math.sin(a),px=-dy,py=dx,ex=dx*R,ey=dy*R;v.push(0,0,0,ex,ey,0);const bx=dx*R*.56,by=dy*R*.56;for(const sign of [-1,1])v.push(bx,by,0,bx+(dx*.42+px*sign*.91)*.16,by+(dy*.42+py*sign*.91)*.16,0);}
+ const g=new THREE.Group(),v=[],R=.62;
+ for(let i=0;i<6;i++){const a=i*TAU/6,dx=Math.cos(a),dy=Math.sin(a),px=-dy,py=dx,ex=dx*R,ey=dy*R;v.push(0,0,0,ex,ey,0);const bx=dx*R*.56,by=dy*R*.56;for(const sign of [-1,1])v.push(bx,by,0,bx+(dx*.42+px*sign*.91)*.16,by+(dy*.42+py*sign*.91)*.23,0);}
  const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(v,3));
  const lines=new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:C.palette.white,transparent:true,opacity:.96,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false,toneMapped:false}));
  lines.position.y=C.baseY+C.height+.48;lines.renderOrder=9;g.add(lines);
- const gem=new THREE.Mesh(new THREE.IcosahedronGeometry(.17,1),new THREE.MeshBasicMaterial({color:C.palette.cyan,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false,toneMapped:false}));gem.position.copy(lines.position);g.add(gem);
- const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,color:C.palette.blue,transparent:true,opacity:.7,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false,toneMapped:false}));halo.position.copy(lines.position);halo.scale.set(1.9,1.9,1);g.add(halo);
+ const gem=new THREE.Mesh(new THREE.IcosahedronGeometry(.23,1),new THREE.MeshBasicMaterial({color:C.palette.cyan,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false,toneMapped:false}));gem.position.copy(lines.position);g.add(gem);
+ const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,color:C.palette.blue,transparent:true,opacity:.7,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:false,toneMapped:false}));halo.position.copy(lines.position);halo.scale.set(2.45,2.45,1);g.add(halo);
  return {group:g,gem,halo,lines};
 }
 export function makeIceNebulaTree(renderer){
@@ -65,7 +65,7 @@ export function makeIceNebulaTree(renderer){
  const trunkGeo=new THREE.TubeGeometry(trunkCurve,100,.035,6,false),trunkMat=new THREE.MeshBasicMaterial({color:C.palette.cyan,transparent:true,opacity:.36,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:true,toneMapped:false}),trunk=new THREE.Mesh(trunkGeo,trunkMat);trunk.renderOrder=2;group.add(trunk);
  const branchPos=[];for(let tier=0;tier<18;tier++){const u=tier/18,y=C.baseY+u*C.height,n=7+Math.round((1-u)*5);for(let i=0;i<n;i++){const a=(tier*2.399963+i*TAU/n)%TAU,rr=radiusAt(u)*(.78+r()*.12),sr=.05+u*.06;branchPos.push(Math.cos(a)*sr,y+.02,Math.sin(a)*sr,Math.cos(a)*rr,y-.16*(1-u),Math.sin(a)*rr);}}
  const branchGeo=new THREE.BufferGeometry();branchGeo.setAttribute("position",new THREE.Float32BufferAttribute(branchPos,3));const branchMat=new THREE.LineBasicMaterial({color:C.palette.blue,transparent:true,opacity:.24,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:true,toneMapped:false}),branchLines=new THREE.LineSegments(branchGeo,branchMat);branchLines.renderOrder=2;group.add(branchLines);
- const auroraGroup=new THREE.Group(),aurora=[ribbon(1,C.palette.cyan,.19,.34),ribbon(2,C.palette.blue,.15,.29),ribbon(3,C.palette.violet,.12,.24)];aurora.forEach(x=>auroraGroup.add(x.mesh));group.add(auroraGroup);
+ const auroraGroup=new THREE.Group(),aurora=[ribbon(1,C.palette.cyan,.25,.48),ribbon(2,C.palette.blue,.19,.40),ribbon(3,C.palette.violet,.15,.33)];aurora.forEach(x=>auroraGroup.add(x.mesh));group.add(auroraGroup);
  const crystalGroup=new THREE.Group();for(let i=0;i<profile.crystals;i++){const u=.10+Math.pow(r(),.82)*.82,a=r()*TAU,rr=radiusAt(u)*(1.015+r()*.10),x=crystal(r);x.position.set(Math.cos(a)*rr,C.baseY+u*C.height,Math.sin(a)*rr);x.rotation.y=r()*TAU;crystalGroup.add(x);}group.add(crystalGroup);
  const core=snowflake(texture);group.add(core.group);
  const hit=new THREE.Mesh(new THREE.ConeGeometry(C.radius,C.height,28,1,true),new THREE.MeshBasicMaterial({transparent:true,opacity:0,colorWrite:false,depthWrite:false}));hit.position.y=C.baseY+C.height*.5;group.add(hit);
@@ -74,7 +74,7 @@ export function makeIceNebulaTree(renderer){
  return {group,stats,baseScale:C.scale,burst(){burstPower=1;},update(time,dt=1/60){
   burstPower=Math.max(0,burstPower-dt*.75);const breath=1+Math.sin(time*C.motion.breathSpeed)*.012+burstPower*.035;
   fog.material.opacity=.30+.10*(.5+.5*Math.sin(time*.72));branch.material.opacity=.62+.14*(.5+.5*Math.sin(time*.88+1));spark.material.opacity=.76+.20*(.5+.5*Math.sin(time*1.7));drift.material.opacity=.40+.22*(.5+.5*Math.sin(time*.52+2));
-  auroraGroup.rotation.y=time*C.motion.auroraRotation;crystalGroup.rotation.y=-time*C.motion.crystalRotation;drift.points.rotation.y=time*C.motion.driftRotation;core.gem.scale.setScalar(breath);core.halo.material.opacity=.48+.22*(.5+.5*Math.sin(time*1.3));core.group.rotation.z=Math.sin(time*.18)*.035;
+  auroraGroup.rotation.y=time*C.motion.auroraRotation;crystalGroup.rotation.y=-time*C.motion.crystalRotation;crystalGroup.children.forEach((x,i)=>{x.rotation.x=Math.sin(time*.35+i)*.025;});drift.points.rotation.y=time*C.motion.driftRotation;core.gem.scale.setScalar(breath);core.halo.material.opacity=.48+.22*(.5+.5*Math.sin(time*1.3));core.group.rotation.z=Math.sin(time*.18)*.035;
  },dispose(){
   for(const x of [fog,branch,spark,drift]){x.geometry.dispose();x.material.dispose();}
   for(const x of aurora){x.geometry.dispose();x.material.dispose();}

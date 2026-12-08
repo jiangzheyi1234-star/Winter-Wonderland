@@ -75,3 +75,10 @@
 - Removed the original physical tree, tree glow, warm bulb/fairy/wire decorations and conventional top star from the active scene.
 - Preserved the snow globe, village, Santa, reindeer, sleigh, gifts, music and wish interactions.
 - Desktop particle target: 21,200; touch target: 12,700.
+
+
+## 1.6.1 — 2026-12-08
+
+- Increased aurora ribbon separation, width and contrast; each ribbon now uses a distinct spiral pitch.
+- Enlarged floating ice crystals and the six-armed snowflake energy core so they remain legible at the scene camera distance.
+- Added subtle crystal shimmer motion.

@@ -87,3 +87,9 @@ The original scene and its 3D character animation are by the authors of [talizen
 The conventional fir tree is replaced by an original ice-blue and pale-violet nebula composition: a four-layer particle cloud, three translucent aurora ribbons, an ice spine, radial crystal branches, floating ice crystals and a six-armed snowflake energy core. Slow breathing and drifting motion replace rapid flashing. The original snow globe, village, Santa, reindeer, sleigh, gifts and wish interactions remain in the host scene.
 
 Desktop particle target: 21,200 (12,000 nebula, 7,000 branch structure, 1,200 sparkles, 1,000 drifting motes). Touch profile: 12,700.
+
+
+### Ice Nebula visibility pass
+
+- Increased the three aurora ribbon widths and contrast, with different spiral pitches so cyan, blue and violet strands read as separate ribbons.
+- Enlarged the floating ice crystals and the six-armed snowflake crown for clear visibility at the snow-globe camera distance.
