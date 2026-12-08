@@ -48,11 +48,11 @@ function makeSanta() {
   const root = new THREE.Group();
   root.name = "Cartoon Santa";
   root.userData.action = "santa";
-  const red = makeMat(0xb92743, .55);
-  const redLight = makeMat(0xd64258, .48);
-  const white = makeMat(0xfff5e5, .95);
-  const skin = makeMat(0xf2c29b, .8);
-  const beard = makeMat(0xfff8eb, .92);
+  const red = makeMat(0xe53950, .34, .05, { emissive: 0x5b0b1c, emissiveIntensity: .12 });
+  const redLight = makeMat(0xf05269, .30, .04, { emissive: 0x751426, emissiveIntensity: .10 });
+  const white = makeMat(0xfffdf7, .82);
+  const skin = makeMat(0xffd1aa, .62);
+  const beard = makeMat(0xffffff, .86);
   const black = makeMat(0x252431, .48);
   const gold = makeMat(0xf1c56e, .26, .68);
   const belt = makeMat(0x35272b, .48);
@@ -227,7 +227,107 @@ function makeSleigh() {
   return { root, gifts: giftData, bounce: 0 };
 }
 
+
+function makePhotonTree() {
+  const group = new THREE.Group();
+  group.name = "Photon spiral Christmas tree";
+  group.position.set(0, .18, -.4);
+  const count = 1850;
+  const positions = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+  const sizes = new Float32Array(count);
+  const phases = new Float32Array(count);
+  const palette = [0x70f5ff, 0xffd27a, 0xff8fc7, 0xa8b8ff, 0xc8fbff].map(c => new THREE.Color(c));
+  for (let i = 0; i < count; i++) {
+    const t = Math.pow(Math.random(), .78);
+    const y = .12 + t * 5.72;
+    const radius = Math.max(.045, 1.98 * (1 - t) * Math.sqrt(Math.random()));
+    const angle = Math.random() * Math.PI * 2;
+    positions[i * 3] = Math.cos(angle) * radius;
+    positions[i * 3 + 1] = y;
+    positions[i * 3 + 2] = Math.sin(angle) * radius;
+    const color = palette[(i + Math.floor(t * 8)) % palette.length].clone();
+    color.multiplyScalar(.72 + Math.random() * .55);
+    colors[i * 3] = color.r; colors[i * 3 + 1] = color.g; colors[i * 3 + 2] = color.b;
+    sizes[i] = 1.25 + Math.random() * 2.5;
+    phases[i] = Math.random() * Math.PI * 2;
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  geometry.setAttribute("aSize", new THREE.BufferAttribute(sizes, 1));
+  geometry.setAttribute("aPhase", new THREE.BufferAttribute(phases, 1));
+  const material = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+    uniforms: { uTime: { value: 0 }, uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 1.7) } },
+    vertexShader: [
+      "attribute vec3 color;", "attribute float aSize;", "attribute float aPhase;",
+      "varying vec3 vColor;", "varying float vPulse;",
+      "uniform float uTime;", "uniform float uPixelRatio;",
+      "void main(){", "  vColor = color;",
+      "  vPulse = .72 + .28 * sin(uTime * 2.3 + aPhase);",
+      "  vec3 p = position;",
+      "  p.x += sin(uTime * .9 + aPhase + position.y * 1.7) * .018;",
+      "  p.z += cos(uTime * 1.1 + aPhase) * .018;",
+      "  vec4 mv = modelViewMatrix * vec4(p, 1.0);",
+      "  gl_Position = projectionMatrix * mv;",
+      "  gl_PointSize = aSize * uPixelRatio * (112.0 / max(1.0, -mv.z));", "}"
+    ].join("\n"),
+    fragmentShader: [
+      "varying vec3 vColor;", "varying float vPulse;", "void main(){",
+      "  float d = length(gl_PointCoord - vec2(.5));",
+      "  float halo = exp(-d * d * 19.0);",
+      "  float core = 1.0 - smoothstep(.015, .19, d);",
+      "  float alpha = (halo * .42 + core * .82) * vPulse;",
+      "  gl_FragColor = vec4(vColor * (1.0 + core * 1.45), alpha);", "}"
+    ].join("\n")
+  });
+  const photons = new THREE.Points(geometry, material);
+  photons.frustumCulled = false;
+  group.add(photons);
+
+  const ribbonColors = [0x83f3ff, 0xffd47c, 0xff91c8, 0xb4a8ff];
+  const ribbons = [];
+  for (let strand = 0; strand < 4; strand++) {
+    const points = [], turns = 5.4 + strand * .18, phase = strand * Math.PI * .5;
+    for (let i = 0; i <= 360; i++) {
+      const t = i / 360, angle = t * Math.PI * 2 * turns + phase;
+      const radius = .075 + 1.94 * (1 - t), y = .18 + t * 5.68;
+      points.push(new THREE.Vector3(Math.cos(angle) * radius, y, Math.sin(angle) * radius));
+    }
+    const curve = new THREE.CatmullRomCurve3(points);
+    const ribbonMaterial = new THREE.MeshBasicMaterial({
+      color: ribbonColors[strand], transparent: true, opacity: strand === 1 ? .48 : .36,
+      depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false
+    });
+    const ribbon = new THREE.Mesh(new THREE.TubeGeometry(curve, 420, strand === 1 ? .018 : .012, 6, false), ribbonMaterial);
+    ribbon.frustumCulled = false;
+    group.add(ribbon);
+    ribbons.push(ribbon);
+  }
+  const halo = new THREE.Mesh(
+    new THREE.TorusGeometry(.34, .012, 8, 72),
+    new THREE.MeshBasicMaterial({ color: 0xffedbd, transparent: true, opacity: .72, blending: THREE.AdditiveBlending, toneMapped: false })
+  );
+  halo.position.set(0, 6.04, 0); halo.rotation.x = Math.PI / 2; group.add(halo);
+  const cyanLight = new THREE.PointLight(0x76eaff, .42, 8, 2);
+  cyanLight.position.set(-.8, 3.0, 1.0); group.add(cyanLight);
+  return {
+    group,
+    update(time) {
+      material.uniforms.uTime.value = time;
+      ribbons.forEach((ribbon, i) => {
+        ribbon.rotation.y = Math.sin(time * .32 + i * 1.7) * .045;
+        ribbon.material.opacity = (i === 1 ? .44 : .31) + .10 * (.5 + .5 * Math.sin(time * 1.7 + i));
+      });
+      halo.rotation.z = time * .24;
+      cyanLight.intensity = .34 + .12 * (.5 + .5 * Math.sin(time * 1.5));
+    }
+  };
+}
+
 export async function loadWinterAssets(renderer, host) {
+  const photonTree = makePhotonTree();
   const stage = new THREE.Group();
   stage.name = "Original low-poly Santa, reindeer and sleigh set";
   stage.position.set(2.85, 0, .22);
@@ -235,6 +335,7 @@ export async function loadWinterAssets(renderer, host) {
 
   const santa = makeSanta();
   santa.root.position.set(-.72, .07, -.16);
+  santa.root.scale.setScalar(1.20);
   stage.add(santa.root);
 
   const sleigh = makeSleigh();
@@ -261,13 +362,8 @@ export async function loadWinterAssets(renderer, host) {
     ball(stage, gold, [x, .82, .87], [.045, .05, .04], 8);
   }
 
-  // A small snowy display pad anchors the set to the island instead of making it float.
-  const snowMat = makeMat(0xdceafa, .98);
-  const pad = addMesh(stage, new THREE.CylinderGeometry(1.42, 1.50, .10, 24), snowMat, [.20, .055, .30], [1, 1, .72]);
-  pad.scale.set(1.0, 1, .72);
-  const rim = addMesh(stage, new THREE.TorusGeometry(1.39, .035, 7, 32), makeMat(0xa9cde5, .45, .25), [.20, .11, .30], [1, 1, .72], [Math.PI / 2, 0, 0]);
-
-  // A few low-poly fir sprigs and gift sparkle accents around the display pad.
+  // No display pedestal: Santa, the reindeer and sleigh stand directly on the snow.
+  // Small fir sprigs and snow accents blend the set into the existing island.
   const green = makeMat(0x2e654f, .9);
   const snowWhite = makeMat(0xf3f8ff, .95);
   for (const [x, z] of [[-.92, .38], [1.18, .18], [.10, 1.48]]) {
@@ -282,11 +378,14 @@ export async function loadWinterAssets(renderer, host) {
   }
 
   // Warm local fill keeps the red coat and faces readable in the blue snow night.
-  const warmFill = new THREE.PointLight(0xffc88b, .9, 5.5, 2);
-  warmFill.position.set(2.25, 2.15, .35);
+  const warmFill = new THREE.PointLight(0xffd4a6, 1.65, 5.2, 2);
+  warmFill.position.set(-.62, 1.85, 1.55);
   stage.add(warmFill);
-  const coolRim = new THREE.PointLight(0x9bdcff, .28, 4.5, 2);
-  coolRim.position.set(1.0, 2.3, 1.8);
+  const faceFill = new THREE.PointLight(0xffe3c2, .72, 3.4, 2);
+  faceFill.position.set(-.95, 1.42, 1.95);
+  stage.add(faceFill);
+  const coolRim = new THREE.PointLight(0x9bdcff, .34, 4.8, 2);
+  coolRim.position.set(.55, 2.25, 1.75);
   stage.add(coolRim);
 
   const toast = document.createElement("div");
@@ -371,7 +470,7 @@ export async function loadWinterAssets(renderer, host) {
   return {
     install(world) {
       scene = world.scene;
-      scene.add(stage);
+      scene.add(stage, photonTree.group);
       world.introExtras ||= [];
       world.introExtras.push({
         t0: 7.0, dur: 1.0,
@@ -381,6 +480,7 @@ export async function loadWinterAssets(renderer, host) {
     pick,
     activate,
     update(dt, time) {
+      photonTree.update(time);
       // Santa's idle wave; tapping makes him wave more enthusiastically.
       santa.wave = Math.max(0, santa.wave - dt);
       const wave = santa.wave > 0 ? 1 : .22;
