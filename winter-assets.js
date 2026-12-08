@@ -238,7 +238,7 @@ function makePhotonTree() {
 
   const palette = [0x72f4ff, 0xffd27a, 0xff83c7, 0x9caeff, 0xc7fbff, 0xa5ffdf];
   const paletteColors = palette.map(c => new THREE.Color(c));
-  const count = 15000;
+  const count = 12570;
   const positions = new Float32Array(count * 3);
   const colors = new Float32Array(count * 3);
   const sizes = new Float32Array(count);
@@ -248,22 +248,21 @@ function makePhotonTree() {
   // A bright outer shell plus a finer inner cloud: the old version used only
   // 1,850 uniformly scattered points, which looked like a few extra fairy lights.
   for (let i = 0; i < count; i++) {
-    const shell = i < 11200;
-    const t = Math.pow(Math.random(), shell ? .82 : .72);
+    const t = Math.pow(Math.random(), .78);
     const y = .62 + t * 5.28;
     const coneRadius = 2.0 * (1 - t);
     const angle = Math.random() * Math.PI * 2;
-    // Subtle branch scallops break the perfect cone silhouette without creating umbrella tiers.
-    const branchWave = .035 * Math.sin(angle * 8 + t * 26) + .022 * Math.sin(angle * 17 - t * 31);
-    const radial = shell
-      ? coneRadius * (.94 + branchWave + Math.random() * .06)
-      : coneRadius * Math.sqrt(Math.random()) * .72;
+    // Fill the complete canopy volume while scalloping the outer contour into soft branch clusters.
+    const branchWave = .90 + .065 * Math.sin(angle * 8 + t * 25) + .035 * Math.sin(angle * 17 - t * 31);
+    const radial = coneRadius * branchWave * Math.sqrt(Math.random());
     positions[i * 3] = Math.cos(angle) * radial;
     positions[i * 3 + 1] = y;
     positions[i * 3 + 2] = Math.sin(angle) * radial;
 
-    const colorIndex = (Math.floor(t * 11) + i * 7) % paletteColors.length;
-    const c = paletteColors[colorIndex].clone().multiplyScalar(.82 + Math.random() * .72);
+    const glint = Math.random();
+    const c = glint < .13
+      ? paletteColors[(Math.floor(t * 9) + i * 5) % paletteColors.length].clone().multiplyScalar(.9 + Math.random() * .7)
+      : new THREE.Color().setHSL(.37 + .055 * Math.sin(angle * 3 + t * 8), .78, .30 + Math.random() * .20);
     colors[i * 3] = c.r;
     colors[i * 3 + 1] = c.g;
     colors[i * 3 + 2] = c.b;
@@ -271,6 +270,21 @@ function makePhotonTree() {
     phases[i] = Math.random() * Math.PI * 2;
     seeds[i] = Math.random();
   }
+
+  const canopyCore = new THREE.Mesh(
+    new THREE.ConeGeometry(1.98, 5.28, 96, 28, true),
+    new THREE.MeshBasicMaterial({
+      color: 0x0b5843,
+      transparent: true,
+      opacity: .15,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      toneMapped: false
+    })
+  );
+  canopyCore.position.y = 3.26;
+  canopyCore.renderOrder = 0;
+  group.add(canopyCore);
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
@@ -338,7 +352,68 @@ function makePhotonTree() {
   shell.frustumCulled = false;
   group.add(shell);
 
-  // Six luminous spiral filaments wrap the original nine-tier tree.
+  // 1,550 bright photon beads travel along a multi-turn spiral.
+  const spiralCount = 1550;
+  const spiralPositions = new Float32Array(spiralCount * 3);
+  const spiralColors = new Float32Array(spiralCount * 3);
+  const spiralPalette = [0x8cf5ff, 0xffd27a, 0xff8fc7, 0xb5a8ff].map(c => new THREE.Color(c));
+  for (let i = 0; i < spiralCount; i++) {
+    const t = i / spiralCount;
+    const angle = t * Math.PI * 2 * 7.2;
+    const radius = .08 + 1.94 * (1 - t);
+    spiralPositions[i * 3] = Math.cos(angle) * radius;
+    spiralPositions[i * 3 + 1] = .62 + t * 5.28;
+    spiralPositions[i * 3 + 2] = Math.sin(angle) * radius;
+    const c = spiralPalette[Math.floor(t * 4) % 4];
+    spiralColors.set([c.r, c.g, c.b], i * 3);
+  }
+  const spiralGeometry = new THREE.BufferGeometry();
+  spiralGeometry.setAttribute("position", new THREE.BufferAttribute(spiralPositions, 3));
+  spiralGeometry.setAttribute("color", new THREE.BufferAttribute(spiralColors, 3));
+  const spiralMaterial = new THREE.PointsMaterial({
+    size: .075,
+    sizeAttenuation: true,
+    vertexColors: true,
+    transparent: true,
+    opacity: .95,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false
+  });
+  const spiralBeads = new THREE.Points(spiralGeometry, spiralMaterial);
+  spiralBeads.frustumCulled = false;
+  group.add(spiralBeads);
+
+  // 148 jewel-like ornaments, instanced for mobile-friendly rendering.
+  const ornamentColors = [0xffd47a, 0x79eaff, 0xff86c8, 0xb5a8ff, 0xfff0ce];
+  const ornamentGeometry = new THREE.SphereGeometry(.043, 10, 8);
+  const ornamentMaterial = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    emissive: 0xffffff,
+    emissiveIntensity: .72,
+    metalness: .24,
+    roughness: .2,
+    toneMapped: false
+  });
+  const ornaments = new THREE.InstancedMesh(ornamentGeometry, ornamentMaterial, 148);
+  const ornamentDummy = new THREE.Object3D();
+  for (let i = 0; i < 148; i++) {
+    const t = .08 + Math.random() * .88;
+    const angle = i * 2.399963 + Math.random() * .22;
+    const envelope = 1.96 * (1 - t) * (.90 + .045 * Math.sin(angle * 8 + t * 25));
+    const radius = envelope * (.94 + Math.random() * .05);
+    ornamentDummy.position.set(Math.cos(angle) * radius, .62 + t * 5.28, Math.sin(angle) * radius);
+    ornamentDummy.scale.setScalar(.72 + Math.random() * .62);
+    ornamentDummy.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+    ornamentDummy.updateMatrix();
+    ornaments.setMatrixAt(i, ornamentDummy.matrix);
+    ornaments.setColorAt(i, new THREE.Color(ornamentColors[i % ornamentColors.length]));
+  }
+  ornaments.instanceMatrix.needsUpdate = true;
+  if (ornaments.instanceColor) ornaments.instanceColor.needsUpdate = true;
+  group.add(ornaments);
+
+  // Six luminous spiral filaments wrap the continuous photon canopy.
   const ribbonColors = [0x83f3ff, 0xffd47c, 0xff86c8, 0xb4a8ff, 0x8fffe1, 0xfff1d1];
   const ribbons = [];
   for (let strand = 0; strand < 6; strand++) {
@@ -713,7 +788,7 @@ export async function loadWinterAssets(renderer, host) {
       }
 
       scene.add(stage, photonTree.group);
-      photonTree.group.scale.setScalar(.001);
+      photonTree.group.scale.setScalar(1);
       world.introExtras ||= [];
       world.introExtras.push({
         t0: 2.4, dur: 3.25,
