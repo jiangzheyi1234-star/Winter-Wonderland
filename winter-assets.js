@@ -1,5 +1,7 @@
 import * as THREE from "three";
 
+const easeOut = (u) => 1 - Math.pow(1 - Math.max(0, Math.min(1, u)), 3);
+
 // Original low-poly storybook characters inspired by the selected A reference.
 // Built from Three.js geometry so the set is self-contained, mobile-friendly and fully interactive.
 const makeMat = (color, roughness = .72, metalness = 0, extra = {}) =>
