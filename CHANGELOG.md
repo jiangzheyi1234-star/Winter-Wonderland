@@ -66,3 +66,12 @@
 - Added a sparse, larger sparkle subset so individual glints remain distinguishable from the foliage cloud.
 - Added gentle opacity pulsing and subtle garland drift.
 - Deferred the Bilibili iframe until the visitor explicitly enables music, keeping the initial 3D canvas unobstructed.
+
+
+## 1.6.0 — 2026-12-08
+
+- Replaced the conventional fir tree and reference-style particle overlay with an original Aurora Ice Nebula Tree.
+- Added four particle layers, three cyan/blue/violet aurora ribbons, an ice spine, radial crystal branches, floating ice crystals and a six-armed snowflake energy core.
+- Removed the original physical tree, tree glow, warm bulb/fairy/wire decorations and conventional top star from the active scene.
+- Preserved the snow globe, village, Santa, reindeer, sleigh, gifts, music and wish interactions.
+- Desktop particle target: 21,200; touch target: 12,700.

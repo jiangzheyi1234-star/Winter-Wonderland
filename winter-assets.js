@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { makeReferenceParticleTree } from "./particle-tree.js";
+import { makeIceNebulaTree } from "./ice-nebula-tree.js";
 
 const easeOut = (u) => 1 - Math.pow(1 - Math.max(0, Math.min(1, u)), 3);
 
@@ -232,7 +232,7 @@ function makeSleigh() {
 
 
 export async function loadWinterAssets(renderer, host) {
-  const photonTree = makeReferenceParticleTree(renderer);
+  const photonTree = makeIceNebulaTree(renderer);
   const stage = new THREE.Group();
   stage.name = "Original low-poly Santa, reindeer and sleigh set";
   stage.position.set(2.85, 0, .22);
@@ -380,16 +380,13 @@ export async function loadWinterAssets(renderer, host) {
     install(world) {
       scene = world.scene;
 
-      // Keep the redesigned physical spruce as the structural canopy.
-      // Additive particles render over it, so the textured branches remain visible.
-      if (world.treeMesh) world.treeMesh.visible = true;
+      // Replace the conventional tree with the original Ice Nebula composition.
+      if (world.treeMesh) world.treeMesh.visible = false;
       if (world.treeGlow) world.treeGlow.visible = false;
-      // Replace the old bulb/fairy/wire layers with particle garland and baubles.
-      // Keep the host star, snowfall, island, village and character scene.
       if (world.bulbs?.mesh) world.bulbs.mesh.visible = false;
       if (world.fairy?.mesh) world.fairy.mesh.visible = false;
       if (world.wire) world.wire.visible = false;
-      if (world.star?.mesh) world.star.mesh.visible = true;
+      if (world.star?.mesh) world.star.mesh.visible = false;
 
       // Attach the particle canopy immediately, before renderer.compile() and
       // the first frame. Keep its scale fixed: the original intro timeline can

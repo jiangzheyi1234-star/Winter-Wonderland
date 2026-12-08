@@ -80,3 +80,10 @@ For the customized GitHub Pages build, see `.github/workflows/deploy.yml`.
 ## Credits and license
 
 The original scene and its 3D character animation are by the authors of [talizen/christmas-snow-globe](https://github.com/talizen/christmas-snow-globe), licensed under MIT. This repository's customization workflow and documentation are also MIT-licensed. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+
+## Aurora Ice Nebula Tree
+
+The conventional fir tree is replaced by an original ice-blue and pale-violet nebula composition: a four-layer particle cloud, three translucent aurora ribbons, an ice spine, radial crystal branches, floating ice crystals and a six-armed snowflake energy core. Slow breathing and drifting motion replace rapid flashing. The original snow globe, village, Santa, reindeer, sleigh, gifts and wish interactions remain in the host scene.
+
+Desktop particle target: 21,200 (12,000 nebula, 7,000 branch structure, 1,200 sparkles, 1,000 drifting motes). Touch profile: 12,700.

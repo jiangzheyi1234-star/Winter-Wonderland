@@ -351,11 +351,12 @@ jobs:
                "gift click interaction")
           p.write_text(s, encoding="utf-8")
           PY
-      - name: Build original Santa, reindeer and sleigh set plus the reference-style particle tree
+      - name: Build original Santa, reindeer and sleigh set plus Aurora Ice Nebula Tree
         working-directory: upstream
         run: |
           cp ../winter-assets.js src/lib/demos/xmas/winter-assets.js
-          cp ../particle-tree.js src/lib/demos/xmas/particle-tree.js
+          cp ../ice-nebula-tree.js src/lib/demos/xmas/ice-nebula-tree.js
+          cp ../ice-nebula-config.js src/lib/demos/xmas/ice-nebula-config.js
           python3 ../photon-tree-patch.py
           python3 - <<'PY'
           from pathlib import Path
