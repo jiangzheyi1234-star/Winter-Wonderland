@@ -117,7 +117,7 @@ export async function loadWinterAssets(renderer) {
       })
     );
     ruby.position.set(0, 1.02, .62);
-    deerModels[1].group.add(ruby);
+    reindeer.group.add(ruby);
     const rubyLight = new THREE.PointLight(0xff667c, .18, 1.3, 2);
     rubyLight.position.set(4.72, .9, 1.75);
     stage.add(rubyLight);
