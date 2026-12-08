@@ -92,25 +92,22 @@ export async function loadWinterAssets(renderer) {
     // (2.01 m including antlers); sleigh 4.32 m long. Preserve human-scale proportions.
     const santa = fitModel(santaGLTF.scene, 1.78, [3.28, 0, .05], -.24);
     const sleigh = fitModel(sleighGLTF.scene, 1.20, [4.72, 0, -1.45], 0);
-    const deerModels = [
-      fitModel(cloneSkinned(deerGLTF.scene), 1.95, [3.92, 0, 1.28], 0),
-      fitModel(cloneSkinned(deerGLTF.scene), 1.95, [4.72, 0, 1.28], 0),
-      fitModel(cloneSkinned(deerGLTF.scene), 1.95, [5.52, 0, 1.28], 0)
-    ];
-
+    // One reindeer matches this sleigh's twin shafts; all three models use real-world dimensions.
+    const reindeer = fitModel(deerGLTF.scene, 1.95, [4.72, 0, 2.02], 0);
     const stage = new THREE.Group();
-    stage.name = "Grounded Santa, sleigh and three reindeer";
-    stage.add(santa.group, sleigh.group, ...deerModels.map((item) => item.group));
+    stage.name = "Grounded Santa, sleigh and reindeer";
+    stage.add(santa.group, sleigh.group, reindeer.group);
 
     const leather = new THREE.MeshStandardMaterial({ color: 0x8e633d, roughness: .72 });
-    const addRein = (points, radius = .012) => {
+    const addRein = (points, radius = .014) => {
       const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
       const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 22, radius, 6, false), leather);
       mesh.castShadow = true;
       stage.add(mesh);
     };
-    addRein([[4.42, .30, -.35], [4.12, .40, .10], [3.92, .48, .72]]);
-    addRein([[5.02, .30, -.35], [5.28, .40, .10], [5.52, .48, .72]]);
+    // Twin reins follow the sleigh shafts to the reindeer's harness.
+    addRein([[4.40, .34, .42], [4.43, .43, .88], [4.48, .52, 1.48]]);
+    addRein([[5.04, .34, .42], [5.01, .43, .88], [4.96, .52, 1.48]]);
 
     // Ruby nose on the centre reindeer; low-intensity glow so it does not wash out the snow.
     const ruby = new THREE.Mesh(
@@ -142,15 +139,17 @@ export async function loadWinterAssets(renderer) {
     moonFill.position.set(-5, 8, 5);
     const iceRim = new THREE.PointLight(0x8acfff, .22, 8, 2);
     iceRim.position.set(4.9, 2.2, 1.1);
+    const santaFill = new THREE.PointLight(0xffd4a2, .34, 4.2, 2);
+    santaFill.position.set(3.35, 1.65, .35);
 
     const mixers = [];
     playClip(santaGLTF, santa.model, "wave", mixers);
-    for (const item of deerModels) playClip(deerGLTF, item.model, "idle", mixers);
+    playClip(deerGLTF, reindeer.model, "idle", mixers);
 
     return {
       install(world) {
         // Keep the original nine-tier tree, bulbs, garlands, topper, gift targets and couple untouched.
-        world.scene.add(stage, frostStage, moonFill, iceRim);
+        world.scene.add(stage, frostStage, moonFill, iceRim, santaFill);
 
         const originalCasters = world.level.casters;
         const modelGeometries = [];
