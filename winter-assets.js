@@ -268,7 +268,7 @@ function makePhotonTree() {
     trailGeometry,
     new THREE.MeshBasicMaterial({
       transparent: true,
-      opacity: 0.24,
+      opacity: 0.10,
       toneMapped: false,
       blending: THREE.AdditiveBlending,
       depthWrite: false
@@ -281,7 +281,7 @@ function makePhotonTree() {
       transparent: true,
       toneMapped: false,
       color: "white",
-      opacity: 0.72,
+      opacity: 0.40,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     }),
@@ -291,11 +291,11 @@ function makePhotonTree() {
     shellGeometry,
     new THREE.MeshPhysicalMaterial({
       transparent: true,
-      opacity: 0.2,
+      opacity: 0.09,
       roughness: 0,
       metalness: 0.1,
-      transmission: 0.9,
-      thickness: 0.2,
+      transmission: 0.48,
+      thickness: 0.08,
       color: "white",
       depthWrite: false
     }),
@@ -323,7 +323,7 @@ function makePhotonTree() {
   trailMesh.instanceMatrix.needsUpdate = true;
 
   let burstPower = 0;
-  function burst() { burstPower = 1.15; }
+  function burst() { burstPower = 0.55; }
 
   return {
     group,
@@ -361,10 +361,10 @@ function makePhotonTree() {
         dummy.updateMatrix();
         shellMesh.setMatrixAt(i, dummy.matrix);
 
-        const intensity = 1.5 + Math.sin(time * 3 + particle.angleOffset) * 1.0;
+        const intensity = 0.78 + Math.sin(time * 2.2 + particle.angleOffset) * 0.18;
         tempColor.copy(particle.color).multiplyScalar(intensity);
         coreMesh.setColorAt(i, tempColor);
-        tempColor.copy(particle.color).multiplyScalar(0.5);
+        tempColor.copy(particle.color).multiplyScalar(0.28);
         shellMesh.setColorAt(i, tempColor);
 
         for (let j = 0; j < trailLength; j++) {
@@ -377,7 +377,7 @@ function makePhotonTree() {
             dummy.scale.setScalar(scale);
             dummy.updateMatrix();
             trailMesh.setMatrixAt(trailIndex, dummy.matrix);
-            tempTrailColor.copy(particle.color).multiplyScalar(intensity * fade * 0.7);
+            tempTrailColor.copy(particle.color).multiplyScalar(intensity * fade * 0.32);
             trailMesh.setColorAt(trailIndex, tempTrailColor);
           } else {
             dummy.position.set(0, 0, 0);
@@ -450,13 +450,13 @@ export async function loadWinterAssets(renderer, host) {
   }
 
   // Warm local fill keeps the red coat and faces readable in the blue snow night.
-  const warmFill = new THREE.PointLight(0xffd4a6, 1.65, 5.2, 2);
+  const warmFill = new THREE.PointLight(0xffd4a6, 1.15, 5.2, 2);
   warmFill.position.set(-.62, 1.85, 1.55);
   stage.add(warmFill);
-  const faceFill = new THREE.PointLight(0xffe3c2, .72, 3.4, 2);
+  const faceFill = new THREE.PointLight(0xffe3c2, .45, 3.4, 2);
   faceFill.position.set(-.95, 1.42, 1.95);
   stage.add(faceFill);
-  const coolRim = new THREE.PointLight(0x9bdcff, .34, 4.8, 2);
+  const coolRim = new THREE.PointLight(0x9bdcff, .22, 4.8, 2);
   coolRim.position.set(.55, 2.25, 1.75);
   stage.add(coolRim);
 

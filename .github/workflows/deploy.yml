@@ -100,8 +100,8 @@ jobs:
 
           # Low-glare pass: keep the scene luminous, but make the tree, ornaments and village readable.
           edit("src/lib/demos/xmas/hd/post.js", [
-              ('const EXPO = 0.88;', 'const EXPO = 0.88;', "retain the upstream cinematic exposure"),
-              ('bloom: { value: 0.36 }', 'bloom: { value: 0.36 }', "retain the upstream bloom baseline")
+              ('const EXPO = 0.88;', 'const EXPO = 0.78;', "reduce global exposure to preserve snowy-scene detail"),
+              ('bloom: { value: 0.36 }', 'bloom: { value: 0.24 }', "reduce the base bloom level")
           ])
 
           edit("src/lib/demos/xmas/tree.js", [
@@ -125,7 +125,7 @@ jobs:
               ('[TREE.x, 1.4, TREE.z, 7.5, 4.2, [1, 0.6, 0.3], 0.05], [TREE.x, 3.2, TREE.z, 5.4, 5.2, [1, 0.62, 0.34], 0.045], [TREE.x, TREE.star, TREE.z, 2.2, 2.2, [1, 0.82, 0.5], 0.05]',
                '[TREE.x, 1.4, TREE.z, 7.5, 4.2, [1, 0.6, 0.3], 0.025], [TREE.x, 3.2, TREE.z, 5.4, 5.2, [1, 0.62, 0.34], 0.022], [TREE.x, TREE.star, TREE.z, 2.2, 2.2, [1, 0.82, 0.5], 0.025]',
                "reduce tree halo cards"),
-              ('U.uEmis.value = 4; U.uLampK.value = 1;', 'U.uEmis.value = 2.4; U.uLampK.value = 1;', "reduce emissive material gain"),
+              ('U.uEmis.value = 4; U.uLampK.value = 1;', 'U.uEmis.value = 1.8; U.uLampK.value = 1;', "reduce emissive material gain"),
               ('treeGlow.material.uniforms.uFill.value.set(1.0, 0.72, 0.4).multiplyScalar(o.fill ?? 0.065);',
                'treeGlow.material.uniforms.uFill.value.set(1.0, 0.72, 0.4).multiplyScalar(o.fill ?? 0.04);',
                "soften warm light bleeding through the foliage"),
@@ -141,7 +141,7 @@ jobs:
                'star.uni.uK.value = (0.97 + 0.03 * Math.sin(t * 1.2)) * (st.starFlash || 1);',
                "make the star mesh pulse barely perceptible"),
               ('{ n: o.flakes || 2600, col: 0x8a97b8 }', '{ n: o.flakes || 2400, col: 0xb7cbe0 }', "restore softer natural snowfall"),
-              ('U.uEmis.value = 4 * st.lightK * tm.lampK;', 'U.uEmis.value = 2.4 * st.lightK * tm.lampK;', "keep emissive gain consistent during the scene")
+              ('U.uEmis.value = 4 * st.lightK * tm.lampK;', 'U.uEmis.value = 1.8 * st.lightK * tm.lampK', "keep reduced emissive gain consistent during the scene")
           ])
 
           edit("src/lib/demos/xmas/fx.js", [
@@ -387,7 +387,7 @@ jobs:
                '  world.introExtras = [...(world.introExtras || []),',
                "preserve photon tree and Santa entrance choreography")
           once('  post.mFinal.uniforms.bloom.value = on("bloom") ? 0.5 : 0;',
-               '  post.mFinal.uniforms.bloom.value = on("bloom") ? 0.82 : 0;',
+               '  post.mFinal.uniforms.bloom.value = on("bloom") ? 0.22 : 0;',
                "increase the cinematic photon-tree bloom")
           p.write_text(s, encoding="utf-8")
           PY

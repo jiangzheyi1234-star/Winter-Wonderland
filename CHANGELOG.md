@@ -8,3 +8,10 @@
 - Bundled Three.js r128 and Unreal Bloom modules inline for offline WebGL rendering.
 - Added a Canvas fallback and touch-friendly camera controls.
 - Replaced the upstream clone/build pipeline with a direct static GitHub Pages deployment.
+
+
+## 1.1.0 — 2026-12-08
+
+- Reduced final-pass Bloom, global exposure and night-scene exposure to prevent highlight clipping.
+- Softened the instanced LightTree core, glass shell, particle trails and wish burst while preserving its particle and trail counts.
+- Reduced Santa's local fill lights so character details remain visible in the snowy scene.
