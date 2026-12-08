@@ -230,350 +230,97 @@ function makeSleigh() {
 }
 
 
+// Adapted from Veba-n/procedural-christmas-tree/src/components/LightTree.jsx.
+// The upstream project documents MIT licensing in its README. This is the same
+// instanced core/shell/trail particle system, adapted from React Three Fiber
+// into the existing Three.js scene so it shares the snow globe camera and depth.
 function makePhotonTree() {
   const group = new THREE.Group();
-  group.name = "Photon Aurora Christmas Tree";
+  group.name = "Integrated MIT LightTree particle system";
   group.userData.action = "photonTree";
-  group.position.set(0, 0, -.4);
+  group.position.set(0, 3.26, -0.4);
 
-  const palette = [0x72f4ff, 0xffd27a, 0xff83c7, 0x9caeff, 0xc7fbff, 0xa5ffdf];
-  const paletteColors = palette.map(c => new THREE.Color(c));
-  const count = 12570;
-  const positions = new Float32Array(count * 3);
-  const colors = new Float32Array(count * 3);
-  const sizes = new Float32Array(count);
-  const phases = new Float32Array(count);
-  const seeds = new Float32Array(count);
+  const count = 1500;
+  const trailLength = 10;
+  const radius = 2.0;
+  const height = 5.28;
+  const palette = ["#ffb3ba", "#ffdfba", "#ffffba", "#baffc9", "#bae1ff", "#e6b3ff"];
 
-  // A bright outer shell plus a finer inner cloud: the old version used only
-  // 1,850 uniformly scattered points, which looked like a few extra fairy lights.
+  const particles = [];
   for (let i = 0; i < count; i++) {
-    const t = Math.pow(Math.random(), .78);
-    const y = .62 + t * 5.28;
-    const coneRadius = 2.0 * (1 - t);
-    const angle = Math.random() * Math.PI * 2;
-    // Fill the complete canopy volume while scalloping the outer contour into soft branch clusters.
-    const branchWave = .90 + .065 * Math.sin(angle * 8 + t * 25) + .035 * Math.sin(angle * 17 - t * 31);
-    const radial = coneRadius * branchWave * Math.sqrt(Math.random());
-    positions[i * 3] = Math.cos(angle) * radial;
-    positions[i * 3 + 1] = y;
-    positions[i * 3 + 2] = Math.sin(angle) * radial;
-
-    const glint = Math.random();
-    const c = glint < .13
-      ? paletteColors[(Math.floor(t * 9) + i * 5) % paletteColors.length].clone().multiplyScalar(.9 + Math.random() * .7)
-      : new THREE.Color().setHSL(.37 + .055 * Math.sin(angle * 3 + t * 8), .78, .30 + Math.random() * .20);
-    colors[i * 3] = c.r;
-    colors[i * 3 + 1] = c.g;
-    colors[i * 3 + 2] = c.b;
-    sizes[i] = i < 10000 ? 1.2 + Math.random() * 2.1 : .8 + Math.random() * 1.4;
-    phases[i] = Math.random() * Math.PI * 2;
-    seeds[i] = Math.random();
-  }
-
-  const canopyCore = new THREE.Mesh(
-    new THREE.ConeGeometry(1.98, 5.28, 96, 28, true),
-    new THREE.MeshBasicMaterial({
-      color: 0x0b5843,
-      transparent: true,
-      opacity: .15,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-      toneMapped: false
-    })
-  );
-  canopyCore.position.y = 3.26;
-  canopyCore.renderOrder = 0;
-  group.add(canopyCore);
-
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  geometry.setAttribute("aSize", new THREE.BufferAttribute(sizes, 1));
-  geometry.setAttribute("aPhase", new THREE.BufferAttribute(phases, 1));
-  geometry.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 1));
-
-  const material = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    toneMapped: false,
-    uniforms: {
-      uTime: { value: 0 },
-      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 1.65) },
-      uBurst: { value: 0 }
-    },
-    vertexShader: [
-      "attribute vec3 color;",
-      "attribute float aSize;",
-      "attribute float aPhase;",
-      "attribute float aSeed;",
-      "varying vec3 vColor;",
-      "varying float vPulse;",
-      "varying float vSeed;",
-      "uniform float uTime;",
-      "uniform float uPixelRatio;",
-      "uniform float uBurst;",
-      "void main(){",
-      "  vColor = color;",
-      "  vSeed = aSeed;",
-      "  vPulse = .68 + .32 * sin(uTime * (1.8 + aSeed * 2.0) + aPhase);",
-      "  vec3 p = position;",
-      "  vec3 radial = normalize(vec3(position.x, .18, position.z) + vec3(.0001));",
-      "  p += radial * uBurst * (.32 + aSeed * 1.12);",
-      "  p.x += sin(uTime * 1.05 + aPhase + position.y * 1.8) * .026;",
-      "  p.z += cos(uTime * .92 + aPhase * 1.3) * .026;",
-      "  p.y += sin(uTime * 1.7 + aPhase) * .018;",
-      "  vec4 mv = modelViewMatrix * vec4(p, 1.0);",
-      "  gl_Position = projectionMatrix * mv;",
-      "  gl_PointSize = clamp(aSize * uPixelRatio * (128.0 / max(1.0, -mv.z)), 1.0, 42.0);",
-      "}"
-    ].join("\n"),
-    fragmentShader: [
-      "varying vec3 vColor;",
-      "varying float vPulse;",
-      "varying float vSeed;",
-      "void main(){",
-      "  vec2 uv = gl_PointCoord - vec2(.5);",
-      "  float d = length(uv);",
-      "  float halo = exp(-d * d * 17.0);",
-      "  float core = 1.0 - smoothstep(.025, .20, d);",
-      "  float crossA = exp(-abs(uv.x) * 55.0) * exp(-abs(uv.y) * 8.0);",
-      "  float crossB = exp(-abs(uv.y) * 55.0) * exp(-abs(uv.x) * 8.0);",
-      "  float twinkle = .76 + .24 * sin(vSeed * 51.0 + vPulse * 5.0);",
-      "  float alpha = (halo * .50 + core * .95 + (crossA + crossB) * .13) * vPulse * twinkle;",
-      "  vec3 color = vColor * (1.0 + core * 2.25 + halo * .65);",
-      "  gl_FragColor = vec4(color, alpha);",
-      "}"
-    ].join("\n")
-  });
-
-  const shell = new THREE.Points(geometry, material);
-  shell.frustumCulled = false;
-  group.add(shell);
-
-  // 1,550 bright photon beads travel along a multi-turn spiral.
-  const spiralCount = 1550;
-  const spiralPositions = new Float32Array(spiralCount * 3);
-  const spiralColors = new Float32Array(spiralCount * 3);
-  const spiralPalette = [0x8cf5ff, 0xffd27a, 0xff8fc7, 0xb5a8ff].map(c => new THREE.Color(c));
-  for (let i = 0; i < spiralCount; i++) {
-    const t = i / spiralCount;
-    const angle = t * Math.PI * 2 * 7.2;
-    const radius = .08 + 1.94 * (1 - t);
-    spiralPositions[i * 3] = Math.cos(angle) * radius;
-    spiralPositions[i * 3 + 1] = .62 + t * 5.28;
-    spiralPositions[i * 3 + 2] = Math.sin(angle) * radius;
-    const c = spiralPalette[Math.floor(t * 4) % 4];
-    spiralColors.set([c.r, c.g, c.b], i * 3);
-  }
-  const spiralGeometry = new THREE.BufferGeometry();
-  spiralGeometry.setAttribute("position", new THREE.BufferAttribute(spiralPositions, 3));
-  spiralGeometry.setAttribute("color", new THREE.BufferAttribute(spiralColors, 3));
-  const spiralMaterial = new THREE.PointsMaterial({
-    size: .075,
-    sizeAttenuation: true,
-    vertexColors: true,
-    transparent: true,
-    opacity: .95,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    toneMapped: false
-  });
-  const spiralBeads = new THREE.Points(spiralGeometry, spiralMaterial);
-  spiralBeads.frustumCulled = false;
-  group.add(spiralBeads);
-
-  // 148 jewel-like ornaments, instanced for mobile-friendly rendering.
-  const ornamentColors = [0xffd47a, 0x79eaff, 0xff86c8, 0xb5a8ff, 0xfff0ce];
-  const ornamentGeometry = new THREE.SphereGeometry(.043, 10, 8);
-  const ornamentMaterial = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    emissive: 0xffffff,
-    emissiveIntensity: .72,
-    metalness: .24,
-    roughness: .2,
-    toneMapped: false
-  });
-  const ornaments = new THREE.InstancedMesh(ornamentGeometry, ornamentMaterial, 148);
-  const ornamentDummy = new THREE.Object3D();
-  for (let i = 0; i < 148; i++) {
-    const t = .08 + Math.random() * .88;
-    const angle = i * 2.399963 + Math.random() * .22;
-    const envelope = 1.96 * (1 - t) * (.90 + .045 * Math.sin(angle * 8 + t * 25));
-    const radius = envelope * (.94 + Math.random() * .05);
-    ornamentDummy.position.set(Math.cos(angle) * radius, .62 + t * 5.28, Math.sin(angle) * radius);
-    ornamentDummy.scale.setScalar(.72 + Math.random() * .62);
-    ornamentDummy.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
-    ornamentDummy.updateMatrix();
-    ornaments.setMatrixAt(i, ornamentDummy.matrix);
-    ornaments.setColorAt(i, new THREE.Color(ornamentColors[i % ornamentColors.length]));
-  }
-  ornaments.instanceMatrix.needsUpdate = true;
-  if (ornaments.instanceColor) ornaments.instanceColor.needsUpdate = true;
-  group.add(ornaments);
-
-  // Six luminous spiral filaments wrap the continuous photon canopy.
-  const ribbonColors = [0x83f3ff, 0xffd47c, 0xff86c8, 0xb4a8ff, 0x8fffe1, 0xfff1d1];
-  const ribbons = [];
-  for (let strand = 0; strand < 6; strand++) {
-    const points = [];
-    const turns = 5.7 + strand * .16;
-    const phase = strand * Math.PI / 3;
-    for (let i = 0; i <= 420; i++) {
-      const t = i / 420;
-      const angle = t * Math.PI * 2 * turns + phase;
-      const radius = .06 + 2.0 * (1 - t);
-      const y = .62 + t * 5.28;
-      points.push(new THREE.Vector3(Math.cos(angle) * radius, y, Math.sin(angle) * radius));
-    }
-    const curve = new THREE.CatmullRomCurve3(points);
-    const ribbonMaterial = new THREE.MeshBasicMaterial({
-      color: ribbonColors[strand],
-      transparent: true,
-      opacity: strand % 2 === 0 ? .66 : .48,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      toneMapped: false
+    particles.push({
+      progress: Math.random(),
+      angleOffset: Math.random() * Math.PI * 2,
+      speed: 0.2 + Math.random() * 0.4,
+      spiralRotations: 3 + Math.random() * 2,
+      color: new THREE.Color(palette[Math.floor(Math.random() * palette.length)]),
+      radiusOffset: (Math.random() - 0.5) * 0.8,
+      baseScale: 0.4 + Math.random() * 0.6,
+      trail: []
     });
-    const ribbon = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 500, strand % 2 === 0 ? .022 : .015, 7, false),
-      ribbonMaterial
-    );
-    ribbon.frustumCulled = false;
-    group.add(ribbon);
-    ribbons.push(ribbon);
   }
 
-  // Moving photon beads create actual traveling trails rather than static neon wires.
-  const trailStrands = 6;
-  const trailLength = 76;
-  const trailCount = trailStrands * trailLength;
-  const trailPositions = new Float32Array(trailCount * 3);
-  const trailColors = new Float32Array(trailCount * 3);
-  const trailSizes = new Float32Array(trailCount);
-  const trailFade = new Float32Array(trailCount);
-  for (let strand = 0; strand < trailStrands; strand++) {
-    const c = new THREE.Color(ribbonColors[strand]);
-    for (let j = 0; j < trailLength; j++) {
-      const index = strand * trailLength + j;
-      trailColors.set([c.r, c.g, c.b], index * 3);
-      trailSizes[index] = 1.1 + (1 - j / trailLength) * 2.7;
-      trailFade[index] = 1 - j / trailLength;
-    }
-  }
-  const trailGeometry = new THREE.BufferGeometry();
-  trailGeometry.setAttribute("position", new THREE.BufferAttribute(trailPositions, 3).setUsage(THREE.DynamicDrawUsage));
-  trailGeometry.setAttribute("color", new THREE.BufferAttribute(trailColors, 3));
-  trailGeometry.setAttribute("aSize", new THREE.BufferAttribute(trailSizes, 1));
-  trailGeometry.setAttribute("aFade", new THREE.BufferAttribute(trailFade, 1));
-  const trailMaterial = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    toneMapped: false,
-    uniforms: { uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 1.65) } },
-    vertexShader: [
-      "attribute vec3 color;",
-      "attribute float aSize;",
-      "attribute float aFade;",
-      "varying vec3 vColor;",
-      "varying float vFade;",
-      "uniform float uPixelRatio;",
-      "void main(){",
-      "  vColor = color;",
-      "  vFade = aFade;",
-      "  vec4 mv = modelViewMatrix * vec4(position, 1.0);",
-      "  gl_Position = projectionMatrix * mv;",
-      "  gl_PointSize = clamp(aSize * uPixelRatio * (135.0 / max(1.0, -mv.z)), 1.0, 34.0);",
-      "}"
-    ].join("\n"),
-    fragmentShader: [
-      "varying vec3 vColor;",
-      "varying float vFade;",
-      "void main(){",
-      "  float d = length(gl_PointCoord - vec2(.5));",
-      "  float glow = exp(-d * d * 18.0);",
-      "  float core = 1.0 - smoothstep(.02, .2, d);",
-      "  float alpha = (glow * .55 + core) * pow(vFade, .72);",
-      "  gl_FragColor = vec4(vColor * (1.2 + core * 2.0), alpha);",
-      "}"
-    ].join("\n")
-  });
-  const trailPoints = new THREE.Points(trailGeometry, trailMaterial);
-  trailPoints.frustumCulled = false;
-  group.add(trailPoints);
+  const trailGeometry = new THREE.SphereGeometry(0.05, 8, 8);
+  const coreGeometry = new THREE.SphereGeometry(0.06, 8, 8);
+  const shellGeometry = new THREE.SphereGeometry(0.06, 12, 12);
 
-  // Star crown: three rotating halos, a radial sparkle sprite and a stronger cyan-gold light.
-  const halos = [];
-  for (let i = 0; i < 3; i++) {
-    const halo = new THREE.Mesh(
-      new THREE.TorusGeometry(.30 + i * .12, .012 + (i === 0 ? .004 : 0), 8, 96),
-      new THREE.MeshBasicMaterial({
-        color: [0xffedbd, 0x86f1ff, 0xffa8d2][i],
-        transparent: true,
-        opacity: .78 - i * .12,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        toneMapped: false
-      })
-    );
-    halo.position.set(0, 6.06, 0);
-    halo.rotation.set(Math.PI / 2 + i * .58, i * .38, 0);
-    group.add(halo);
-    halos.push(halo);
-  }
+  const trailMesh = new THREE.InstancedMesh(
+    trailGeometry,
+    new THREE.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0.24,
+      toneMapped: false,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    }),
+    count * trailLength
+  );
+  const coreMesh = new THREE.InstancedMesh(
+    coreGeometry,
+    new THREE.MeshBasicMaterial({
+      transparent: true,
+      toneMapped: false,
+      color: "white",
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    }),
+    count
+  );
+  const shellMesh = new THREE.InstancedMesh(
+    shellGeometry,
+    new THREE.MeshPhysicalMaterial({
+      transparent: true,
+      opacity: 0.2,
+      roughness: 0,
+      metalness: 0.1,
+      transmission: 0.9,
+      thickness: 0.2,
+      color: "white",
+      depthWrite: false
+    }),
+    count
+  );
 
-  const glowCanvas = document.createElement("canvas");
-  glowCanvas.width = glowCanvas.height = 128;
-  const ctx = glowCanvas.getContext("2d");
-  const gradient = ctx.createRadialGradient(64, 64, 2, 64, 64, 62);
-  gradient.addColorStop(0, "rgba(255,255,240,1)");
-  gradient.addColorStop(.12, "rgba(255,225,155,.95)");
-  gradient.addColorStop(.36, "rgba(126,235,255,.42)");
-  gradient.addColorStop(1, "rgba(126,235,255,0)");
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, 128, 128);
-  const glowTexture = new THREE.CanvasTexture(glowCanvas);
-  const starGlow = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: glowTexture,
-    color: 0xffe8ae,
-    transparent: true,
-    opacity: .92,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    toneMapped: false
-  }));
-  starGlow.position.set(0, 6.08, .03);
-  starGlow.scale.set(1.45, 1.45, 1);
-  group.add(starGlow);
+  trailMesh.frustumCulled = false;
+  coreMesh.frustumCulled = false;
+  shellMesh.frustumCulled = false;
+  trailMesh.castShadow = false;
+  coreMesh.castShadow = false;
+  shellMesh.castShadow = false;
+  group.add(trailMesh, coreMesh, shellMesh);
 
-  // A thin rotating aurora ring circles the tree foot.
-  const baseRings = [];
-  for (let i = 0; i < 3; i++) {
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(1.86 + i * .12, .012, 7, 128),
-      new THREE.MeshBasicMaterial({
-        color: [0x76eaff, 0xffd27a, 0xff8fc7][i],
-        transparent: true,
-        opacity: .42,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        toneMapped: false
-      })
-    );
-    ring.position.y = .66 + i * .035;
-    ring.rotation.x = Math.PI / 2;
-    group.add(ring);
-    baseRings.push(ring);
-  }
+  const dummy = new THREE.Object3D();
+  const tempColor = new THREE.Color();
+  const tempTrailColor = new THREE.Color();
 
-  const cyanLight = new THREE.PointLight(0x76eaff, .62, 9, 2);
-  cyanLight.position.set(-.8, 3.0, 1.0);
-  group.add(cyanLight);
-  const goldLight = new THREE.PointLight(0xffc66f, .38, 7, 2);
-  goldLight.position.set(.85, 4.6, .3);
-  group.add(goldLight);
+  // Initialise every trail slot at zero scale so no uninitialised instances
+  // can create a large origin-centred blob on the first frame.
+  dummy.position.set(0, 0, 0);
+  dummy.scale.setScalar(0.001);
+  dummy.updateMatrix();
+  for (let i = 0; i < count * trailLength; i++) trailMesh.setMatrixAt(i, dummy.matrix);
+  trailMesh.instanceMatrix.needsUpdate = true;
 
   let burstPower = 0;
   function burst() { burstPower = 1.15; }
@@ -581,43 +328,72 @@ function makePhotonTree() {
   return {
     group,
     burst,
-    update(time, dt = 1 / 60) {
-      material.uniforms.uTime.value = time;
-      burstPower = Math.max(0, burstPower - dt * 1.05);
-      material.uniforms.uBurst.value = burstPower;
+    update(time, delta = 1 / 60) {
+      burstPower = Math.max(0, burstPower - delta * 1.05);
+      group.rotation.y = Math.sin(time * 0.22) * 0.035;
 
-      const trailAttr = trailGeometry.attributes.position;
-      for (let strand = 0; strand < trailStrands; strand++) {
-        const turns = 5.7 + strand * .16;
-        const phase = strand * Math.PI / 3;
-        const head = (time * (.075 + strand * .004) + strand / trailStrands) % 1;
+      for (let i = 0; i < count; i++) {
+        const particle = particles[i];
+        particle.progress += particle.speed * delta * 0.02;
+        if (particle.progress > 1) {
+          particle.progress = 0;
+          particle.trail.length = 0;
+        }
+
+        const progress = particle.progress;
+        const y = progress * height - height / 2;
+        const currentRadius = Math.max(0.035, radius * (1 - progress) + particle.radiusOffset);
+        const angle = progress * particle.spiralRotations * Math.PI * 2 + particle.angleOffset + time * 0.05;
+        const burstRadius = burstPower * (0.3 + progress * 0.9);
+        const x = Math.cos(angle) * (currentRadius + burstRadius);
+        const z = Math.sin(angle) * (currentRadius + burstRadius);
+
+        particle.trail.unshift({ x, y, z });
+        if (particle.trail.length > trailLength) particle.trail.pop();
+
+        dummy.position.set(x, y, z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.setScalar(particle.baseScale);
+        dummy.updateMatrix();
+        coreMesh.setMatrixAt(i, dummy.matrix);
+
+        dummy.scale.setScalar(particle.baseScale * 1.5);
+        dummy.updateMatrix();
+        shellMesh.setMatrixAt(i, dummy.matrix);
+
+        const intensity = 1.5 + Math.sin(time * 3 + particle.angleOffset) * 1.0;
+        tempColor.copy(particle.color).multiplyScalar(intensity);
+        coreMesh.setColorAt(i, tempColor);
+        tempColor.copy(particle.color).multiplyScalar(0.5);
+        shellMesh.setColorAt(i, tempColor);
+
         for (let j = 0; j < trailLength; j++) {
-          const t = Math.max(0, head - (j / trailLength) * .13);
-          const angle = t * Math.PI * 2 * turns + phase + time * .12;
-          const radius = .06 + 2.0 * (1 - t);
-          const y = .62 + t * 5.28;
-          const index = strand * trailLength + j;
-          trailAttr.setXYZ(index, Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+          const trailIndex = i * trailLength + j;
+          if (j < particle.trail.length) {
+            const point = particle.trail[j];
+            const fade = 1 - j / trailLength;
+            const scale = particle.baseScale * 0.8 * fade;
+            dummy.position.set(point.x, point.y, point.z);
+            dummy.scale.setScalar(scale);
+            dummy.updateMatrix();
+            trailMesh.setMatrixAt(trailIndex, dummy.matrix);
+            tempTrailColor.copy(particle.color).multiplyScalar(intensity * fade * 0.7);
+            trailMesh.setColorAt(trailIndex, tempTrailColor);
+          } else {
+            dummy.position.set(0, 0, 0);
+            dummy.scale.setScalar(0.001);
+            dummy.updateMatrix();
+            trailMesh.setMatrixAt(trailIndex, dummy.matrix);
+          }
         }
       }
-      trailAttr.needsUpdate = true;
 
-      ribbons.forEach((ribbon, i) => {
-        ribbon.rotation.y = Math.sin(time * .38 + i * 1.35) * .065;
-        ribbon.material.opacity = (i % 2 === 0 ? .58 : .42) + .18 * (.5 + .5 * Math.sin(time * 1.8 + i));
-      });
-      halos.forEach((halo, i) => {
-        halo.rotation.z = time * (i % 2 === 0 ? .34 : -.28);
-        halo.rotation.y = Math.sin(time * .8 + i) * .12;
-      });
-      baseRings.forEach((ring, i) => {
-        ring.rotation.z = time * (i % 2 === 0 ? .18 : -.22);
-        ring.material.opacity = .30 + .20 * (.5 + .5 * Math.sin(time * 2 + i));
-      });
-      starGlow.material.opacity = .76 + .2 * (.5 + .5 * Math.sin(time * 2.4));
-      starGlow.scale.setScalar(1.35 + .18 * Math.sin(time * 2.4) + burstPower * .45);
-      cyanLight.intensity = .48 + .22 * (.5 + .5 * Math.sin(time * 1.5)) + burstPower * .22;
-      goldLight.intensity = .28 + .18 * (.5 + .5 * Math.sin(time * 1.8 + 1)) + burstPower * .16;
+      coreMesh.instanceMatrix.needsUpdate = true;
+      shellMesh.instanceMatrix.needsUpdate = true;
+      trailMesh.instanceMatrix.needsUpdate = true;
+      if (coreMesh.instanceColor) coreMesh.instanceColor.needsUpdate = true;
+      if (shellMesh.instanceColor) shellMesh.instanceColor.needsUpdate = true;
+      if (trailMesh.instanceColor) trailMesh.instanceColor.needsUpdate = true;
     }
   };
 }
@@ -771,29 +547,19 @@ export async function loadWinterAssets(renderer, host) {
     install(world) {
       scene = world.scene;
 
-      // This is a true replacement, not a particle overlay:
-      // hide the old opaque tree geometry and every old tree-only glow layer.
-      // The snow village, gifts, couple, Santa, sleigh and reindeer remain untouched.
-      if (world.treeMesh) world.treeMesh.visible = false;
-      if (world.treeGlow) world.treeGlow.visible = false;
-      if (world.bulbs?.mesh) world.bulbs.mesh.visible = false;
-      if (world.fairy?.mesh) world.fairy.mesh.visible = false;
-      if (world.wire) world.wire.visible = false;
-      if (world.star?.mesh) world.star.mesh.visible = false;
-
-      // The hidden opaque tree must not continue to cast its old solid shadow.
-      if (world.level?.casters && world.treeMesh?.geometry) {
-        const previousCasters = world.level.casters;
-        world.level.casters = () => previousCasters().filter(geometry => geometry !== world.treeMesh.geometry);
-      }
+      // Keep the continuous conical tree and its ornaments visible.
+      // The reference LightTree particle component is integrated into the same scene,
+      // not placed in a second canvas, so it shares camera, depth and interaction.
+      if (world.treeMesh) world.treeMesh.visible = true;
+      if (world.treeGlow) world.treeGlow.visible = true;
+      if (world.bulbs?.mesh) world.bulbs.mesh.visible = true;
+      if (world.fairy?.mesh) world.fairy.mesh.visible = true;
+      if (world.wire) world.wire.visible = true;
+      if (world.star?.mesh) world.star.mesh.visible = true;
 
       scene.add(stage, photonTree.group);
       photonTree.group.scale.setScalar(1);
       world.introExtras ||= [];
-      world.introExtras.push({
-        t0: 2.4, dur: 3.25,
-        show(u) { photonTree.group.scale.setScalar(.001 + .999 * easeOut(u)); }
-      });
       world.introExtras.push({
         t0: 7.0, dur: 1.0,
         show(u) { stage.scale.setScalar(.001 + .999 * (1 - Math.pow(1 - u, 3))); }
