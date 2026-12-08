@@ -36,11 +36,13 @@ const dir=process.env.WINTER_REPORT_DIR||"winter-visual-report";fs.mkdirSync(dir
        const q=c.projectionMatrix.elements,w=q[3]*x+q[7]*y+q[11]*z+q[15];
        return {...h.winterCamera,treeCenterNdcX:(q[0]*x+q[4]*y+q[8]*z+q[12])/w,treeCenterNdcY:(q[1]*x+q[5]*y+q[9]*z+q[13])/w};
      });
+     r.closeCamera=closeCamera;
+     console.log("TREE_CAMERA_CLOSEUP "+p.name+" "+JSON.stringify(closeCamera));
+     await page.screenshot({path:dir+"/"+p.name+"-tree.png",timeout:30000});
      assert.ok(closeCamera,"tree camera diagnostics missing");
      assert.ok(Math.abs(closeCamera.zoom-targetZoom)<.035,"tree close-up zoom did not settle");
      assert.ok(Math.abs(closeCamera.treeCenterNdcX)<.18,"tree close-up is not horizontally centered");
      assert.ok(Math.abs(closeCamera.treeCenterNdcY)<.18,"tree close-up is not vertically centered");
-     r.closeCamera=closeCamera;await page.screenshot({path:dir+"/"+p.name+"-tree.png",timeout:30000});
      await page.locator('[data-k="wide"]').click({timeout:10000});
      await page.waitForFunction(()=>{const c=window.HDV?.winterCamera;return c&&c.zoomTarget>=.79&&Math.abs(c.panX)<.15&&Math.abs(c.panY)<.15;},{},{timeout:20000});}
    reports.push({profile:p.name,...r});fs.writeFileSync(dir+"/report.json",JSON.stringify(reports,null,2));console.log(JSON.stringify(reports.at(-1)));await context.close();
