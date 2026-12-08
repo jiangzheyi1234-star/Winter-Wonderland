@@ -389,9 +389,6 @@ jobs:
           once('  post.mFinal.uniforms.bloom.value = on("bloom") ? 0.5 : 0;',
                '  post.mFinal.uniforms.bloom.value = on("bloom") ? 0.82 : 0;',
                "increase the cinematic photon-tree bloom")
-          once('main().catch((e) => { console.error(e); say("出错：" + (e && e.message || e)); });',
-               'main().catch((e) => { console.error(e); say("DEBUG STACK: " + (e && e.stack || e && e.message || e)); });',
-               "temporarily expose the runtime stack to identify the black-screen exception")
           p.write_text(s, encoding="utf-8")
           PY
       - name: Install locked dependencies
