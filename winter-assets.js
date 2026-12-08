@@ -240,8 +240,8 @@ function makePhotonTree() {
   group.userData.action = "photonTree";
   group.position.set(0, 3.26, -0.4);
 
-  const count = 1500;
-  const trailLength = 10;
+  const count = 1000;
+  const trailLength = 8;
   const radius = 2.0;
   const height = 5.28;
   const palette = ["#ffb3ba", "#ffdfba", "#ffffba", "#baffc9", "#bae1ff", "#e6b3ff"];
