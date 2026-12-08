@@ -238,7 +238,7 @@ function makePhotonTree() {
 
   const palette = [0x72f4ff, 0xffd27a, 0xff83c7, 0x9caeff, 0xc7fbff, 0xa5ffdf];
   const paletteColors = palette.map(c => new THREE.Color(c));
-  const count = 7800;
+  const count = 15000;
   const positions = new Float32Array(count * 3);
   const colors = new Float32Array(count * 3);
   const sizes = new Float32Array(count);
@@ -248,7 +248,7 @@ function makePhotonTree() {
   // A bright outer shell plus a finer inner cloud: the old version used only
   // 1,850 uniformly scattered points, which looked like a few extra fairy lights.
   for (let i = 0; i < count; i++) {
-    const shell = i < 6000;
+    const shell = i < 11200;
     const t = Math.pow(Math.random(), shell ? .82 : .72);
     const y = .62 + t * 5.28;
     const coneRadius = 2.0 * (1 - t);
@@ -695,6 +695,23 @@ export async function loadWinterAssets(renderer, host) {
   return {
     install(world) {
       scene = world.scene;
+
+      // This is a true replacement, not a particle overlay:
+      // hide the old opaque tree geometry and every old tree-only glow layer.
+      // The snow village, gifts, couple, Santa, sleigh and reindeer remain untouched.
+      if (world.treeMesh) world.treeMesh.visible = false;
+      if (world.treeGlow) world.treeGlow.visible = false;
+      if (world.bulbs?.mesh) world.bulbs.mesh.visible = false;
+      if (world.fairy?.mesh) world.fairy.mesh.visible = false;
+      if (world.wire) world.wire.visible = false;
+      if (world.star?.mesh) world.star.mesh.visible = false;
+
+      // The hidden opaque tree must not continue to cast its old solid shadow.
+      if (world.level?.casters && world.treeMesh?.geometry) {
+        const previousCasters = world.level.casters;
+        world.level.casters = () => previousCasters().filter(geometry => geometry !== world.treeMesh.geometry);
+      }
+
       scene.add(stage, photonTree.group);
       photonTree.group.scale.setScalar(.001);
       world.introExtras ||= [];
