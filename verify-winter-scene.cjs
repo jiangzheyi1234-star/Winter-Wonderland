@@ -26,10 +26,21 @@ const dir=process.env.WINTER_REPORT_DIR||"winter-visual-report";fs.mkdirSync(dir
      const targetZoom = p.name==="mobile" ? .30 : .46;
      await page.waitForFunction((z)=>{const c=window.HDV?.winterCamera;return c&&Math.abs(c.zoomTarget-z)<.025&&Math.abs(c.panY)>.35;},targetZoom,{timeout:20000});
      await page.waitForTimeout(1200);
-     const closeCamera=await page.evaluate(()=>window.HDV?.winterCamera);
+     const closeCamera=await page.evaluate(()=>{
+       const h=window.HDV,c=h?.g?.camera,t=h?.world?.iceNebulaTree;
+       if(!c||!t)return null;
+       t.updateMatrixWorld(true);
+       const p=t.localToWorld(new (c.position.constructor)(0,5.15,0));
+       const e=c.matrixWorldInverse.elements,px=p.x,py=p.y,pz=p.z;
+       const x=e[0]*px+e[4]*py+e[8]*pz+e[12],y=e[1]*px+e[5]*py+e[9]*pz+e[13],z=e[2]*px+e[6]*py+e[10]*pz+e[14];
+       const q=c.projectionMatrix.elements,w=q[3]*x+q[7]*y+q[11]*z+q[15];
+       return {...h.winterCamera,treeCenterNdcX:(q[0]*x+q[4]*y+q[8]*z+q[12])/w,treeCenterNdcY:(q[1]*x+q[5]*y+q[9]*z+q[13])/w};
+     });
+     assert.ok(closeCamera,"tree camera diagnostics missing");
      assert.ok(Math.abs(closeCamera.zoom-targetZoom)<.035,"tree close-up zoom did not settle");
-     assert.ok(Math.abs(closeCamera.panY)>.35,"tree close-up did not pan to the tree");
-     await page.screenshot({path:dir+"/"+p.name+"-tree.png",timeout:30000});
+     assert.ok(Math.abs(closeCamera.treeCenterNdcX)<.18,"tree close-up is not horizontally centered");
+     assert.ok(Math.abs(closeCamera.treeCenterNdcY)<.18,"tree close-up is not vertically centered");
+     r.closeCamera=closeCamera;await page.screenshot({path:dir+"/"+p.name+"-tree.png",timeout:30000});
      await page.locator('[data-k="wide"]').click({timeout:10000});
      await page.waitForFunction(()=>{const c=window.HDV?.winterCamera;return c&&c.zoomTarget>=.79&&Math.abs(c.panX)<.15&&Math.abs(c.panY)<.15;},{},{timeout:20000});}
    reports.push({profile:p.name,...r});fs.writeFileSync(dir+"/report.json",JSON.stringify(reports,null,2));console.log(JSON.stringify(reports.at(-1)));await context.close();
