@@ -232,7 +232,7 @@ function makePhotonTree() {
   const group = new THREE.Group();
   group.name = "Photon Aurora Christmas Tree";
   group.userData.action = "photonTree";
-  group.position.set(0, .18, -.4);
+  group.position.set(0, 0, -.4);
 
   const palette = [0x72f4ff, 0xffd27a, 0xff83c7, 0x9caeff, 0xc7fbff, 0xa5ffdf];
   const paletteColors = palette.map(c => new THREE.Color(c));
@@ -248,11 +248,13 @@ function makePhotonTree() {
   for (let i = 0; i < count; i++) {
     const shell = i < 6000;
     const t = Math.pow(Math.random(), shell ? .82 : .72);
-    const y = .10 + t * 5.76;
-    const coneRadius = 2.04 * (1 - t);
+    const y = .62 + t * 5.28;
+    const coneRadius = 2.0 * (1 - t);
     const angle = Math.random() * Math.PI * 2;
+    // Subtle branch scallops break the perfect cone silhouette without creating umbrella tiers.
+    const branchWave = .035 * Math.sin(angle * 8 + t * 26) + .022 * Math.sin(angle * 17 - t * 31);
     const radial = shell
-      ? coneRadius * (.98 + Math.random() * .13)
+      ? coneRadius * (.94 + branchWave + Math.random() * .06)
       : coneRadius * Math.sqrt(Math.random()) * .72;
     positions[i * 3] = Math.cos(angle) * radial;
     positions[i * 3 + 1] = y;
@@ -344,8 +346,8 @@ function makePhotonTree() {
     for (let i = 0; i <= 420; i++) {
       const t = i / 420;
       const angle = t * Math.PI * 2 * turns + phase;
-      const radius = .07 + 2.08 * (1 - t);
-      const y = .16 + t * 5.72;
+      const radius = .06 + 2.0 * (1 - t);
+      const y = .62 + t * 5.28;
       points.push(new THREE.Vector3(Math.cos(angle) * radius, y, Math.sin(angle) * radius));
     }
     const curve = new THREE.CatmullRomCurve3(points);
@@ -483,7 +485,7 @@ function makePhotonTree() {
         toneMapped: false
       })
     );
-    ring.position.y = .17 + i * .035;
+    ring.position.y = .66 + i * .035;
     ring.rotation.x = Math.PI / 2;
     group.add(ring);
     baseRings.push(ring);
@@ -515,8 +517,8 @@ function makePhotonTree() {
         for (let j = 0; j < trailLength; j++) {
           const t = Math.max(0, head - (j / trailLength) * .13);
           const angle = t * Math.PI * 2 * turns + phase + time * .12;
-          const radius = .08 + 2.08 * (1 - t);
-          const y = .16 + t * 5.72;
+          const radius = .06 + 2.0 * (1 - t);
+          const y = .62 + t * 5.28;
           const index = strand * trailLength + j;
           trailAttr.setXYZ(index, Math.cos(angle) * radius, y, Math.sin(angle) * radius);
         }
@@ -692,7 +694,12 @@ export async function loadWinterAssets(renderer, host) {
     install(world) {
       scene = world.scene;
       scene.add(stage, photonTree.group);
+      photonTree.group.scale.setScalar(.001);
       world.introExtras ||= [];
+      world.introExtras.push({
+        t0: 2.4, dur: 3.25,
+        show(u) { photonTree.group.scale.setScalar(.001 + .999 * easeOut(u)); }
+      });
       world.introExtras.push({
         t0: 7.0, dur: 1.0,
         show(u) { stage.scale.setScalar(.001 + .999 * (1 - Math.pow(1 - u, 3))); }
