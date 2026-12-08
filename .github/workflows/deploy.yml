@@ -383,6 +383,9 @@ jobs:
           once('    world.update(t);',
                '    world.update(t);\n    winterAssets?.update(dt, t);',
                "animate Santa waving, reindeer stepping and sleigh gifts")
+          once('  world.introExtras = [',
+               '  world.introExtras = [...(world.introExtras || []),',
+               "preserve photon tree and Santa entrance choreography")
           once('  post.mFinal.uniforms.bloom.value = on("bloom") ? 0.5 : 0;',
                '  post.mFinal.uniforms.bloom.value = on("bloom") ? 0.82 : 0;',
                "increase the cinematic photon-tree bloom")
