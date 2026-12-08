@@ -389,9 +389,12 @@ jobs:
                "animate Santa and reindeer")
           p.write_text(s, encoding="utf-8")
           PY
-      - name: Install locked dependencies
+      - name: Install locked dependencies and publish the KTX2 transcoder
         working-directory: upstream
-        run: npm ci
+        run: |
+          npm ci
+          mkdir -p public/basis
+          cp -a node_modules/three/examples/jsm/libs/basis/. public/basis/
 
       - name: Build for GitHub Pages project path
         working-directory: upstream
