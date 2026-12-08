@@ -163,7 +163,7 @@ function makeReindeer(isRudolph = false) {
     legs.push(leg);
   }
   const tail = ball(root, cream, [0, .73, -.42], [.055, .075, .09], 7);
-  return { root, head, legs, nose: redNose, phase: Math.random() * Math.PI * 2, kick: 0 };
+  return { root, head, legs, nose: redNose, glow: isRudolph, phase: Math.random() * Math.PI * 2, kick: 0 };
 }
 
 function makeSleigh() {
@@ -205,6 +205,7 @@ function makeSleigh() {
     const gift = new THREE.Group();
     gift.position.set(...p);
     gift.userData.action = "gift";
+    gift.userData.baseY = p[1];
     const size = i === 2 ? .24 : .21;
     block(gift, giftMats[i], [0, size * .42, 0], [size, size * .82, size]);
     block(gift, ribbon, [0, size * .42, size * .505], [.045, size * .82, .012]);
@@ -371,11 +372,6 @@ export async function loadWinterAssets(renderer, host) {
     install(world) {
       scene = world.scene;
       scene.add(stage);
-      // Include the new meshes in the existing baked shadow caster list.
-      const originalCasters = world.level.casters;
-      const extraGeometries = [];
-      stage.traverse(object => { if (object.isMesh && object.geometry) extraGeometries.push(object.geometry); });
-      world.level.casters = () => [...originalCasters(), ...extraGeometries];
       world.introExtras ||= [];
       world.introExtras.push({
         t0: 7.0, dur: 1.0,
@@ -401,7 +397,7 @@ export async function loadWinterAssets(renderer, host) {
           const phase = time * (d.kick > 0 ? 9 : 3.2) + d.phase + (i % 2 ? Math.PI : 0);
           leg.rotation.x = Math.sin(phase) * (d.kick > 0 ? .42 : .12);
         });
-        d.nose.emissiveIntensity = d.kick > 0 ? 1.8 : (d.nose.color.getHex() === 0xff435b ? .9 : .08);
+        d.nose.emissiveIntensity = d.kick > 0 ? 1.8 : (d.glow ? .9 : .08);
       }
       sleighRock = Math.max(0, sleighRock - dt);
       sleigh.root.rotation.x = Math.sin(time * 1.2) * .018 + sleighRock * .12;
