@@ -24,7 +24,7 @@ replace_once(
 ], star: 6.12 };""",
     """export const TREE = { x: 0, z: -0.4, bedY: BED.fill + 0.04, tiers: [
   // One continuous, high-segment canopy. Branch texture and serrated tips provide the fir silhouette.
-  { y0: 0.62, y1: 5.9, rb: 2.0, rt: 0.012, seg: 128 },
+  { y0: 0.62, y1: 5.9, rb: 2.0, rt: 0.012, seg: 48 },
 ], star: 6.12 };""",
     "replace nine-tier tree with continuous cone"
 )
@@ -76,4 +76,4 @@ replace_once(
     "make fairy light garlands independent of tier count"
 )
 
-print("Photon Tree 7.0: continuous 128-segment conical spruce, six gold garlands and seven light rings patched.")
+print("Photon Tree 7.0: lightweight continuous 48-segment fallback spruce, six gold garlands and seven light rings patched.")

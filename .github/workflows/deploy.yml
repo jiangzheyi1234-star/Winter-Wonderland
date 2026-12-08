@@ -396,6 +396,10 @@ jobs:
                "increase the cinematic photon-tree bloom")
           p.write_text(s, encoding="utf-8")
           PY
+      - name: Apply wide Ice Nebula composition and startup safeguards
+        working-directory: upstream
+        run: python3 ../wide-ice-composition.py
+
       - name: Install locked dependencies
         working-directory: upstream
         run: npm ci
@@ -403,6 +407,27 @@ jobs:
       - name: Build for GitHub Pages project path
         working-directory: upstream
         run: npm run build -- --base=/Winter-Wonderland/
+
+      - name: Verify built scene in Chromium (desktop and mobile)
+        working-directory: upstream
+        timeout-minutes: 9
+        run: |
+          npm install --prefix "$RUNNER_TEMP/winter-smoke" --no-audit --no-fund playwright@1.56.1
+          "$RUNNER_TEMP/winter-smoke/node_modules/.bin/playwright" install chromium
+          mkdir -p "$RUNNER_TEMP/winter-preview"
+          ln -s "$PWD/dist" "$RUNNER_TEMP/winter-preview/Winter-Wonderland"
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory "$RUNNER_TEMP/winter-preview" > "$RUNNER_TEMP/winter-http.log" 2>&1 &
+          export NODE_PATH="$RUNNER_TEMP/winter-smoke/node_modules"
+          export WINTER_REPORT_DIR="$GITHUB_WORKSPACE/winter-visual-report"
+          node ../verify-winter-scene.cjs
+
+      - name: Upload scene verification screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: winter-visual-report
+          path: winter-visual-report/
+          if-no-files-found: warn
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5

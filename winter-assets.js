@@ -232,11 +232,16 @@ function makeSleigh() {
 
 
 export async function loadWinterAssets(renderer, host) {
-  const photonTree = makeIceNebulaTree(renderer);
+  let photonTree;
+  try { photonTree = makeIceNebulaTree(renderer); }
+  catch (e) {
+    console.error("Ice Nebula initialization failed; original tree retained", e);
+    photonTree = { group: new THREE.Group(), baseScale: 1, stats: {}, fallback: true, update() {}, burst() {} };
+  }
   const stage = new THREE.Group();
   stage.name = "Original low-poly Santa, reindeer and sleigh set";
-  stage.position.set(2.85, 0, .22);
-  stage.rotation.y = .24;
+  stage.position.set(4.55, 0, .65);
+  stage.rotation.y = -.12;
 
   const santa = makeSanta();
   santa.root.position.set(-.72, .07, -.16);
@@ -350,7 +355,7 @@ export async function loadWinterAssets(renderer, host) {
     target.getWorldPosition(p);
     if (action === "photonTree") {
       photonTree.burst();
-      flashToast("光子圣诞树回应了你的愿望 ✨");
+      flashToast("冰雪星云回应了你的愿望 ✨");
       burst(p.clone().add(new THREE.Vector3(0, 2.4, .25)), 0x83f3ff);
     } else if (action === "santa") {
       santa.wave = 2.6;
@@ -376,43 +381,36 @@ export async function loadWinterAssets(renderer, host) {
     }
   };
 
+  let installedWorld = null;
+  const hideLegacyTree = () => {
+    if (!installedWorld || photonTree.fallback) return;
+    for (const item of [installedWorld.treeMesh, installedWorld.treeGlow, installedWorld.bulbs?.mesh, installedWorld.fairy?.mesh, installedWorld.wire, installedWorld.star?.mesh]) if (item) item.visible = false;
+  };
   return {
     install(world) {
+      installedWorld = world;
       scene = world.scene;
       stage.visible = true;
-      stage.scale.setScalar(1);
-      if (typeof window !== "undefined") {
-        window.HDV = window.HDV || {};
-        window.HDV.winterScene = {
-          sceneChildren: scene.children.length,
-          stageVisible: stage.visible,
-          stageScale: stage.scale.x,
-          stageChildren: stage.children.length,
-          santaVisible: santa.root.visible,
-          sleighVisible: sleigh.root.visible,
-          reindeerCount: reindeer.length
-        };
-      }
-
-      // Replace the conventional tree with the original Ice Nebula composition.
-      if (world.treeMesh) world.treeMesh.visible = false;
-      if (world.treeGlow) world.treeGlow.visible = false;
-      if (world.bulbs?.mesh) world.bulbs.mesh.visible = false;
-      if (world.fairy?.mesh) world.fairy.mesh.visible = false;
-      if (world.wire) world.wire.visible = false;
-      if (world.star?.mesh) world.star.mesh.visible = false;
-
-      // Attach the particle canopy immediately, before renderer.compile() and
-      // the first frame. Keep its scale fixed: the original intro timeline can
-      // otherwise collapse the tree while the host scene is already visible.
+      stage.scale.setScalar(1.13);
       photonTree.group.visible = true;
       photonTree.group.scale.setScalar(photonTree.baseScale);
-      scene.add(photonTree.group);
-      scene.add(stage);
+      scene.add(photonTree.group, stage);
+      world.iceNebulaTree = photonTree.group;
+      world.winterCharacters = stage;
+      world.winterTreeStats = photonTree.stats;
+      world.winterTreeFallback = Boolean(photonTree.fallback);
+      if (!photonTree.fallback) {
+        hideLegacyTree();
+        if (world.treeMesh) {
+          world.treeMesh.castShadow = false;
+          const oldCasters = world.level.casters;
+          world.level.casters = () => oldCasters().filter(geo => geo !== world.treeMesh.geometry);
+        }
+      }
       world.introExtras ||= [];
       world.introExtras.push({
         t0: 7.0, dur: 1.0,
-        show(u) { stage.scale.setScalar(.001 + .999 * (1 - Math.pow(1 - u, 3))); }
+        show(u) { stage.scale.setScalar(.001 + 1.129 * (1 - Math.pow(1 - u, 3))); }
       });
     },
     pick,
@@ -420,16 +418,11 @@ export async function loadWinterAssets(renderer, host) {
     update(dt, time) {
       if (scene && photonTree.group.parent !== scene) scene.add(photonTree.group);
       photonTree.group.visible = true;
+      hideLegacyTree();
       photonTree.update(time, dt);
-      if (typeof window !== "undefined") {
-        window.HDV = window.HDV || {};
-        window.HDV.photonTree = {
-          attached: photonTree.group.parent === scene,
-          visible: photonTree.group.visible,
-          scale: photonTree.group.scale.x,
-          children: photonTree.group.children.length,
-          stats: photonTree.stats
-        };
+      if (typeof window !== "undefined" && window.HDV) {
+        window.HDV.photonTree = { attached: photonTree.group.parent === scene, visible: photonTree.group.visible, scale: photonTree.group.scale.x, children: photonTree.group.children.length, fallback: Boolean(photonTree.fallback), stats: photonTree.stats };
+        window.HDV.winterScene = { stageVisible: stage.visible, stageScale: stage.scale.x, stageChildren: stage.children.length, santaVisible: santa.root.visible, sleighVisible: sleigh.root.visible, reindeerCount: reindeer.length };
       }
       // Santa's idle wave; tapping makes him wave more enthusiastically.
       santa.wave = Math.max(0, santa.wave - dt);
