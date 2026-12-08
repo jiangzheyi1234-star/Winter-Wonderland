@@ -48,3 +48,12 @@
 - Removed the particle tree's dependency on the host intro timeline for its scale; the canopy now starts at its fitted world scale and remains visible.
 - Added built-in Three.js PointsMaterial fallback layers for foliage and spiral lights, alongside the custom star-core GLSL shaders.
 - Increased the foliage point scale for the host orthographic camera and exposed runtime diagnostics at `window.HDV.photonTree`.
+
+
+## 1.5.0 — 2026-12-08
+
+- Reshaped the physical spruce itself: replaced nine overlapping umbrella tiers with a continuous 128-segment conical canopy, retaining detailed needle texture, trunk, tree skirt and ornaments.
+- Retained the physical canopy under the particle system; additive foliage and ornament particles render over it with depth testing disabled.
+- Matched the particle-tree radius to the physical canopy and recalibrated point size for the host orthographic camera.
+- Removed duplicate PointsMaterial fallback layers that doubled the same point geometry and muddied the visual appearance.
+- Kept the snow globe, village, star, Santa, reindeer, sleigh, gifts and interactions.

@@ -12,15 +12,8 @@ def replace_once(path, old, new, label):
 replace_once(
     "src/lib/demos/xmas/xmas.js",
     """export const TREE = { x: 0, z: -0.4, bedY: BED.fill + 0.04, tiers: [
-  { y0: 0.62, y1: 1.86, rb: 2.0, rt: 0.48, seg: 44 },
-  { y0: 1.28, y1: 2.44, rb: 1.78, rt: 0.43, seg: 40 },
-  { y0: 1.92, y1: 3.0, rb: 1.55, rt: 0.38, seg: 36 },
-  { y0: 2.52, y1: 3.54, rb: 1.32, rt: 0.32, seg: 32 },
-  { y0: 3.08, y1: 4.04, rb: 1.1, rt: 0.27, seg: 28 },
-  { y0: 3.6, y1: 4.5, rb: 0.88, rt: 0.21, seg: 24 },
-  { y0: 4.08, y1: 4.94, rb: 0.67, rt: 0.15, seg: 20 },
-  { y0: 4.52, y1: 5.36, rb: 0.47, rt: 0.09, seg: 16 },
-  { y0: 4.94, y1: 5.9, rb: 0.28, rt: 0, seg: 12 },
+  // One continuous conical spruce replaces the old stacked umbrella tiers.
+  { y0: 0.62, y1: 5.9, rb: 2.0, rt: 0.012, seg: 128 },
 ], star: 6.12 };""",
     """export const TREE = { x: 0, z: -0.4, bedY: BED.fill + 0.04, tiers: [
   // One continuous, high-segment canopy. Branch texture and serrated tips provide the fir silhouette.
@@ -76,4 +69,4 @@ replace_once(
     "make fairy light garlands independent of tier count"
 )
 
-print("Photon Tree 6.0: continuous conical tree, high-detail needle surface, six gold garlands and seven light rings patched.")
+print("Photon Tree 7.0: continuous 128-segment conical spruce, six gold garlands and seven light rings patched.")

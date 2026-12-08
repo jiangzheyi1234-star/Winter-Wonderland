@@ -380,9 +380,9 @@ export async function loadWinterAssets(renderer, host) {
     install(world) {
       scene = world.scene;
 
-      // The particle system is now the visible tree canopy. Hide the opaque host
-      // mesh and its broad glow; otherwise they occlude the points and wash out the shape.
-      if (world.treeMesh) world.treeMesh.visible = false;
+      // Keep the redesigned physical spruce as the structural canopy.
+      // Additive particles render over it, so the textured branches remain visible.
+      if (world.treeMesh) world.treeMesh.visible = true;
       if (world.treeGlow) world.treeGlow.visible = false;
       // Replace the old bulb/fairy/wire layers with particle garland and baubles.
       // Keep the host star, snowfall, island, village and character scene.
