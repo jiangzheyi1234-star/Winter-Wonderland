@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { makeDenseParticleTree } from "./particle-tree.js";
+import { makeReferenceParticleTree } from "./particle-tree.js";
 
 const easeOut = (u) => 1 - Math.pow(1 - Math.max(0, Math.min(1, u)), 3);
 
@@ -232,7 +232,7 @@ function makeSleigh() {
 
 
 export async function loadWinterAssets(renderer, host) {
-  const photonTree = makeDenseParticleTree(renderer);
+  const photonTree = makeReferenceParticleTree(renderer);
   const stage = new THREE.Group();
   stage.name = "Original low-poly Santa, reindeer and sleigh set";
   stage.position.set(2.85, 0, .22);
@@ -380,14 +380,15 @@ export async function loadWinterAssets(renderer, host) {
     install(world) {
       scene = world.scene;
 
-      // Keep the continuous conical tree and its ornaments visible.
-      // The reference LightTree particle component is integrated into the same scene,
-      // not placed in a second canvas, so it shares camera, depth and interaction.
-      if (world.treeMesh) world.treeMesh.visible = true;
-      if (world.treeGlow) world.treeGlow.visible = true;
-      if (world.bulbs?.mesh) world.bulbs.mesh.visible = true;
-      if (world.fairy?.mesh) world.fairy.mesh.visible = true;
-      if (world.wire) world.wire.visible = true;
+      // The particle system is now the visible tree canopy. Hide the opaque host
+      // mesh and its broad glow; otherwise they occlude the points and wash out the shape.
+      if (world.treeMesh) world.treeMesh.visible = false;
+      if (world.treeGlow) world.treeGlow.visible = false;
+      // Replace the old bulb/fairy/wire layers with particle garland and baubles.
+      // Keep the host star, snowfall, island, village and character scene.
+      if (world.bulbs?.mesh) world.bulbs.mesh.visible = false;
+      if (world.fairy?.mesh) world.fairy.mesh.visible = false;
+      if (world.wire) world.wire.visible = false;
       if (world.star?.mesh) world.star.mesh.visible = true;
 
       // Add only the character set before light-map baking.
@@ -395,6 +396,10 @@ export async function loadWinterAssets(renderer, host) {
       // after the original scene has finished baking shadows.
       scene.add(stage);
       world.introExtras ||= [];
+      world.introExtras.push({
+        t0: 6.4, dur: 1.2,
+        show(u) { photonTree.group.scale.setScalar(photonTree.baseScale * (.001 + .999 * easeOut(u))); }
+      });
       world.introExtras.push({
         t0: 7.0, dur: 1.0,
         show(u) { stage.scale.setScalar(.001 + .999 * (1 - Math.pow(1 - u, 3))); }

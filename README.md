@@ -23,7 +23,7 @@ A customized edition of the original interactive Christmas Snow Globe. This proj
 - Tree dedication: **永远爱小张**
 - Chinese greeting and romantic dedication are rendered on the tree-side neon sign
 - The Santa / reindeer / sleigh set is built from original low-poly Three.js geometry; no external character model files are downloaded
-- The original continuous conical canopy, textured branches, ornaments, star, bulbs and garlands remain visible. A native Three.js particle layer adds **28,045 points on desktop** (18,070 foliage points, 7,000 outer-shell particles, 1,550 animated spiral lights, 1,250 ground sparks and 175 fireflies); touch devices use a lighter **20,520-point** profile. The dedicated outer particle shell sits just beyond the opaque tree canopy, so the particles remain visible instead of being hidden inside the original mesh.
+- The original opaque tree canopy is hidden so it cannot occlude the particle layer. Its place is taken by an independently implemented Three.js particle tree using the reference branch-whorl and needle-cloud distribution, additive star-core shaders, a 6.25-turn particle garland, coloured baubles and ground sparks. Desktop: **21,193 particles** (18,070 foliage, 1,550 garland lights, 148 ornaments, 1,250 ground sparks and 175 fireflies). Touch devices: **15,268 particles** (12,570 foliage, 1,550 garland lights, 148 ornaments, 900 ground sparks and 100 fireflies). The host snow, star, island, village and character interactions remain in the original scene.
 - Fairytale night-sky lighting, snowfall and slow camera rotation by default
 - Settings panel folded initially to keep the scene unobstructed; reopen it with the **布置** button
 - Opening animation plays automatically on first load

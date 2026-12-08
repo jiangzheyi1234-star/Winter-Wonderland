@@ -45,5 +45,5 @@ The upstream project declares React, React DOM, Three.js and Vite dependencies i
 
 - Reference repository: https://github.com/simmszh/christmas_tree
 - Its README describes a 15,518-element composition of foliage points, spiral lights, ornaments and ground sparks.
-- Winter Wonderland uses a separately authored native Three.js implementation in `particle-tree.js`, fitted to the original snow-globe tree dimensions. The desktop profile targets 18,070 foliage points plus spiral lights, ground sparks and fireflies.
-- No source files, generated HTML, vendor bundles or assets from the reference repository are copied. The reference repository did not expose an explicit license file at the revision inspected; this entry records visual and technical inspiration only.
+- Winter Wonderland uses an independent native Three.js implementation in `particle-tree.js`, fitted to the snow-globe tree dimensions. It reimplements the publicly described branch-whorl / needle-cloud distribution and the visual techniques of additive point sprites, spiral lights and twinkling ornaments.
+- No source files, generated HTML, vendor bundles, textures or assets from the reference repository are copied. The reference repository did not expose an explicit license file at the revision inspected; it is credited as a visual and technical reference only.

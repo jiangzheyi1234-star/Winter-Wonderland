@@ -31,3 +31,12 @@
 - Added a dedicated outer particle shell (7,000 desktop / 3,500 mobile) positioned just beyond the conical tree surface.
 - Increased point size and contrast moderately, added more visible twinkle and a slow animated flow along the spiral lights.
 - Increased the desktop composition to 28,045 points while keeping a 20,520-point mobile profile; Bloom settings remain restrained to avoid the previous overexposure.
+
+
+## 1.4.0 — 2026-12-08
+
+- Rebuilt the tree from the reference branch-whorl and volumetric needle-cloud distribution rather than a separate outer-shell approximation.
+- Made the particle cloud the visible canopy by hiding the opaque host tree mesh and its broad glow layer; replaced the old tree bulb/fairy/wire layers with additive particle garlands and baubles.
+- Added the reference-style star-core / halo / flare point shader, 6.25-turn particle garland, 148 coloured ornaments, 1,250 ground sparks and 175 fireflies on desktop.
+- Kept the host snow, star, island, village, Santa, reindeer, sleigh, gifts, music and interactions. Desktop particle count is 21,193; touch profile is 15,268.
+- Raised the host bloom slightly to 0.30 while keeping exposure restrained.

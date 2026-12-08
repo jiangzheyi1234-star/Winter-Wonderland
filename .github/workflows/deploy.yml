@@ -349,7 +349,7 @@ jobs:
                "gift click interaction")
           p.write_text(s, encoding="utf-8")
           PY
-      - name: Build original interactive low-poly Santa, reindeer and sleigh set plus Photon Tree 6.0
+      - name: Build original Santa, reindeer and sleigh set plus the reference-style particle tree
         working-directory: upstream
         run: |
           cp ../winter-assets.js src/lib/demos/xmas/winter-assets.js
@@ -389,7 +389,7 @@ jobs:
                '  world.introExtras = [...(world.introExtras || []),',
                "preserve photon tree and Santa entrance choreography")
           once('  post.mFinal.uniforms.bloom.value = on("bloom") ? 0.5 : 0;',
-               '  post.mFinal.uniforms.bloom.value = on("bloom") ? 0.22 : 0;',
+               '  post.mFinal.uniforms.bloom.value = on("bloom") ? 0.30 : 0;',
                "increase the cinematic photon-tree bloom")
           p.write_text(s, encoding="utf-8")
           PY
