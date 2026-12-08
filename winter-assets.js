@@ -379,6 +379,20 @@ export async function loadWinterAssets(renderer, host) {
   return {
     install(world) {
       scene = world.scene;
+      stage.visible = true;
+      stage.scale.setScalar(1);
+      if (typeof window !== "undefined") {
+        window.HDV = window.HDV || {};
+        window.HDV.winterScene = {
+          sceneChildren: scene.children.length,
+          stageVisible: stage.visible,
+          stageScale: stage.scale.x,
+          stageChildren: stage.children.length,
+          santaVisible: santa.root.visible,
+          sleighVisible: sleigh.root.visible,
+          reindeerCount: reindeer.length
+        };
+      }
 
       // Replace the conventional tree with the original Ice Nebula composition.
       if (world.treeMesh) world.treeMesh.visible = false;
@@ -407,7 +421,8 @@ export async function loadWinterAssets(renderer, host) {
       if (scene && photonTree.group.parent !== scene) scene.add(photonTree.group);
       photonTree.group.visible = true;
       photonTree.update(time, dt);
-      if (typeof window !== "undefined" && window.HDV) {
+      if (typeof window !== "undefined") {
+        window.HDV = window.HDV || {};
         window.HDV.photonTree = {
           attached: photonTree.group.parent === scene,
           visible: photonTree.group.visible,
