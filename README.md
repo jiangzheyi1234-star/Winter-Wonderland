@@ -23,7 +23,7 @@ A customized edition of the original interactive Christmas Snow Globe. This proj
 - Tree dedication: **永远爱小张**
 - Chinese greeting and romantic dedication are rendered on the tree-side neon sign
 - The Santa / reindeer / sleigh set is built from original low-poly Three.js geometry; no external character model files are downloaded
-- The tree uses the continuous conical canopy plus an adapted MIT LightTree instanced-particle component from Veba-n/procedural-christmas-tree, integrated into the original scene renderer and camera; the original tree ornaments, star, garlands, snow village and gift interactions remain visible
+- The original continuous conical canopy, textured branches, ornaments, star, bulbs and garlands remain visible. A native Three.js particle layer adds **21,045 points on desktop** (18,070 foliage, 1,550 spiral lights, 1,250 ground sparks and 175 fireflies); touch devices use a lighter **17,020-point** profile. The particle layer shares the original renderer, camera, depth and click interaction.
 - Fairytale night-sky lighting, snowfall and slow camera rotation by default
 - Settings panel folded initially to keep the scene unobstructed; reopen it with the **布置** button
 - Opening animation plays automatically on first load
@@ -60,7 +60,7 @@ The letter can be dismissed with its close button, by tapping the dark backdrop,
 
 ## Build and deployment
 
-GitHub Actions restores the upstream scene at a pinned source revision, applies the Winter Wonderland configuration and two-person stroll behavior, copies the self-contained low-poly Santa scene module, applies the continuous conical tree geometry patch, integrates the MIT LightTree particle component into the original Three.js scene, and runs the original Vite production build, and publishes `dist/` to GitHub Pages.
+GitHub Actions restores the upstream scene at a pinned source revision, applies the Winter Wonderland configuration and two-person stroll behavior, copies the self-contained low-poly Santa and high-density particle-tree modules, applies the continuous conical tree geometry patch, and runs the original Vite production build, and publishes `dist/` to GitHub Pages.
 
 The scene source is pinned to:
 - Upstream: https://github.com/talizen/christmas-snow-globe

@@ -353,6 +353,7 @@ jobs:
         working-directory: upstream
         run: |
           cp ../winter-assets.js src/lib/demos/xmas/winter-assets.js
+          cp ../particle-tree.js src/lib/demos/xmas/particle-tree.js
           python3 ../photon-tree-patch.py
           python3 - <<'PY'
           from pathlib import Path

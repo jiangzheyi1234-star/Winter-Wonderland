@@ -41,10 +41,9 @@ The upstream project declares React, React DOM, Three.js and Vite dependencies i
 - The Sketchfab model is used only as a broad visual and interaction reference. Its model files, textures and animation data are not included in this repository.
 - The Santa, two reindeer, sleigh, gifts, harness and interactions in Winter Wonderland are original Three.js geometry and animation code written for this project.
 
-## MIT LightTree particle component
+## High-density particle-tree visual reference
 
-- Repository: https://github.com/Veba-n/procedural-christmas-tree
-- Source file: `src/components/LightTree.jsx`
-- The upstream README states: "MIT License. Free for open source and personal use." The repository root LICENSE file was not present at the revision inspected; this attribution records the upstream declaration.
-- Winter Wonderland adapts the component's instanced core / glass shell / particle trail system and its spiral trajectory into the existing vanilla Three.js scene. React Three Fiber wrappers were not copied; the adaptation shares the existing world scene, camera, depth and click interaction.
-- The upstream source remains available at the repository URL above. See the upstream README for its stated licensing terms.
+- Reference repository: https://github.com/simmszh/christmas_tree
+- Its README describes a 15,518-element composition of foliage points, spiral lights, ornaments and ground sparks.
+- Winter Wonderland uses a separately authored native Three.js implementation in `particle-tree.js`, fitted to the original snow-globe tree dimensions. The desktop profile targets 18,070 foliage points plus spiral lights, ground sparks and fireflies.
+- No source files, generated HTML, vendor bundles or assets from the reference repository are copied. The reference repository did not expose an explicit license file at the revision inspected; this entry records visual and technical inspiration only.

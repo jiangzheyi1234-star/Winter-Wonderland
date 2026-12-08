@@ -15,3 +15,11 @@
 - Reduced final-pass Bloom, global exposure and night environment exposure to prevent highlight clipping.
 - Softened the instanced LightTree core, glass shell, particle trails and wish burst while preserving its particle and trail counts.
 - Reduced Santa's local fill lights so character details remain visible in the snowy scene.
+
+
+## 1.2.0 — 2026-12-08
+
+- Replaced the 1,000-instance LightTree with a native high-density particle canopy aligned to the original conical tree.
+- Added 18,070 foliage points, 1,550 animated spiral lights, 1,250 ground sparks and 175 fireflies on desktop (21,045 points total); mobile uses a lighter 17,020-point profile.
+- Kept the original textured tree mesh, baubles, star, garlands, snow village, Santa, reindeer, sleigh and interactions.
+- Used GPU shader animation and a small number of point-cloud draw calls to keep the dense tree efficient.

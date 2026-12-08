@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { makeDenseParticleTree } from "./particle-tree.js";
 
 const easeOut = (u) => 1 - Math.pow(1 - Math.max(0, Math.min(1, u)), 3);
 
@@ -230,176 +231,8 @@ function makeSleigh() {
 }
 
 
-// Adapted from Veba-n/procedural-christmas-tree/src/components/LightTree.jsx.
-// The upstream project documents MIT licensing in its README. This is the same
-// instanced core/shell/trail particle system, adapted from React Three Fiber
-// into the existing Three.js scene so it shares the snow globe camera and depth.
-function makePhotonTree() {
-  const group = new THREE.Group();
-  group.name = "Integrated MIT LightTree particle system";
-  group.userData.action = "photonTree";
-  group.position.set(0, 3.26, -0.4);
-
-  const count = 1000;
-  const trailLength = 8;
-  const radius = 2.0;
-  const height = 5.28;
-  const palette = ["#ffb3ba", "#ffdfba", "#ffffba", "#baffc9", "#bae1ff", "#e6b3ff"];
-
-  const particles = [];
-  for (let i = 0; i < count; i++) {
-    particles.push({
-      progress: Math.random(),
-      angleOffset: Math.random() * Math.PI * 2,
-      speed: 0.2 + Math.random() * 0.4,
-      spiralRotations: 3 + Math.random() * 2,
-      color: new THREE.Color(palette[Math.floor(Math.random() * palette.length)]),
-      radiusOffset: (Math.random() - 0.5) * 0.8,
-      baseScale: 0.4 + Math.random() * 0.6,
-      trail: []
-    });
-  }
-
-  const trailGeometry = new THREE.SphereGeometry(0.05, 8, 8);
-  const coreGeometry = new THREE.SphereGeometry(0.06, 8, 8);
-  const shellGeometry = new THREE.SphereGeometry(0.06, 12, 12);
-
-  const trailMesh = new THREE.InstancedMesh(
-    trailGeometry,
-    new THREE.MeshBasicMaterial({
-      transparent: true,
-      opacity: 0.10,
-      toneMapped: false,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    }),
-    count * trailLength
-  );
-  const coreMesh = new THREE.InstancedMesh(
-    coreGeometry,
-    new THREE.MeshBasicMaterial({
-      transparent: true,
-      toneMapped: false,
-      color: "white",
-      opacity: 0.40,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    }),
-    count
-  );
-  const shellMesh = new THREE.InstancedMesh(
-    shellGeometry,
-    new THREE.MeshPhysicalMaterial({
-      transparent: true,
-      opacity: 0.09,
-      roughness: 0,
-      metalness: 0.1,
-      transmission: 0.48,
-      thickness: 0.08,
-      color: "white",
-      depthWrite: false
-    }),
-    count
-  );
-
-  trailMesh.frustumCulled = false;
-  coreMesh.frustumCulled = false;
-  shellMesh.frustumCulled = false;
-  trailMesh.castShadow = false;
-  coreMesh.castShadow = false;
-  shellMesh.castShadow = false;
-  group.add(trailMesh, coreMesh, shellMesh);
-
-  const dummy = new THREE.Object3D();
-  const tempColor = new THREE.Color();
-  const tempTrailColor = new THREE.Color();
-
-  // Initialise every trail slot at zero scale so no uninitialised instances
-  // can create a large origin-centred blob on the first frame.
-  dummy.position.set(0, 0, 0);
-  dummy.scale.setScalar(0.001);
-  dummy.updateMatrix();
-  for (let i = 0; i < count * trailLength; i++) trailMesh.setMatrixAt(i, dummy.matrix);
-  trailMesh.instanceMatrix.needsUpdate = true;
-
-  let burstPower = 0;
-  function burst() { burstPower = 0.55; }
-
-  return {
-    group,
-    burst,
-    update(time, delta = 1 / 60) {
-      burstPower = Math.max(0, burstPower - delta * 1.05);
-      group.rotation.y = Math.sin(time * 0.22) * 0.035;
-
-      for (let i = 0; i < count; i++) {
-        const particle = particles[i];
-        particle.progress += particle.speed * delta * 0.02;
-        if (particle.progress > 1) {
-          particle.progress = 0;
-          particle.trail.length = 0;
-        }
-
-        const progress = particle.progress;
-        const y = progress * height - height / 2;
-        const currentRadius = Math.max(0.035, radius * (1 - progress) + particle.radiusOffset);
-        const angle = progress * particle.spiralRotations * Math.PI * 2 + particle.angleOffset + time * 0.05;
-        const burstRadius = burstPower * (0.3 + progress * 0.9);
-        const x = Math.cos(angle) * (currentRadius + burstRadius);
-        const z = Math.sin(angle) * (currentRadius + burstRadius);
-
-        particle.trail.unshift({ x, y, z });
-        if (particle.trail.length > trailLength) particle.trail.pop();
-
-        dummy.position.set(x, y, z);
-        dummy.rotation.set(0, 0, 0);
-        dummy.scale.setScalar(particle.baseScale);
-        dummy.updateMatrix();
-        coreMesh.setMatrixAt(i, dummy.matrix);
-
-        dummy.scale.setScalar(particle.baseScale * 1.5);
-        dummy.updateMatrix();
-        shellMesh.setMatrixAt(i, dummy.matrix);
-
-        const intensity = 0.78 + Math.sin(time * 2.2 + particle.angleOffset) * 0.18;
-        tempColor.copy(particle.color).multiplyScalar(intensity);
-        coreMesh.setColorAt(i, tempColor);
-        tempColor.copy(particle.color).multiplyScalar(0.28);
-        shellMesh.setColorAt(i, tempColor);
-
-        for (let j = 0; j < trailLength; j++) {
-          const trailIndex = i * trailLength + j;
-          if (j < particle.trail.length) {
-            const point = particle.trail[j];
-            const fade = 1 - j / trailLength;
-            const scale = particle.baseScale * 0.8 * fade;
-            dummy.position.set(point.x, point.y, point.z);
-            dummy.scale.setScalar(scale);
-            dummy.updateMatrix();
-            trailMesh.setMatrixAt(trailIndex, dummy.matrix);
-            tempTrailColor.copy(particle.color).multiplyScalar(intensity * fade * 0.32);
-            trailMesh.setColorAt(trailIndex, tempTrailColor);
-          } else {
-            dummy.position.set(0, 0, 0);
-            dummy.scale.setScalar(0.001);
-            dummy.updateMatrix();
-            trailMesh.setMatrixAt(trailIndex, dummy.matrix);
-          }
-        }
-      }
-
-      coreMesh.instanceMatrix.needsUpdate = true;
-      shellMesh.instanceMatrix.needsUpdate = true;
-      trailMesh.instanceMatrix.needsUpdate = true;
-      if (coreMesh.instanceColor) coreMesh.instanceColor.needsUpdate = true;
-      if (shellMesh.instanceColor) shellMesh.instanceColor.needsUpdate = true;
-      if (trailMesh.instanceColor) trailMesh.instanceColor.needsUpdate = true;
-    }
-  };
-}
-
 export async function loadWinterAssets(renderer, host) {
-  const photonTree = makePhotonTree();
+  const photonTree = makeDenseParticleTree(renderer);
   const stage = new THREE.Group();
   stage.name = "Original low-poly Santa, reindeer and sleigh set";
   stage.position.set(2.85, 0, .22);
@@ -561,7 +394,6 @@ export async function loadWinterAssets(renderer, host) {
       // The instanced particle tree is attached on the first animation frame,
       // after the original scene has finished baking shadows.
       scene.add(stage);
-      photonTree.group.scale.setScalar(1);
       world.introExtras ||= [];
       world.introExtras.push({
         t0: 7.0, dur: 1.0,
