@@ -12,6 +12,6 @@
 
 ## 1.1.0 — 2026-12-08
 
-- Reduced final-pass Bloom, global exposure and night-scene exposure to prevent highlight clipping.
+- Reduced final-pass Bloom, global exposure and night environment exposure to prevent highlight clipping.
 - Softened the instanced LightTree core, glass shell, particle trails and wish burst while preserving its particle and trail counts.
 - Reduced Santa's local fill lights so character details remain visible in the snowy scene.

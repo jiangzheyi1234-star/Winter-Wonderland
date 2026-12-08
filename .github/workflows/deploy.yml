@@ -141,7 +141,8 @@ jobs:
                'star.uni.uK.value = (0.97 + 0.03 * Math.sin(t * 1.2)) * (st.starFlash || 1);',
                "make the star mesh pulse barely perceptible"),
               ('{ n: o.flakes || 2600, col: 0x8a97b8 }', '{ n: o.flakes || 2400, col: 0xb7cbe0 }', "restore softer natural snowfall"),
-              ('U.uEmis.value = 4 * st.lightK * tm.lampK;', 'U.uEmis.value = 1.8 * st.lightK * tm.lampK', "keep reduced emissive gain consistent during the scene")
+              ('U.uEmis.value = 4 * st.lightK * tm.lampK;', 'U.uEmis.value = 1.8 * st.lightK * tm.lampK;', "keep reduced emissive gain consistent during the scene"),
+              ('const env = { vol: 0.0005, volIn: 0.02, volH: 7, expo: o.expo || 1.5, grade: [1, 1, 1, 1] };', 'const env = { vol: 0.0005, volIn: 0.02, volH: 7, expo: o.expo || 1.25, grade: [1, 1, 1, 1] };', "lower night environment exposure while preserving the URL override")
           ])
 
           edit("src/lib/demos/xmas/fx.js", [
