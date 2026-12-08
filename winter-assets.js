@@ -1,181 +1,431 @@
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
-import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 
-const modelUrl = (name) => import.meta.env.BASE_URL + "models/" + name + ".glb";
-const easeOut = (u) => 1 - Math.pow(1 - Math.max(0, Math.min(1, u)), 3);
+// Original low-poly storybook characters inspired by the selected A reference.
+// Built from Three.js geometry so the set is self-contained, mobile-friendly and fully interactive.
+const makeMat = (color, roughness = .72, metalness = 0, extra = {}) =>
+  new THREE.MeshStandardMaterial({ color, roughness, metalness, flatShading: true, ...extra });
 
-function fitModel(source, targetHeight, position, rotationY = 0) {
-  const group = new THREE.Group();
-  const model = source;
-  model.updateMatrixWorld(true);
-  const bounds = new THREE.Box3().setFromObject(model);
-  const center = bounds.getCenter(new THREE.Vector3());
-  const size = bounds.getSize(new THREE.Vector3());
-  const scale = targetHeight / Math.max(size.y, 0.001);
-  model.position.set(-center.x, -bounds.min.y, -center.z);
-  group.add(model);
-  group.scale.setScalar(scale);
-  group.position.set(position[0], position[1], position[2]);
-  group.rotation.y = rotationY;
-  model.traverse((object) => {
-    if (!object.isMesh) return;
-    object.castShadow = true;
-    object.receiveShadow = true;
-    object.frustumCulled = false;
+function addMesh(parent, geometry, material, position = [0, 0, 0], scale = [1, 1, 1], rotation = [0, 0, 0]) {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(...position);
+  mesh.scale.set(...scale);
+  mesh.rotation.set(...rotation);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+function ball(parent, material, p, s, detail = 10) {
+  return addMesh(parent, new THREE.SphereGeometry(1, detail, Math.max(6, detail - 2)), material, p, s);
+}
+function block(parent, material, p, s, bevel = 0) {
+  const geometry = new THREE.BoxGeometry(...s);
+  if (bevel) {
+    // A low-poly chamfer is faked with bevelled-looking proportions; keep geometry inexpensive.
+  }
+  return addMesh(parent, geometry, material, p);
+}
+function rod(parent, material, a, b, rA, rB = rA, segments = 7) {
+  const va = new THREE.Vector3(...a), vb = new THREE.Vector3(...b);
+  const direction = new THREE.Vector3().subVectors(vb, va);
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rB, rA, direction.length(), segments), material);
+  mesh.position.copy(va).add(vb).multiplyScalar(.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+function tube(parent, material, points, radius = .018, segments = 18) {
+  const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, segments, radius, 6, false), material);
+  mesh.castShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+function makeSanta() {
+  const root = new THREE.Group();
+  root.name = "Cartoon Santa";
+  root.userData.action = "santa";
+  const red = makeMat(0xb92743, .55);
+  const redLight = makeMat(0xd64258, .48);
+  const white = makeMat(0xfff5e5, .95);
+  const skin = makeMat(0xf2c29b, .8);
+  const beard = makeMat(0xfff8eb, .92);
+  const black = makeMat(0x252431, .48);
+  const gold = makeMat(0xf1c56e, .26, .68);
+  const belt = makeMat(0x35272b, .48);
+  const boots = makeMat(0x49313a, .42);
+
+  // Soft rounded coat, white fur hem, belt and buckle.
+  ball(root, red, [0, .79, 0], [.34, .43, .29], 12);
+  const hem = addMesh(root, new THREE.TorusGeometry(.29, .055, 7, 20), white, [0, .48, 0], [1, 1, .88], [Math.PI / 2, 0, 0]);
+  hem.rotation.x = Math.PI / 2;
+  block(root, belt, [0, .69, .255], [.53, .075, .045]);
+  block(root, gold, [0, .69, .285], [.12, .105, .035]);
+  block(root, makeMat(0xffe6a4, .25, .5), [0, .69, .307], [.045, .055, .018]);
+
+  // Face, cheeks, beard, moustache and friendly eyes.
+  ball(root, skin, [0, 1.34, .015], [.255, .275, .235], 14);
+  ball(root, beard, [0, 1.12, .16], [.22, .235, .17], 12);
+  ball(root, beard, [0, 1.01, .19], [.14, .16, .13], 10);
+  for (const side of [-1, 1]) {
+    ball(root, beard, [side * .105, 1.235, .205], [.12, .075, .09], 10);
+    ball(root, black, [side * .083, 1.39, .222], [.022, .032, .018], 8);
+    ball(root, white, [side * .076, 1.405, .238], [.007, .009, .006], 6);
+    ball(root, skin, [side * .18, 1.29, .14], [.055, .045, .025], 8);
+  }
+  ball(root, skin, [0, 1.29, .285], [.047, .04, .045], 10);
+
+  // Red cap with a plush brim, folded tip and pom-pom.
+  const cap = addMesh(root, new THREE.ConeGeometry(.205, .38, 9), redLight, [-.025, 1.62, -.01], [1, 1, 1], [0, 0, -.18]);
+  const brim = addMesh(root, new THREE.TorusGeometry(.205, .048, 7, 18), white, [0, 1.49, 0], [1, 1, .9], [Math.PI / 2, 0, 0]);
+  ball(root, white, [-.105, 1.81, -.01], [.065, .065, .065], 9);
+
+  // Legs and rounded boots.
+  for (const side of [-1, 1]) {
+    rod(root, red, [side * .13, .49, 0], [side * .15, .22, .015], .105, .09, 8);
+    ball(root, boots, [side * .16, .13, .09], [.14, .095, .21], 9);
+    block(root, white, [side * .13, .43, .015], [.2, .065, .19]);
+  }
+
+  // Arms are separate pivots so the right hand can wave.
+  const leftArm = new THREE.Group();
+  leftArm.position.set(-.29, 1.02, .015);
+  root.add(leftArm);
+  rod(leftArm, red, [0, 0, 0], [-.13, -.22, .035], .105, .085, 8);
+  ball(leftArm, white, [-.14, -.23, .04], [.10, .075, .10], 8);
+  ball(leftArm, skin, [-.15, -.29, .055], [.075, .075, .07], 8);
+
+  const waveArm = new THREE.Group();
+  waveArm.position.set(.29, 1.02, .015);
+  root.add(waveArm);
+  rod(waveArm, red, [0, 0, 0], [.13, .22, .04], .105, .085, 8);
+  ball(waveArm, white, [.13, .23, .045], [.105, .075, .105], 8);
+  ball(waveArm, skin, [.14, .30, .06], [.078, .078, .075], 8);
+  waveArm.rotation.z = -.42;
+
+  // A little toy sack peeks over Santa's shoulder.
+  const sack = ball(root, makeMat(0x8f2942, .86), [-.25, .91, -.19], [.19, .25, .17], 10);
+  ball(root, white, [-.25, 1.13, -.19], [.11, .055, .11], 8);
+  const sackRibbon = tube(root, gold, [[-.37, 1.02, -.12], [-.26, 1.11, -.12], [-.14, 1.02, -.12]], .012, 10);
+
+  return { root, waveArm, wave: 0, bob: 0 };
+}
+
+function makeReindeer(isRudolph = false) {
+  const root = new THREE.Group();
+  root.userData.action = "reindeer";
+  const brown = makeMat(0x9b613d, .8);
+  const tan = makeMat(0xc68a59, .76);
+  const cream = makeMat(0xf4dfc5, .92);
+  const dark = makeMat(0x2d2529, .4);
+  const antler = makeMat(0x8b664a, .74);
+  const gold = makeMat(0xe6bd68, .3, .6);
+  const redNose = new THREE.MeshStandardMaterial({ color: 0xff435b, emissive: 0xb90c2d, emissiveIntensity: isRudolph ? 1.15 : .08, roughness: .2 });
+
+  ball(root, brown, [0, .65, 0], [.205, .22, .42], 10);
+  ball(root, cream, [0, .54, .34], [.13, .12, .17], 8);
+  rod(root, brown, [0, .69, .22], [0, 1.03, .44], .13, .10, 8);
+  const head = new THREE.Group();
+  head.position.set(0, 1.04, .46);
+  root.add(head);
+  ball(head, tan, [0, .03, .08], [.18, .17, .22], 10);
+  ball(head, cream, [0, -.045, .245], [.125, .09, .11], 9);
+  ball(head, dark, [0, -.015, .34], [.045, .038, .045], 8);
+  ball(head, redNose, [0, -.025, .36], [.055, .05, .05], 10);
+  for (const side of [-1, 1]) {
+    ball(head, dark, [side * .105, .075, .23], [.022, .028, .018], 8);
+    ball(head, cream, [side * .11, .02, .04], [.075, .035, .13], 8);
+    const ear = ball(head, tan, [side * .20, .12, -.015], [.13, .045, .075], 8);
+    ear.rotation.z = side * -.28;
+    // Branched antlers: main stem plus two small tines on each side.
+    rod(head, antler, [side * .075, .16, .03], [side * .12, .39, .02], .027, .021, 6);
+    rod(head, antler, [side * .11, .29, .02], [side * .22, .37, .01], .02, .015, 6);
+    rod(head, antler, [side * .12, .37, .02], [side * .09, .49, 0], .018, .012, 6);
+    rod(head, antler, [side * .19, .35, .01], [side * .24, .46, 0], .015, .01, 6);
+  }
+
+  // Collar and tiny bell.
+  const collar = addMesh(root, new THREE.TorusGeometry(.13, .03, 7, 16), makeMat(0x315b4b, .6), [0, .87, .25], [1, 1, .85], [Math.PI / 2, 0, 0]);
+  ball(root, gold, [0, .82, .39], [.045, .05, .035], 8);
+
+  // Four animated legs with little dark hooves.
+  const legs = [];
+  for (const x of [-.13, .13]) for (const z of [-.26, .25]) {
+    const leg = new THREE.Group();
+    leg.position.set(x, .54, z);
+    root.add(leg);
+    rod(leg, brown, [0, 0, 0], [0, -.23, .015], .052, .038, 7);
+    rod(leg, tan, [0, -.21, .015], [0, -.38, .045], .038, .026, 7);
+    ball(leg, dark, [0, -.39, .09], [.055, .035, .09], 7);
+    legs.push(leg);
+  }
+  const tail = ball(root, cream, [0, .73, -.42], [.055, .075, .09], 7);
+  return { root, head, legs, nose: redNose, phase: Math.random() * Math.PI * 2, kick: 0 };
+}
+
+function makeSleigh() {
+  const root = new THREE.Group();
+  root.userData.action = "sleigh";
+  const red = makeMat(0xa51f3c, .38, .18);
+  const redLight = makeMat(0xd33b54, .35, .16);
+  const gold = makeMat(0xe8bd69, .26, .72);
+  const darkGold = makeMat(0x9c6d37, .35, .65);
+  const fur = makeMat(0xfff0d9, .95);
+
+  // Curved red sleigh hull.
+  const shape = new THREE.Shape();
+  shape.moveTo(-.55, .12);
+  shape.lineTo(-.55, .38);
+  shape.quadraticCurveTo(-.52, .53, -.34, .51);
+  shape.lineTo(.34, .51);
+  shape.quadraticCurveTo(.57, .49, .58, .25);
+  shape.lineTo(.49, .12);
+  shape.closePath();
+  const hullGeo = new THREE.ExtrudeGeometry(shape, { depth: .92, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: .035, bevelThickness: .035, curveSegments: 5 });
+  hullGeo.translate(0, 0, -.46);
+  addMesh(root, hullGeo, red);
+  // White padded rim and gold side trim.
+  tube(root, fur, [[-.53, .42, -.45], [-.52, .48, -.2], [-.52, .48, .25], [-.36, .50, .46], [0, .51, .48], [.36, .50, .46], [.52, .48, .25], [.52, .48, -.2], [.53, .42, -.45]], .028, 28);
+  for (const side of [-1, 1]) {
+    tube(root, gold, [[side * .55, .18, -.48], [side * .58, .12, -.3], [side * .58, .10, .35], [side * .55, .14, .55], [side * .49, .32, .63]], .027, 26);
+    tube(root, darkGold, [[side * .55, .12, -.35], [side * .55, .10, .25], [side * .53, .16, .49]], .012, 20);
+  }
+  block(root, redLight, [0, .58, -.36], [.76, .34, .10]);
+  block(root, gold, [0, .43, -.36], [.82, .045, .12]);
+
+  // Presents in the sleigh, each with its own action target and hinged lid.
+  const giftData = [];
+  const giftMats = [makeMat(0x315c83, .42, .12), makeMat(0x7d294c, .44, .08), makeMat(0x2e705e, .48, .05)];
+  const ribbon = makeMat(0xf1cb7b, .3, .55);
+  const giftPositions = [[-.22, .66, -.12], [.18, .65, -.25], [0, .70, .08]];
+  giftPositions.forEach((p, i) => {
+    const gift = new THREE.Group();
+    gift.position.set(...p);
+    gift.userData.action = "gift";
+    const size = i === 2 ? .24 : .21;
+    block(gift, giftMats[i], [0, size * .42, 0], [size, size * .82, size]);
+    block(gift, ribbon, [0, size * .42, size * .505], [.045, size * .82, .012]);
+    const lid = new THREE.Group();
+    lid.position.set(0, size * .82, 0);
+    gift.add(lid);
+    block(lid, giftMats[i], [0, .025, 0], [size * 1.08, .055, size * 1.08]);
+    block(lid, ribbon, [0, .056, 0], [.045, .012, size * 1.1]);
+    const bow = ball(lid, ribbon, [0, .10, 0], [.06, .035, .04], 7);
+    gift.add(lid);
+    root.add(gift);
+    giftData.push({ root: gift, lid, opened: false, bounce: 0, phase: i * 1.7 });
   });
-  return { group, model, scale };
+
+  // Seat cushion and a sack of toys.
+  block(root, makeMat(0x6b1f35, .75), [0, .61, -.43], [.42, .10, .26]);
+  ball(root, makeMat(0x8f2942, .78), [-.32, .73, -.31], [.19, .24, .18], 9);
+  ball(root, fur, [-.32, .94, -.31], [.11, .05, .11], 8);
+  return { root, gifts: giftData, bounce: 0 };
 }
 
-function playClip(gltf, model, name, mixers) {
-  const clip = gltf.animations.find((item) => item.name.toLowerCase().includes(name.toLowerCase()));
-  if (!clip) return;
-  const mixer = new THREE.AnimationMixer(model);
-  const action = mixer.clipAction(clip);
-  action.setLoop(THREE.LoopRepeat, Infinity);
-  action.play();
-  mixers.push(mixer);
-}
+export async function loadWinterAssets(renderer, host) {
+  const stage = new THREE.Group();
+  stage.name = "Original low-poly Santa, reindeer and sleigh set";
+  stage.position.set(2.85, .15, .22);
+  stage.rotation.y = .24;
 
-function makeIceCluster(parent, x, z, scale, material) {
-  const cluster = new THREE.Group();
-  cluster.position.set(x, 0, z);
-  const shards = [
-    [0, .37, 0, .12, .82, .12],
-    [-.16, .25, .06, .085, .55, .085],
-    [.14, .27, -.07, .09, .62, .09],
-    [.04, .19, .16, .065, .42, .065],
-    [-.08, .16, -.15, .052, .34, .052]
+  const santa = makeSanta();
+  santa.root.position.set(-.72, 0, -.16);
+  stage.add(santa.root);
+
+  const sleigh = makeSleigh();
+  sleigh.root.position.set(.30, 0, -.68);
+  stage.add(sleigh.root);
+
+  const reindeer = [
+    makeReindeer(false),
+    makeReindeer(true)
   ];
-  for (const [px, py, pz, sx, sy, sz] of shards) {
-    const shard = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 7, 2), material);
-    shard.position.set(px, py, pz);
-    shard.scale.set(sx, sy, sz);
-    shard.rotation.z = (Math.random() - .5) * .18;
-    shard.rotation.x = (Math.random() - .5) * .16;
-    shard.castShadow = true;
-    cluster.add(shard);
+  reindeer[0].root.position.set(.12, 0, .98);
+  reindeer[1].root.position.set(.96, 0, .98);
+  stage.add(reindeer[0].root, reindeer[1].root);
+
+  // Twin leather reins connect the sleigh to both reindeer.
+  const leather = makeMat(0x815a3d, .78);
+  tube(stage, leather, [[.04, .40, -.18], [.06, .47, .18], [.15, .48, .62]], .014, 20);
+  tube(stage, leather, [[.55, .40, -.18], [.76, .47, .18], [.99, .48, .62]], .014, 20);
+
+  // Bells and harness straps.
+  const gold = makeMat(0xe8c16f, .28, .72);
+  for (const x of [.12, .96]) {
+    tube(stage, leather, [[x - .16, .83, .76], [x, .88, .85], [x + .16, .83, .76]], .022, 12);
+    ball(stage, gold, [x, .82, .87], [.045, .05, .04], 8);
   }
-  const snowBase = new THREE.Mesh(
-    new THREE.SphereGeometry(.36, 18, 10),
-    new THREE.MeshStandardMaterial({ color: 0xe6f1fb, roughness: .96 })
-  );
-  snowBase.position.y = .055;
-  snowBase.scale.set(1.35, .2, .92);
-  cluster.add(snowBase);
-  cluster.scale.setScalar(scale);
-  parent.add(cluster);
-}
 
-export async function loadWinterAssets(renderer) {
-  let ktx2;
-  try {
-    // Tevy GLBs use both EXT_meshopt_compression and KHR_texture_basisu.
-    // Meshopt alone is not enough: without KTX2Loader GLTFLoader rejects the model
-    // and the previous all-or-nothing catch silently removed Santa, the sleigh and all deer.
-    ktx2 = new KTX2Loader()
-      .setTranscoderPath(import.meta.env.BASE_URL + "basis/")
-      .detectSupport(renderer);
-    const loader = new GLTFLoader()
-      .setKTX2Loader(ktx2)
-      .setMeshoptDecoder(MeshoptDecoder);
+  // A small snowy display pad anchors the set to the island instead of making it float.
+  const snowMat = makeMat(0xdceafa, .98);
+  const pad = addMesh(stage, new THREE.CylinderGeometry(1.42, 1.50, .10, 24), snowMat, [.20, .055, .30], [1, 1, .72]);
+  pad.scale.set(1.0, 1, .72);
+  const rim = addMesh(stage, new THREE.TorusGeometry(1.39, .035, 7, 32), makeMat(0xa9cde5, .45, .25), [.20, .11, .30], [1, 1, .72], [Math.PI / 2, 0, 0]);
 
-    const [santaGLTF, deerGLTF, sleighGLTF] = await Promise.all([
-      loader.loadAsync(modelUrl("santa")),
-      loader.loadAsync(modelUrl("reindeer")),
-      loader.loadAsync(modelUrl("sleigh"))
-    ]);
+  // A few low-poly fir sprigs and gift sparkle accents around the display pad.
+  const green = makeMat(0x2e654f, .9);
+  const snowWhite = makeMat(0xf3f8ff, .95);
+  for (const [x, z] of [[-.92, .38], [1.18, .18], [.10, 1.48]]) {
+    const sprig = new THREE.Group();
+    sprig.position.set(x, .12, z);
+    for (let i = 0; i < 3; i++) {
+      const cone = addMesh(sprig, new THREE.ConeGeometry(.12 - i * .02, .28, 6), green, [0, .12 + i * .09, 0]);
+      cone.rotation.z = (i - 1) * .12;
+    }
+    ball(sprig, snowWhite, [0, .28, 0], [.12, .035, .12], 7);
+    stage.add(sprig);
+  }
 
-    // Tevy's source dimensions: Santa 1.80 m tall; reindeer 1.15 m at shoulder
-    // (2.01 m including antlers); sleigh 4.32 m long. Preserve human-scale proportions.
-    const santa = fitModel(santaGLTF.scene, 1.78, [3.28, 0, .05], -.24);
-    const sleigh = fitModel(sleighGLTF.scene, 1.20, [4.72, 0, -1.45], 0);
-    // One reindeer matches this sleigh's twin shafts; all three models use real-world dimensions.
-    const reindeer = fitModel(deerGLTF.scene, 1.95, [4.72, 0, 2.02], 0);
-    const stage = new THREE.Group();
-    stage.name = "Grounded Santa, sleigh and reindeer";
-    stage.add(santa.group, sleigh.group, reindeer.group);
+  // Warm local fill keeps the red coat and faces readable in the blue snow night.
+  const warmFill = new THREE.PointLight(0xffc88b, .9, 5.5, 2);
+  warmFill.position.set(2.25, 2.15, .35);
+  stage.add(warmFill);
+  const coolRim = new THREE.PointLight(0x9bdcff, .28, 4.5, 2);
+  coolRim.position.set(1.0, 2.3, 1.8);
+  stage.add(coolRim);
 
-    const leather = new THREE.MeshStandardMaterial({ color: 0x8e633d, roughness: .72 });
-    const addRein = (points, radius = .014) => {
-      const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
-      const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 22, radius, 6, false), leather);
-      mesh.castShadow = true;
-      stage.add(mesh);
-    };
-    // Twin reins follow the sleigh shafts to the reindeer's harness.
-    addRein([[4.40, .34, .42], [4.43, .43, .88], [4.48, .52, 1.48]]);
-    addRein([[5.04, .34, .42], [5.01, .43, .88], [4.96, .52, 1.48]]);
+  const toast = document.createElement("div");
+  toast.className = "xm-winter-toast";
+  toast.setAttribute("aria-live", "polite");
+  toast.textContent = "圣诞老人和他的麋鹿";
+  const style = document.createElement("style");
+  style.textContent = [
+    ".xm-root .xm-winter-toast{position:absolute;z-index:75;left:50%;top:17%;transform:translate(-50%,-8px);opacity:0;pointer-events:none;max-width:min(88vw,360px);padding:10px 17px;border:1px solid rgba(244,210,155,.68);border-radius:999px;background:rgba(16,28,48,.82);backdrop-filter:blur(10px);box-shadow:0 8px 28px rgba(0,0,0,.25),0 0 18px rgba(130,197,238,.15);color:#fff2dc;font:600 13px/1.5 -apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif;text-align:center;transition:opacity .25s ease,transform .25s ease}",
+    ".xm-root .xm-winter-toast.show{opacity:1;transform:translate(-50%,0)}",
+    ".xm-root .xm-winter-toast:before{content:'✦';color:#f3d28d;margin-right:8px}",
+    "@media(max-width:520px){.xm-root .xm-winter-toast{top:13%;font-size:12px;padding:9px 13px}}"
+  ].join("\n");
+  host?.appendChild(style);
+  host?.appendChild(toast);
 
-    // Ruby nose on the centre reindeer; low-intensity glow so it does not wash out the snow.
-    const ruby = new THREE.Mesh(
-      new THREE.SphereGeometry(.055, 16, 12),
-      new THREE.MeshStandardMaterial({
-        color: 0xff536d, emissive: 0xd51d43,
-        emissiveIntensity: .72, roughness: .22
-      })
-    );
-    ruby.position.set(0, 1.02, .62);
-    reindeer.group.add(ruby);
-    const rubyLight = new THREE.PointLight(0xff667c, .18, 1.3, 2);
-    rubyLight.position.set(4.72, .9, 1.75);
-    stage.add(rubyLight);
-
-    const iceMaterial = new THREE.MeshPhysicalMaterial({
-      color: 0xb9e4fb, metalness: .12, roughness: .18,
-      transparent: true, opacity: .76, clearcoat: .9,
-      clearcoatRoughness: .1, emissive: 0x16466b, emissiveIntensity: .055
-    });
-    const frostStage = new THREE.Group();
-    frostStage.name = "Subtle frozen crystal clusters";
-    makeIceCluster(frostStage, -4.85, -.55, .82, iceMaterial);
-    makeIceCluster(frostStage, 5.85, -1.25, .66, iceMaterial);
-    makeIceCluster(frostStage, -4.75, -3.75, .64, iceMaterial);
-    makeIceCluster(frostStage, 5.7, 3.75, .56, iceMaterial);
-
-    const moonFill = new THREE.DirectionalLight(0xa9d5f5, .16);
-    moonFill.position.set(-5, 8, 5);
-    const iceRim = new THREE.PointLight(0x8acfff, .22, 8, 2);
-    iceRim.position.set(4.9, 2.2, 1.1);
-    const santaFill = new THREE.PointLight(0xffd4a2, .34, 4.2, 2);
-    santaFill.position.set(3.35, 1.65, .35);
-
-    const mixers = [];
-    playClip(santaGLTF, santa.model, "wave", mixers);
-    playClip(deerGLTF, reindeer.model, "idle", mixers);
-
-    return {
-      install(world) {
-        // Keep the original nine-tier tree, bulbs, garlands, topper, gift targets and couple untouched.
-        world.scene.add(stage, frostStage, moonFill, iceRim, santaFill);
-
-        const originalCasters = world.level.casters;
-        const modelGeometries = [];
-        for (const root of [stage, frostStage]) {
-          root.traverse((object) => {
-            if (object.isMesh && object.geometry) modelGeometries.push(object.geometry);
-          });
-        }
-        world.level.casters = () => [...originalCasters(), ...modelGeometries];
-
-        world.introExtras ||= [];
-        world.introExtras.push({
-          t0: 7.15, dur: 1.1,
-          show(u) { stage.scale.setScalar(.001 + .999 * easeOut(u)); }
-        });
-        world.introExtras.push({
-          t0: 7.35, dur: .9,
-          show(u) { frostStage.scale.setScalar(.001 + .999 * easeOut(u)); }
-        });
-      },
-      update(dt) {
-        for (const mixer of mixers) mixer.update(dt);
-        rubyLight.intensity = .14 + .06 * Math.sin(performance.now() * .002);
+  let scene = null;
+  const raycaster = new THREE.Raycaster();
+  const particles = [];
+  let toastTimer = 0;
+  let sleighRock = 0;
+  const flashToast = (message) => {
+    toast.textContent = message;
+    toast.classList.add("show");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("show"), 2200);
+  };
+  const burst = (position, color = 0xf5c9df) => {
+    if (!scene) return;
+    const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1, depthWrite: false });
+    for (let i = 0; i < 18; i++) {
+      const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(.035 + Math.random() * .035, 0), material.clone());
+      mesh.position.copy(position);
+      const velocity = new THREE.Vector3((Math.random() - .5) * 1.8, .5 + Math.random() * 1.8, (Math.random() - .5) * 1.8);
+      scene.add(mesh);
+      particles.push({ mesh, velocity, life: .85 + Math.random() * .45, maxLife: 1.3 });
+    }
+  };
+  const actionTargets = [santa.root, sleigh.root, ...reindeer.map(d => d.root), ...sleigh.gifts.map(g => g.root)];
+  const pick = (ray) => {
+    if (!scene) return null;
+    raycaster.ray.copy(ray);
+    const hits = raycaster.intersectObjects(actionTargets, true);
+    for (const hit of hits) {
+      let node = hit.object;
+      while (node) {
+        if (node.userData.action) return node;
+        node = node.parent;
       }
-    };
-  } catch (error) {
-    console.error("Winter Wonderland Santa/reindeer GLB loading failed; original tree scene remains available.", error);
+    }
     return null;
-  }
+  };
+  const activate = (target) => {
+    if (!target) return;
+    const action = target.userData.action;
+    const p = new THREE.Vector3();
+    target.getWorldPosition(p);
+    if (action === "santa") {
+      santa.wave = 2.6;
+      flashToast("Merry Christmas，小张！圣诞老人祝你永远幸福 ♥");
+      burst(p.clone().add(new THREE.Vector3(0, 1.35, .25)), 0xf4d28d);
+    } else if (action === "reindeer") {
+      for (const d of reindeer) d.kick = 1.4;
+      flashToast("鲁道夫：叮叮当，给小张送来一颗星星！");
+      burst(p.clone().add(new THREE.Vector3(0, 1.2, .25)), 0xff7890);
+    } else if (action === "sleigh") {
+      sleighRock = 1.4;
+      sleigh.gifts.forEach(g => g.bounce = 1.1);
+      flashToast("雪橇里的礼物，都是送给小张的惊喜！");
+      burst(p.clone().add(new THREE.Vector3(0, .7, 0)), 0xf4d28d);
+    } else if (action === "gift") {
+      const item = sleigh.gifts.find(g => g.root === target);
+      if (item) {
+        item.opened = !item.opened;
+        item.bounce = 1.0;
+      }
+      flashToast("你就是我收到过最好的圣诞礼物。永远爱小张 ♥");
+      burst(p.clone().add(new THREE.Vector3(0, .5, 0)), 0xf28eb5);
+    }
+  };
+
+  return {
+    install(world) {
+      scene = world.scene;
+      scene.add(stage);
+      // Include the new meshes in the existing baked shadow caster list.
+      const originalCasters = world.level.casters;
+      const extraGeometries = [];
+      stage.traverse(object => { if (object.isMesh && object.geometry) extraGeometries.push(object.geometry); });
+      world.level.casters = () => [...originalCasters(), ...extraGeometries];
+      world.introExtras ||= [];
+      world.introExtras.push({
+        t0: 7.0, dur: 1.0,
+        show(u) { stage.scale.setScalar(.001 + .999 * (1 - Math.pow(1 - u, 3))); }
+      });
+    },
+    pick,
+    activate,
+    update(dt, time) {
+      // Santa's idle wave; tapping makes him wave more enthusiastically.
+      santa.wave = Math.max(0, santa.wave - dt);
+      const wave = santa.wave > 0 ? 1 : .22;
+      santa.waveArm.rotation.z = -.42 + Math.sin(time * (santa.wave > 0 ? 12 : 2.2)) * (santa.wave > 0 ? .72 : .10);
+      santa.root.position.y = Math.sin(time * 1.7) * .018;
+      santa.root.rotation.y = -.24 + Math.sin(time * .55) * .035;
+
+      // Reindeer breathe, nod and make a gentle alternating hoof-step.
+      for (const d of reindeer) {
+        d.kick = Math.max(0, d.kick - dt);
+        d.head.rotation.x = Math.sin(time * 1.4 + d.phase) * .045 - d.kick * .18;
+        d.root.position.y = Math.sin(time * 2.2 + d.phase) * .018;
+        d.legs.forEach((leg, i) => {
+          const phase = time * (d.kick > 0 ? 9 : 3.2) + d.phase + (i % 2 ? Math.PI : 0);
+          leg.rotation.x = Math.sin(phase) * (d.kick > 0 ? .42 : .12);
+        });
+        d.nose.emissiveIntensity = d.kick > 0 ? 1.8 : (d.nose.color.getHex() === 0xff435b ? .9 : .08);
+      }
+      sleighRock = Math.max(0, sleighRock - dt);
+      sleigh.root.rotation.x = Math.sin(time * 1.2) * .018 + sleighRock * .12;
+      sleigh.root.position.y = Math.sin(time * 2.0) * .012;
+      for (const gift of sleigh.gifts) {
+        gift.bounce = Math.max(0, gift.bounce - dt);
+        gift.root.position.y = (gift.root.userData.baseY || gift.root.position.y) + Math.sin(time * 5 + gift.phase) * .012 + gift.bounce * .12;
+        gift.lid.rotation.x += ((gift.opened ? -.95 : 0) - gift.lid.rotation.x) * Math.min(1, dt * 8);
+      }
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= dt;
+        p.mesh.position.addScaledVector(p.velocity, dt);
+        p.velocity.y -= dt * 1.2;
+        p.mesh.material.opacity = Math.max(0, p.life / p.maxLife);
+        p.mesh.rotation.x += dt * 2.4;
+        p.mesh.rotation.y += dt * 3.1;
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          p.mesh.geometry.dispose();
+          p.mesh.material.dispose();
+          particles.splice(i, 1);
+        }
+      }
+    }
+  };
 }
