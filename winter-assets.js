@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 
@@ -69,22 +70,32 @@ function makeIceCluster(parent, x, z, scale, material) {
 }
 
 export async function loadWinterAssets(renderer) {
+  let ktx2;
   try {
-    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    // Tevy GLBs use both EXT_meshopt_compression and KHR_texture_basisu.
+    // Meshopt alone is not enough: without KTX2Loader GLTFLoader rejects the model
+    // and the previous all-or-nothing catch silently removed Santa, the sleigh and all deer.
+    ktx2 = new KTX2Loader()
+      .setTranscoderPath(import.meta.env.BASE_URL + "basis/")
+      .detectSupport(renderer);
+    const loader = new GLTFLoader()
+      .setKTX2Loader(ktx2)
+      .setMeshoptDecoder(MeshoptDecoder);
+
     const [santaGLTF, deerGLTF, sleighGLTF] = await Promise.all([
       loader.loadAsync(modelUrl("santa")),
       loader.loadAsync(modelUrl("reindeer")),
       loader.loadAsync(modelUrl("sleigh"))
     ]);
 
-    // Keep the original nine-tier procedural tree as the visual hero.
-    // Fit the new characters by their real model bounds so their feet meet the snow.
-    const santa = fitModel(santaGLTF.scene, 1.52, [3.42, 0, -.48], -.24);
-    const sleigh = fitModel(sleighGLTF.scene, .76, [4.68, 0, -1.48], 0);
+    // Tevy's source dimensions: Santa 1.80 m tall; reindeer 1.15 m at shoulder
+    // (2.01 m including antlers); sleigh 4.32 m long. Preserve human-scale proportions.
+    const santa = fitModel(santaGLTF.scene, 1.78, [3.28, 0, .05], -.24);
+    const sleigh = fitModel(sleighGLTF.scene, 1.20, [4.72, 0, -1.45], 0);
     const deerModels = [
-      fitModel(cloneSkinned(deerGLTF.scene), 1.36, [3.88, 0, 1.22], 0),
-      fitModel(cloneSkinned(deerGLTF.scene), 1.36, [4.68, 0, 1.22], 0),
-      fitModel(cloneSkinned(deerGLTF.scene), 1.36, [5.48, 0, 1.22], 0)
+      fitModel(cloneSkinned(deerGLTF.scene), 1.95, [3.92, 0, 1.28], 0),
+      fitModel(cloneSkinned(deerGLTF.scene), 1.95, [4.72, 0, 1.28], 0),
+      fitModel(cloneSkinned(deerGLTF.scene), 1.95, [5.52, 0, 1.28], 0)
     ];
 
     const stage = new THREE.Group();
@@ -98,9 +109,10 @@ export async function loadWinterAssets(renderer) {
       mesh.castShadow = true;
       stage.add(mesh);
     };
-    addRein([[4.42, .30, -.35], [4.12, .40, .10], [3.88, .48, .65]]);
-    addRein([[4.94, .30, -.35], [5.22, .40, .10], [5.48, .48, .65]]);
+    addRein([[4.42, .30, -.35], [4.12, .40, .10], [3.92, .48, .72]]);
+    addRein([[5.02, .30, -.35], [5.28, .40, .10], [5.52, .48, .72]]);
 
+    // Ruby nose on the centre reindeer; low-intensity glow so it does not wash out the snow.
     const ruby = new THREE.Mesh(
       new THREE.SphereGeometry(.055, 16, 12),
       new THREE.MeshStandardMaterial({
@@ -111,7 +123,7 @@ export async function loadWinterAssets(renderer) {
     ruby.position.set(0, 1.02, .62);
     deerModels[1].group.add(ruby);
     const rubyLight = new THREE.PointLight(0xff667c, .18, 1.3, 2);
-    rubyLight.position.set(4.68, .9, 1.7);
+    rubyLight.position.set(4.72, .9, 1.75);
     stage.add(rubyLight);
 
     const iceMaterial = new THREE.MeshPhysicalMaterial({
@@ -137,8 +149,7 @@ export async function loadWinterAssets(renderer) {
 
     return {
       install(world) {
-        // Do not hide or replace the original detailed tree, lights, topper,
-        // gift geometry, neon sign, gift targets or couple interactions.
+        // Keep the original nine-tier tree, bulbs, garlands, topper, gift targets and couple untouched.
         world.scene.add(stage, frostStage, moonFill, iceRim);
 
         const originalCasters = world.level.casters;
@@ -166,7 +177,7 @@ export async function loadWinterAssets(renderer) {
       }
     };
   } catch (error) {
-    console.error("Winter Wonderland Santa/reindeer assets failed to load; original tree scene remains available.", error);
+    console.error("Winter Wonderland Santa/reindeer GLB loading failed; original tree scene remains available.", error);
     return null;
   }
 }
