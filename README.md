@@ -9,8 +9,8 @@ A customized edition of the original interactive Christmas Snow Globe. This proj
 - Two fully animated 3D characters with their original clothing, walk cycles, footprints, breath and idle gestures
 - Original character interactions: hand-holding, hugging, watching the tree together, dancing, and independent wandering
 - Original snowy island, village houses, forest, lanterns, sled, reflective ice, gift targets and gift-opening interactions
-- Original nine-tier procedural spruce retained: dense branch tiers, garlands, 96 patterned baubles, icicles, candy canes, pinecones, bows, bells, gingerbread ornaments, snowflakes, 200+ colored bulbs and 300 fairy lights; additional snow on the branches and 18 icy-blue glass baubles
-- An original low-poly cartoon Santa stands on a snowy display pad beside a red-and-gold sleigh; two cartoon reindeer stand harnessed in front, with a softly glowing Rudolph nose
+- Continuous conical spruce canopy with detailed needle texture, 96 patterned baubles, icicles, candy canes, pinecones, bows, bells, gingerbread ornaments, snowflakes, 200+ colored bulbs and 300 fairy lights; additional snow on the branches and 18 icy-blue glass baubles
+- An original low-poly cartoon Santa stands directly on the snow beside a red-and-gold sleigh; two cartoon reindeer stand harnessed in front, with a softly glowing Rudolph nose
 - Santa waves and bobs; reindeer nod and step; the sleigh gently rocks; its three gifts bounce and open when tapped
 - Tap Santa for a Christmas greeting, tap a reindeer for a bell-and-star surprise, tap the sleigh for a sparkle burst, or tap a sleigh gift to reveal a sweet message
 - New ice-crystal clusters and cool moonlit fill lighting create an icy sapphire winter-kingdom atmosphere
@@ -22,7 +22,8 @@ A customized edition of the original interactive Christmas Snow Globe. This proj
 - Default two-person autonomous stroll mode: both characters choose walkable destinations around the tree, pause and look toward the tree; keyboard/mobile joystick can still take over the lead character
 - Tree dedication: **永远爱小张**
 - Chinese greeting and romantic dedication are rendered on the tree-side neon sign
-- The Santa / reindeer / sleigh set is built from original low-poly Three.js geometry; no external character model files are downloaded, and the original tree geometry, lighting, star topper and gift interactions are not replaced
+- The Santa / reindeer / sleigh set is built from original low-poly Three.js geometry; no external character model files are downloaded
+- The tree uses the continuous conical canopy plus an adapted MIT LightTree instanced-particle component from Veba-n/procedural-christmas-tree, integrated into the original scene renderer and camera; the original tree ornaments, star, garlands, snow village and gift interactions remain visible
 - Fairytale night-sky lighting, snowfall and slow camera rotation by default
 - Settings panel folded initially to keep the scene unobstructed; reopen it with the **布置** button
 - Opening animation plays automatically on first load
@@ -59,7 +60,7 @@ The letter can be dismissed with its close button, by tapping the dark backdrop,
 
 ## Build and deployment
 
-GitHub Actions restores the upstream scene at a pinned source revision, applies the Winter Wonderland configuration and two-person stroll behavior, copies the self-contained low-poly Santa scene module, retains and enhances the original procedural tree, runs the original Vite production build, and publishes `dist/` to GitHub Pages.
+GitHub Actions restores the upstream scene at a pinned source revision, applies the Winter Wonderland configuration and two-person stroll behavior, copies the self-contained low-poly Santa scene module, applies the continuous conical tree geometry patch, integrates the MIT LightTree particle component into the original Three.js scene, and runs the original Vite production build, and publishes `dist/` to GitHub Pages.
 
 The scene source is pinned to:
 - Upstream: https://github.com/talizen/christmas-snow-globe
