@@ -348,10 +348,11 @@ jobs:
                "gift click interaction")
           p.write_text(s, encoding="utf-8")
           PY
-      - name: Build original interactive low-poly Santa, reindeer and sleigh set
+      - name: Build original interactive low-poly Santa, reindeer and sleigh set plus Photon Tree 6.0
         working-directory: upstream
         run: |
           cp ../winter-assets.js src/lib/demos/xmas/winter-assets.js
+          python3 ../photon-tree-patch.py
           python3 - <<'PY'
           from pathlib import Path
           p = Path("src/lib/demos/xmas/main.js")
