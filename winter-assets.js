@@ -557,7 +557,10 @@ export async function loadWinterAssets(renderer, host) {
       if (world.wire) world.wire.visible = true;
       if (world.star?.mesh) world.star.mesh.visible = true;
 
-      scene.add(stage, photonTree.group);
+      // Add only the character set before light-map baking.
+      // The instanced particle tree is attached on the first animation frame,
+      // after the original scene has finished baking shadows.
+      scene.add(stage);
       photonTree.group.scale.setScalar(1);
       world.introExtras ||= [];
       world.introExtras.push({
@@ -568,6 +571,7 @@ export async function loadWinterAssets(renderer, host) {
     pick,
     activate,
     update(dt, time) {
+      if (scene && photonTree.group.parent !== scene) scene.add(photonTree.group);
       photonTree.update(time, dt);
       // Santa's idle wave; tapping makes him wave more enthusiastically.
       santa.wave = Math.max(0, santa.wave - dt);
