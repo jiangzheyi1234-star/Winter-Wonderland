@@ -40,3 +40,11 @@
 - Added the reference-style star-core / halo / flare point shader, 6.25-turn particle garland, 148 coloured ornaments, 1,250 ground sparks and 175 fireflies on desktop.
 - Kept the host snow, star, island, village, Santa, reindeer, sleigh, gifts, music and interactions. Desktop particle count is 21,193; touch profile is 15,268.
 - Raised the host bloom slightly to 0.30 while keeping exposure restrained.
+
+
+## 1.4.1 — 2026-12-08
+
+- Fixed the missing-canopy failure mode by attaching the particle group during scene installation, before renderer compilation and the first animation frame.
+- Removed the particle tree's dependency on the host intro timeline for its scale; the canopy now starts at its fitted world scale and remains visible.
+- Added built-in Three.js PointsMaterial fallback layers for foliage and spiral lights, alongside the custom star-core GLSL shaders.
+- Increased the foliage point scale for the host orthographic camera and exposed runtime diagnostics at `window.HDV.photonTree`.

@@ -391,15 +391,14 @@ export async function loadWinterAssets(renderer, host) {
       if (world.wire) world.wire.visible = false;
       if (world.star?.mesh) world.star.mesh.visible = true;
 
-      // Add only the character set before light-map baking.
-      // The instanced particle tree is attached on the first animation frame,
-      // after the original scene has finished baking shadows.
+      // Attach the particle canopy immediately, before renderer.compile() and
+      // the first frame. Keep its scale fixed: the original intro timeline can
+      // otherwise collapse the tree while the host scene is already visible.
+      photonTree.group.visible = true;
+      photonTree.group.scale.setScalar(photonTree.baseScale);
+      scene.add(photonTree.group);
       scene.add(stage);
       world.introExtras ||= [];
-      world.introExtras.push({
-        t0: 6.4, dur: 1.2,
-        show(u) { photonTree.group.scale.setScalar(photonTree.baseScale * (.001 + .999 * easeOut(u))); }
-      });
       world.introExtras.push({
         t0: 7.0, dur: 1.0,
         show(u) { stage.scale.setScalar(.001 + .999 * (1 - Math.pow(1 - u, 3))); }
@@ -409,7 +408,17 @@ export async function loadWinterAssets(renderer, host) {
     activate,
     update(dt, time) {
       if (scene && photonTree.group.parent !== scene) scene.add(photonTree.group);
+      photonTree.group.visible = true;
       photonTree.update(time, dt);
+      if (typeof window !== "undefined" && window.HDV) {
+        window.HDV.photonTree = {
+          attached: photonTree.group.parent === scene,
+          visible: photonTree.group.visible,
+          scale: photonTree.group.scale.x,
+          children: photonTree.group.children.length,
+          stats: photonTree.stats
+        };
+      }
       // Santa's idle wave; tapping makes him wave more enthusiastically.
       santa.wave = Math.max(0, santa.wave - dt);
       const wave = santa.wave > 0 ? 1 : .22;

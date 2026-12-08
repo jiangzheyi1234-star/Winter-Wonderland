@@ -204,7 +204,7 @@ function makeTreeMaterial(renderer) {
     uniforms: {
       uTime: { value: 0 },
       uPixelRatio: { value: Math.min(1.5, renderer.getPixelRatio()) },
-      uPointScale: { value: 1.72 },
+      uPointScale: { value: 2.25 },
       uBurst: { value: 0 },
       uLow: { value: new THREE.Color(0x05261c) },
       uMid: { value: new THREE.Color(0x0b9f68) },
@@ -246,6 +246,7 @@ export function makeReferenceParticleTree(renderer) {
 
   const random = seededRandom(20261224);
   const gaussian = gaussianRandom(random);
+  const glowTexture = makeGlowTexture();
   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
   const radiusAt = (u) => BASE_RADIUS * Math.pow(Math.max(0, 1 - u), 1.08) + 0.075;
 
@@ -326,6 +327,26 @@ export function makeReferenceParticleTree(renderer) {
   foliagePoints.renderOrder = 4;
   group.add(foliagePoints);
 
+  // Robust fallback layer: the same foliage positions are also rendered with
+  // Three.js' built-in PointsMaterial. If a custom GLSL program fails on a
+  // particular GPU/browser, the tree silhouette still remains visible.
+  const foliageFallbackMaterial = new THREE.PointsMaterial({
+    map: glowTexture,
+    color: 0x36e6a0,
+    size: mobile ? 2.1 : 2.8,
+    sizeAttenuation: false,
+    transparent: true,
+    opacity: 0.34,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    depthTest: true,
+    toneMapped: false
+  });
+  const foliageFallback = new THREE.Points(foliagePoints.geometry, foliageFallbackMaterial);
+  foliageFallback.frustumCulled = false;
+  foliageFallback.renderOrder = 3;
+  group.add(foliageFallback);
+
   // The 6.25-turn garland is made of individual glowing points, not a solid tube.
   const garland = { position: [], mix: [], accent: [], spark: [], size: [], phase: [] };
   for (let i = 0; i < garlandCount; i++) {
@@ -351,8 +372,25 @@ export function makeReferenceParticleTree(renderer) {
     treeMaterial
   );
   garlandPoints.frustumCulled = false;
-  garlandPoints.renderOrder = 5;
+  garlandPoints.renderOrder = 6;
   group.add(garlandPoints);
+
+  const garlandFallbackMaterial = new THREE.PointsMaterial({
+    map: glowTexture,
+    color: 0xffd28b,
+    size: mobile ? 2.3 : 3.0,
+    sizeAttenuation: false,
+    transparent: true,
+    opacity: 0.46,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    depthTest: true,
+    toneMapped: false
+  });
+  const garlandFallback = new THREE.Points(garlandPoints.geometry, garlandFallbackMaterial);
+  garlandFallback.frustumCulled = false;
+  garlandFallback.renderOrder = 5;
+  group.add(garlandFallback);
 
   // Cranberry, amber, ivory and rose ornaments.
   const ornaments = { position: [], color: [], size: [], phase: [] };
@@ -441,7 +479,6 @@ export function makeReferenceParticleTree(renderer) {
   group.add(groundPoints);
 
   // Fireflies add depth without duplicating the host snowfall.
-  const glowTexture = makeGlowTexture();
   const motePositions = new Float32Array(fireflyCount * 3);
   for (let i = 0; i < fireflyCount; i++) {
     const angle = random() * TAU;
@@ -503,6 +540,8 @@ export function makeReferenceParticleTree(renderer) {
         if (Array.isArray(object.material)) object.material.forEach((material) => material.dispose());
         else object.material?.dispose?.();
       }
+      foliageFallbackMaterial.dispose();
+      garlandFallbackMaterial.dispose();
       treeMaterial.dispose();
       ornamentMaterial.dispose();
       groundMaterial.dispose();
