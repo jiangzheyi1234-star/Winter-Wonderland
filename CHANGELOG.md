@@ -82,3 +82,12 @@
 - Increased aurora ribbon separation, width and contrast; each ribbon now uses a distinct spiral pitch.
 - Enlarged floating ice crystals and the six-armed snowflake energy core so they remain legible at the scene camera distance.
 - Added subtle crystal shimmer motion.
+
+
+## 1.8.0 — 2026-12-09
+
+- Rebalanced the Ice Nebula into fine haze, subtle branch structure, restrained sparkles and soft drifting star dust; softened the point-sprite texture and reduced crystal size/count.
+- Added two low-opacity volumetric aura veils behind the canopy and three wider, softer aurora ribbons with slower breathing.
+- Subdued the central ice spine and radial branch lines to remove the hard vertical wireframe appearance.
+- Fixed the tree-view camera: it now pans to the actual tree center, with independent desktop/mobile close-up framing; the overview control restores the full-island composition.
+- Expanded browser verification to wait for stable frames, verify the camera pan/zoom and capture centered tree close-ups on desktop and mobile.

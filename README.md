@@ -93,3 +93,11 @@ Desktop particle target: 21,200 (12,000 nebula, 7,000 branch structure, 1,200 sp
 
 - Increased the three aurora ribbon widths and contrast, with different spiral pitches so cyan, blue and violet strands read as separate ribbons.
 - Enlarged the floating ice crystals and the six-armed snowflake crown for clear visibility at the snow-globe camera distance.
+
+
+### Cinematic nebula refinement (1.8)
+
+- Rebalanced the nebula into fine low-opacity haze, restrained branch-structure points, sparse star glints and soft drifting dust; reduced the oversized crystal facets and rapid sparkle.
+- Added two translucent volumetric aura veils behind the canopy and widened the aurora ribbons while lowering their peak opacity.
+- Corrected the tree close-up camera to pan to the actual nebula-tree center. Mobile and desktop use separate close-up zooms; the full-island button resets the camera.
+- The CI browser check now waits for stable frames, verifies the close-up pan/zoom, captures the centered tree and confirms the overview reset.
