@@ -100,8 +100,8 @@ jobs:
 
           # Low-glare pass: keep the scene luminous, but make the tree, ornaments and village readable.
           edit("src/lib/demos/xmas/hd/post.js", [
-              ('const EXPO = 0.88;', 'const EXPO = 0.84;', "slightly lower global exposure"),
-              ('bloom: { value: 0.36 }', 'bloom: { value: 0.12 }', "reduce broad bloom halos")
+              ('const EXPO = 0.88;', 'const EXPO = 0.88;', "retain the upstream cinematic exposure"),
+              ('bloom: { value: 0.36 }', 'bloom: { value: 0.36 }', "retain the upstream bloom baseline")
           ])
 
           edit("src/lib/demos/xmas/tree.js", [
@@ -382,6 +382,9 @@ jobs:
           once('    world.update(t);',
                '    world.update(t);\n    winterAssets?.update(dt, t);',
                "animate Santa waving, reindeer stepping and sleigh gifts")
+          once('  post.mFinal.uniforms.bloom.value = on("bloom") ? 0.5 : 0;',
+               '  post.mFinal.uniforms.bloom.value = on("bloom") ? 0.82 : 0;',
+               "increase the cinematic photon-tree bloom")
           p.write_text(s, encoding="utf-8")
           PY
       - name: Install locked dependencies
