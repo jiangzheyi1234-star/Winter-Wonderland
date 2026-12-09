@@ -23,7 +23,7 @@ const dir=process.env.WINTER_REPORT_DIR||"winter-visual-report";fs.mkdirSync(dir
    r.errors=errors;
    await page.screenshot({path:dir+"/"+p.name+".png",timeout:30000}).catch(e=>{r.screenshotError=String(e);});
    if(r.pass){await page.locator('[data-k="treeView"]').click({timeout:10000});
-     const targetZoom = p.name==="mobile" ? .30 : .46;
+     const targetZoom = p.name==="mobile" ? .42 : .58;
      await page.waitForFunction((z)=>{const c=window.HDV?.winterCamera;return c&&Math.abs(c.zoomTarget-z)<.025&&Math.abs(c.panY)>.35;},targetZoom,{timeout:20000});
      await page.waitForTimeout(1200);
      const closeCamera=await page.evaluate(()=>{

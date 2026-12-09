@@ -125,3 +125,9 @@ The previous wide mesh spirals have been replaced by a volumetric photon canopy:
 - Desktop profile: 22,800 points; touch profile: 12,960 points.
 
 Visual references consulted: [simmszh/christmas_tree](https://github.com/simmszh/christmas_tree) for layered branch/needle-cloud composition (no source code copied; repository has no declared project license), and [danlex/particles](https://github.com/danlex/particles) for GPU-particle and soft-glow rendering concepts (MIT-licensed reference).
+
+### Photon visibility / composition pass
+
+- Increased the real tree footprint and the screen-space size/energy of soft photon points without adding more draw calls.
+- Moved the two inner background firs out to the island's side perimeter so they no longer visually cut through the transparent photon canopy.
+- Relaxed the tree close-up zoom (desktop 0.58 / mobile 0.42) so the snowflake crown and lower canopy stay in frame.

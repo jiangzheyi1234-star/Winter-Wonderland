@@ -113,3 +113,9 @@
 - Increased the tree's actual radius/scale while reducing the desktop point budget to 22,800 and mobile to 12,960.
 - Reduced crystal count/size and slowed all motion to retain a cinematic, non-flashing appearance.
 - Visual references: simmszh/christmas_tree (geometry concept only; no code copied due absent project license) and danlex/particles (MIT-licensed shader/rendering reference).
+
+## 2.0.1 — 2026-12-09
+
+- Increased tree radius/scale and photon point size/energy while retaining Gaussian edges and the existing particle budget.
+- Repositioned the two inner background firs to the island perimeter to stop them intersecting the transparent tree silhouette in the camera view.
+- Adjusted close-up zoom to keep the entire crown and canopy in frame on desktop and mobile.

@@ -100,7 +100,7 @@ void main() {
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   float pulse = 0.94 + 0.06 * sin(uTime * 0.72 + phase);
   float dist = max(1.0, -mv.z);
-  gl_PointSize = clamp(aSize * uPointScale * uPixelRatio * (42.0 / dist) * pulse, 1.0, 8.0);
+  gl_PointSize = clamp(aSize * uPointScale * uPixelRatio * (58.0 / dist) * pulse, 1.0, 9.0);
   gl_Position = projectionMatrix * mv;
   vColor = aColor;
   vAlpha = aAlpha * (0.96 + 0.04 * sin(uTime * 0.58 + phase));
@@ -120,8 +120,8 @@ void main() {
   float rayX = exp(-abs(p.x) * 42.0) * exp(-abs(p.y) * 5.5);
   float rayY = exp(-abs(p.y) * 42.0) * exp(-abs(p.x) * 5.5);
   float flare = (rayX + rayY) * vFlare;
-  float alpha = (core * 0.42 + halo * 0.23 + haze * 0.055 + flare * 0.16) * vAlpha;
-  vec3 color = vColor * (0.48 + core * 1.42 + flare * 0.72);
+  float alpha = (core * 0.52 + halo * 0.32 + haze * 0.08 + flare * 0.20) * vAlpha;
+  vec3 color = vColor * (0.72 + core * 1.8 + flare * 0.8);
   gl_FragColor = vec4(color, alpha);
 }`;
 function makePhotonMaterial(renderer) {
@@ -173,7 +173,7 @@ function buildFoliage(random, gauss, count) {
         const c = paletteColor(mix, random());
         const flare = random() < 0.008 ? 0.65 + random() * 0.35 : 0;
         addPoint(data, x, Math.max(C.baseY - 0.05, yy), z, c,
-          0.78 + random() * 0.78, 0.28 + random() * 0.30, flare, random());
+          0.95 + random() * 0.82, 0.40 + random() * 0.34, flare, random());
       }
     }
   }
@@ -190,7 +190,7 @@ function buildFoliage(random, gauss, count) {
     const c = paletteColor(u * 0.88 + random() * 0.12, random());
     const flare = random() < 0.004 ? 0.55 + random() * 0.45 : 0;
     addPoint(data, x, yy, z, c,
-      0.58 + random() * 0.82, 0.17 + random() * 0.24, flare, random());
+      0.72 + random() * 0.88, 0.25 + random() * 0.28, flare, random());
     current++;
   }
   return data;
@@ -207,7 +207,7 @@ function buildMist(random, gauss, count) {
     const z = Math.sin(a) * radial * shell + gauss() * 0.075;
     const y = C.baseY + u * C.height + gauss() * 0.10;
     const c = paletteColor(u * 0.9 + random() * 0.1, random()).lerp(new THREE.Color(C.palette.white), 0.12);
-    addPoint(data, x, y, z, c, 0.34 + random() * 0.54, 0.075 + random() * 0.15, 0, random());
+    addPoint(data, x, y, z, c, 0.42 + random() * 0.60, 0.10 + random() * 0.18, 0, random());
   }
   return data;
 }
@@ -226,7 +226,7 @@ function buildLightStrands(random, count) {
       const c = new THREE.Color(strand === 0 ? C.palette.cyan : C.palette.violet)
         .lerp(new THREE.Color(C.palette.white), 0.22 + random() * 0.28);
       addPoint(data, Math.cos(angle) * rr, y, Math.sin(angle) * rr,
-        c, 0.72 + random() * 0.62, 0.32 + random() * 0.30,
+        c, 0.90 + random() * 0.72, 0.45 + random() * 0.30,
         random() < 0.018 ? 0.55 : 0, random());
     }
   }
@@ -240,7 +240,7 @@ function buildGround(random, count) {
     const c = new THREE.Color(random() < 0.18 ? C.palette.violet : C.palette.blue)
       .lerp(new THREE.Color(C.palette.white), random() * 0.42);
     addPoint(data, Math.cos(a) * r, gy + random() * 0.06, Math.sin(a) * r,
-      c, 0.48 + random() * 0.48, 0.10 + random() * 0.16, 0, random());
+      c, 0.55 + random() * 0.58, 0.14 + random() * 0.20, 0, random());
   }
   return data;
 }
