@@ -202,7 +202,7 @@ function buildFoliage(random, gauss, count) {
   }
   return data;
 }
-function buildHeroLights(random, count) {
+function buildHeroLights(random, gauss, count) {
   const data = makeBuffer();
   for (let i = 0; i < count; i++) {
     const u = 0.07 + Math.pow(random(), 0.88) * 0.88;
@@ -344,7 +344,7 @@ export function makeIceNebulaTree(renderer) {
   const mistData = buildMist(random, gauss, profile.mist);
   const strandData = buildLightStrands(random, profile.strands);
   const groundData = buildGround(random, profile.ground);
-  const heroData = buildHeroLights(random, profile.hero);
+  const heroData = buildHeroLights(random, gauss, profile.hero);
 
   const foliage = makePoints(foliageData, foliageMaterial, 4);
   const mist = makePoints(mistData, mistMaterial, 3);

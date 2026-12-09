@@ -142,3 +142,8 @@
 - Scaled branch sampling to the mobile foliage budget so three-pronged boughs cannot silently exceed the configured mobile particle count.
 - Distributed remainder particles across the three light streams so mobile uses the full configured strand budget.
 - Changed diagnostics to report actual generated buffer counts rather than configured targets.
+
+
+## 2.1.2 — 2026-12-09
+
+- Fixed the hero-photon generator to receive the seeded Gaussian sampler; this prevents fallback to the legacy tree and restores the new canopy on desktop and mobile.
