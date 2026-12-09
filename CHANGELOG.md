@@ -91,3 +91,9 @@
 - Subdued the central ice spine and radial branch lines to remove the hard vertical wireframe appearance.
 - Fixed the tree-view camera: it now pans to the actual tree center, with independent desktop/mobile close-up framing; the overview control restores the full-island composition.
 - Expanded browser verification to wait for stable frames, verify the camera pan/zoom and capture centered tree close-ups on desktop and mobile.
+
+## 1.9.0 — 2026-12-09
+
+- Expanded the Ice Nebula to six distinct soft aurora filaments with different spiral pitches.
+- Replaced the tall central aura veil with four overlapping, low-opacity nebula cloud banks to create a fuller canopy without enlarging individual particles.
+- Increased fine haze density, reduced sharp sparkle dominance and softened the snowflake crown pulse.

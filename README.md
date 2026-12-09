@@ -101,3 +101,9 @@ Desktop particle target: 21,200 (12,000 nebula, 7,000 branch structure, 1,200 sp
 - Added two translucent volumetric aura veils behind the canopy and widened the aurora ribbons while lowering their peak opacity.
 - Corrected the tree close-up camera to pan to the actual nebula-tree center. Mobile and desktop use separate close-up zooms; the full-island button resets the camera.
 - The CI browser check now waits for stable frames, verifies the close-up pan/zoom, captures the centered tree and confirms the overview reset.
+
+### Nebula volume pass
+
+- Added six independent, softly masked aurora/nebula filaments with distinct helical pitches.
+- Replaced one tall, thin aura with four overlapping low-opacity cloud banks to give the canopy a layered, volumetric silhouette.
+- Increased fine haze density while reducing sharp crystal facets and star-glint dominance; particle breathing is slower and less contrasty.
