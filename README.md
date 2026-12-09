@@ -135,3 +135,13 @@ Visual references consulted: [simmszh/christmas_tree](https://github.com/simmszh
 ### Orthographic photon-size correction
 
 The host scene uses an orthographic camera at a long fixed view distance. The previous perspective-style point-size attenuation made most photons render at roughly one pixel. The new pass raises the screen-space point scale, gives each radial bough a two-sided needle fan, biases fill particles toward the canopy shell, and strengthens the tiered outline without increasing the total particle budget.
+
+
+## 2.1.0 — Multi-scale photon canopy
+
+- Split the tree into independent fine-mist, bough, strand and hero-photon shader layers so point sizes match their visual roles.
+- Added 700 desktop / 420 mobile hero photons, sparse larger light points placed on branch ridges and selected tips.
+- Rebuilt each bough as a three-pronged fan with wider lateral spread to reveal tiered branch structure.
+- Replaced two regular dotted spirals with three slower, offset light streams.
+- Refined Gaussian core/halo balance to keep photon centers readable without turning the canopy into white haze.
+- Desktop: 23,500 points; mobile: 13,380 points.

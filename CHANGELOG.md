@@ -125,3 +125,13 @@
 - Corrected photon point sizing for the host's orthographic camera (2.4x screen-space point scale; 11px cap) instead of assuming a short perspective camera distance.
 - Added paired needle-fan points along every bough and biased the cloud toward the outer canopy to make the tree silhouette and tiered branches read clearly.
 - Increased the canopy radius slightly without increasing the particle count or draw-call count.
+
+
+## 2.1.0 — 2026-12-09
+
+- Added a dedicated hero-photon layer (700 desktop / 420 mobile) with larger, brighter but sparse photons on branch ridges and tips.
+- Split fine mist, branch canopy, spiral streams and hero photons into independent shader materials with separate point scales.
+- Rebuilt radial boughs as three-pronged fans with more lateral spread and clearer tier separation.
+- Changed two regular dotted spirals into three slower, offset light streams.
+- Balanced Gaussian core/halo energy to reduce noisy glitter while retaining visible photon glow.
+- Updated verified point budgets to 23,500 desktop and 13,380 mobile.

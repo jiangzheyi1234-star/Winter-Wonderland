@@ -100,7 +100,7 @@ void main() {
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   float pulse = 0.94 + 0.06 * sin(uTime * 0.72 + phase);
   float dist = max(1.0, -mv.z);
-  gl_PointSize = clamp(aSize * uPointScale * uPixelRatio * (58.0 / dist) * pulse, 1.0, 11.0);
+  gl_PointSize = clamp(aSize * uPointScale * uPixelRatio * (58.0 / dist) * pulse, 1.0, 16.0);
   gl_Position = projectionMatrix * mv;
   vColor = aColor;
   vAlpha = aAlpha * (0.96 + 0.04 * sin(uTime * 0.58 + phase));
@@ -120,16 +120,16 @@ void main() {
   float rayX = exp(-abs(p.x) * 42.0) * exp(-abs(p.y) * 5.5);
   float rayY = exp(-abs(p.y) * 42.0) * exp(-abs(p.x) * 5.5);
   float flare = (rayX + rayY) * vFlare;
-  float alpha = (core * 0.56 + halo * 0.34 + haze * 0.09 + flare * 0.22) * vAlpha;
-  vec3 color = vColor * (0.78 + core * 2.0 + flare * 0.95);
+  float alpha = (core * 0.62 + halo * 0.27 + haze * 0.045 + flare * 0.20) * vAlpha;
+  vec3 color = vColor * (0.72 + core * 1.75 + flare * 0.85);
   gl_FragColor = vec4(color, alpha);
 }`;
-function makePhotonMaterial(renderer) {
+function makePhotonMaterial(renderer, pointScale = 2.4) {
   return new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
       uPixelRatio: { value: renderer.getPixelRatio ? renderer.getPixelRatio() : 1 },
-      uPointScale: { value: 2.4 }
+      uPointScale: { value: pointScale }
     },
     vertexShader: PHOTON_VERTEX,
     fragmentShader: PHOTON_FRAGMENT,
@@ -168,15 +168,17 @@ function buildFoliage(random, gauss, count) {
         const angle = baseAngle + Math.sin(s * 4.6 + branch * 0.7) * 0.042 + gauss() * 0.025;
         const yy = y - droop * Math.pow(s, 1.58) + Math.sin(s * Math.PI) * 0.045 + gauss() * 0.045;
         const mix = clamp(u * 0.66 + s * 0.26 + random() * 0.08);
-        for (let needle = 0; needle < 2; needle++) {
-          const side = (needle - 0.5) * (0.055 + 0.045 * s);
-          const x = Math.cos(angle) * rr - Math.sin(angle) * side + gauss() * 0.045;
-          const z = Math.sin(angle) * rr + Math.cos(angle) * side + gauss() * 0.045;
-          const c = paletteColor(mix + (needle ? 0.035 : 0), random());
-          const tip = s > 0.78 && random() < 0.20;
-          const flare = tip ? 0.45 + random() * 0.35 : (random() < 0.006 ? 0.5 : 0);
-          addPoint(data, x, Math.max(C.baseY - 0.05, yy + (needle ? 0.025 : -0.015)), z, c,
-            1.05 + random() * 0.95, 0.48 + random() * 0.30, flare, random());
+        for (let needle = 0; needle < 3; needle++) {
+          const fan = needle - 1;
+          const side = fan * (0.085 + 0.15 * s);
+          const radialOffset = fan * 0.035;
+          const x = Math.cos(angle) * (rr + radialOffset) - Math.sin(angle) * side + gauss() * 0.035;
+          const z = Math.sin(angle) * (rr + radialOffset) + Math.cos(angle) * side + gauss() * 0.035;
+          const c = paletteColor(mix + fan * 0.025, random());
+          const tip = s > 0.76 && random() < 0.18;
+          const flare = tip ? 0.28 + random() * 0.30 : (random() < 0.004 ? 0.38 : 0);
+          addPoint(data, x, Math.max(C.baseY - 0.05, yy + fan * 0.025), z, c,
+            0.92 + random() * 0.78, 0.40 + random() * 0.28, flare, random());
         }
       }
     }
@@ -199,6 +201,26 @@ function buildFoliage(random, gauss, count) {
   }
   return data;
 }
+function buildHeroLights(random, count) {
+  const data = makeBuffer();
+  for (let i = 0; i < count; i++) {
+    const u = 0.07 + Math.pow(random(), 0.88) * 0.88;
+    const tier = Math.round(u * 18), tierU = tier / 18;
+    const branchCount = Math.max(6, Math.round(9 + (1 - tierU) * 6));
+    const branch = Math.floor(random() * branchCount);
+    const a = tier * GOLDEN + branch * TAU / branchCount + (random() - 0.5) * 0.20;
+    const s = 0.58 + random() * 0.40, rr = radiusAt(u) * s;
+    const x = Math.cos(a) * rr + gauss() * 0.055;
+    const z = Math.sin(a) * rr + gauss() * 0.055;
+    const y = C.baseY + u * C.height - 0.16 * Math.pow(s, 1.6) + gauss() * 0.055;
+    const c = paletteColor(u, random()).lerp(new THREE.Color(C.palette.white), 0.24 + random() * 0.32);
+    const star = random() < 0.12;
+    addPoint(data, x, y, z, c, star ? 2.8 + random() * 1.5 : 2.0 + random() * 1.35,
+      star ? 0.56 + random() * 0.20 : 0.42 + random() * 0.22,
+      star ? 0.55 + random() * 0.30 : 0.06, random());
+  }
+  return data;
+}
 function buildMist(random, gauss, count) {
   const data = makeBuffer();
   for (let i = 0; i < count; i++) {
@@ -217,11 +239,11 @@ function buildMist(random, gauss, count) {
 }
 function buildLightStrands(random, count) {
   const data = makeBuffer();
-  const strands = 2;
+  const strands = 3;
   const each = Math.floor(count / strands);
   for (let strand = 0; strand < strands; strand++) {
-    const phase = strand * Math.PI + 0.25;
-    const turns = strand === 0 ? 4.65 : 5.25;
+    const phase = strand * TAU / strands + 0.25;
+    const turns = [4.65, 5.25, 3.75][strand];
     for (let i = 0; i < each; i++) {
       const u = i / Math.max(1, each - 1);
       const angle = u * TAU * turns + phase + Math.sin(u * TAU * 3.0 + strand) * 0.08;
@@ -230,7 +252,7 @@ function buildLightStrands(random, count) {
       const c = new THREE.Color(strand === 0 ? C.palette.cyan : C.palette.violet)
         .lerp(new THREE.Color(C.palette.white), 0.22 + random() * 0.28);
       addPoint(data, Math.cos(angle) * rr, y, Math.sin(angle) * rr,
-        c, 0.90 + random() * 0.72, 0.45 + random() * 0.30,
+        c, 1.12 + random() * 0.82, 0.36 + random() * 0.26,
         random() < 0.018 ? 0.55 : 0, random());
     }
   }
@@ -312,17 +334,22 @@ export function makeIceNebulaTree(renderer) {
   group.scale.setScalar(C.scale);
   group.position.set(0, 0.62 - C.baseY * C.scale, C.z);
 
-  const material = makePhotonMaterial(renderer);
+  const foliageMaterial = makePhotonMaterial(renderer, 3.35);
+  const mistMaterial = makePhotonMaterial(renderer, 1.85);
+  const strandMaterial = makePhotonMaterial(renderer, 3.65);
+  const heroMaterial = makePhotonMaterial(renderer, 5.15);
   const foliageData = buildFoliage(random, gauss, profile.foliage);
   const mistData = buildMist(random, gauss, profile.mist);
   const strandData = buildLightStrands(random, profile.strands);
   const groundData = buildGround(random, profile.ground);
+  const heroData = buildHeroLights(random, profile.hero);
 
-  const foliage = makePoints(foliageData, material, 4);
-  const mist = makePoints(mistData, material, 3);
-  const strands = makePoints(strandData, material, 7);
-  const ground = makePoints(groundData, material, 2);
-  group.add(mist, ground, foliage, strands);
+  const foliage = makePoints(foliageData, foliageMaterial, 4);
+  const mist = makePoints(mistData, mistMaterial, 3);
+  const strands = makePoints(strandData, strandMaterial, 7);
+  const ground = makePoints(groundData, mistMaterial, 2);
+  const hero = makePoints(heroData, heroMaterial, 8);
+  group.add(mist, ground, foliage, strands, hero);
 
   const crystalGroup = new THREE.Group();
   for (let i = 0; i < profile.crystals; i++) {
@@ -349,8 +376,9 @@ export function makeIceNebulaTree(renderer) {
     strands: profile.strands,
     ground: profile.ground,
     crystals: profile.crystals,
-    ribbons: 2,
-    totalParticles: profile.foliage + profile.mist + profile.strands + profile.ground
+    hero: profile.hero,
+    ribbons: 3,
+    totalParticles: profile.foliage + profile.mist + profile.strands + profile.ground + profile.hero
   };
   group.userData.particleStats = stats;
   let burstPower = 0;
@@ -359,11 +387,14 @@ export function makeIceNebulaTree(renderer) {
     burst() { burstPower = 1; },
     update(time, dt = 1 / 60) {
       burstPower = Math.max(0, burstPower - dt * 0.65);
-      material.uniforms.uTime.value = time;
-      material.uniforms.uPixelRatio.value = renderer.getPixelRatio ? renderer.getPixelRatio() : 1;
-      material.uniforms.uPointScale.value = 2.4 + burstPower * 0.06;
-      strands.rotation.y = time * 0.008;
-      mist.rotation.y = Math.sin(time * 0.12) * 0.006;
+      for (const material of [foliageMaterial, mistMaterial, strandMaterial, heroMaterial]) {
+        material.uniforms.uTime.value = time;
+        material.uniforms.uPixelRatio.value = renderer.getPixelRatio ? renderer.getPixelRatio() : 1;
+      }
+      heroMaterial.uniforms.uPointScale.value = 5.15 + burstPower * 0.08;
+      strands.rotation.y = time * 0.006;
+      hero.rotation.y = time * 0.0025;
+      mist.rotation.y = Math.sin(time * 0.10) * 0.004;
       crystalGroup.rotation.y = -time * 0.012;
       crystalGroup.children.forEach((item, i) => { item.rotation.x = Math.sin(time * 0.22 + i) * 0.018; });
       crown.gem.scale.setScalar(1 + Math.sin(time * 0.48) * 0.018 + burstPower * 0.025);
@@ -371,8 +402,8 @@ export function makeIceNebulaTree(renderer) {
       crown.stamp.material.opacity = 0.84 + 0.06 * (0.5 + 0.5 * Math.sin(time * 0.36));
     },
     dispose() {
-      for (const item of [foliage, mist, strands, ground]) item.geometry.dispose();
-      material.dispose();
+      for (const item of [foliage, mist, strands, ground, hero]) item.geometry.dispose();
+      for (const material of [foliageMaterial, mistMaterial, strandMaterial, heroMaterial]) material.dispose();
       crystalGroup.traverse(o => {
         if (o.geometry) o.geometry.dispose();
         if (o.material) {
