@@ -131,3 +131,7 @@ Visual references consulted: [simmszh/christmas_tree](https://github.com/simmszh
 - Increased the real tree footprint and the screen-space size/energy of soft photon points without adding more draw calls.
 - Moved the two inner background firs out to the island's side perimeter so they no longer visually cut through the transparent photon canopy.
 - Relaxed the tree close-up zoom (desktop 0.58 / mobile 0.42) so the snowflake crown and lower canopy stay in frame.
+
+### Orthographic photon-size correction
+
+The host scene uses an orthographic camera at a long fixed view distance. The previous perspective-style point-size attenuation made most photons render at roughly one pixel. The new pass raises the screen-space point scale, gives each radial bough a two-sided needle fan, biases fill particles toward the canopy shell, and strengthens the tiered outline without increasing the total particle budget.

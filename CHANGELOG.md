@@ -119,3 +119,9 @@
 - Increased tree radius/scale and photon point size/energy while retaining Gaussian edges and the existing particle budget.
 - Repositioned the two inner background firs to the island perimeter to stop them intersecting the transparent tree silhouette in the camera view.
 - Adjusted close-up zoom to keep the entire crown and canopy in frame on desktop and mobile.
+
+## 2.0.2 — 2026-12-09
+
+- Corrected photon point sizing for the host's orthographic camera (2.4x screen-space point scale; 11px cap) instead of assuming a short perspective camera distance.
+- Added paired needle-fan points along every bough and biased the cloud toward the outer canopy to make the tree silhouette and tiered branches read clearly.
+- Increased the canopy radius slightly without increasing the particle count or draw-call count.

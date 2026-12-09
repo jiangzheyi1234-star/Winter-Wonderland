@@ -42,7 +42,7 @@ function glowTexture() {
   return t;
 }
 function radiusAt(u) {
-  const tierWave = 0.94 + 0.06 * Math.cos(u * TAU * 9.0);
+  const tierWave = 0.90 + 0.10 * Math.cos(u * TAU * 9.0);
   return C.radius * Math.pow(Math.max(0, 1 - u), 0.84) * tierWave;
 }
 function paletteColor(u, r) {
@@ -100,7 +100,7 @@ void main() {
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   float pulse = 0.94 + 0.06 * sin(uTime * 0.72 + phase);
   float dist = max(1.0, -mv.z);
-  gl_PointSize = clamp(aSize * uPointScale * uPixelRatio * (58.0 / dist) * pulse, 1.0, 9.0);
+  gl_PointSize = clamp(aSize * uPointScale * uPixelRatio * (58.0 / dist) * pulse, 1.0, 11.0);
   gl_Position = projectionMatrix * mv;
   vColor = aColor;
   vAlpha = aAlpha * (0.96 + 0.04 * sin(uTime * 0.58 + phase));
@@ -120,8 +120,8 @@ void main() {
   float rayX = exp(-abs(p.x) * 42.0) * exp(-abs(p.y) * 5.5);
   float rayY = exp(-abs(p.y) * 42.0) * exp(-abs(p.x) * 5.5);
   float flare = (rayX + rayY) * vFlare;
-  float alpha = (core * 0.52 + halo * 0.32 + haze * 0.08 + flare * 0.20) * vAlpha;
-  vec3 color = vColor * (0.72 + core * 1.8 + flare * 0.8);
+  float alpha = (core * 0.56 + halo * 0.34 + haze * 0.09 + flare * 0.22) * vAlpha;
+  vec3 color = vColor * (0.78 + core * 2.0 + flare * 0.95);
   gl_FragColor = vec4(color, alpha);
 }`;
 function makePhotonMaterial(renderer) {
@@ -129,7 +129,7 @@ function makePhotonMaterial(renderer) {
     uniforms: {
       uTime: { value: 0 },
       uPixelRatio: { value: renderer.getPixelRatio ? renderer.getPixelRatio() : 1 },
-      uPointScale: { value: 1.0 }
+      uPointScale: { value: 2.4 }
     },
     vertexShader: PHOTON_VERTEX,
     fragmentShader: PHOTON_FRAGMENT,
@@ -161,19 +161,23 @@ function buildFoliage(random, gauss, count) {
       const baseAngle = tier * GOLDEN + branch * TAU / branchCount + (random() - 0.5) * 0.18;
       const length = rTier * (0.68 + random() * 0.34);
       const droop = (0.10 + 0.30 * length / C.radius) * (0.82 + random() * 0.34);
-      const samples = Math.round(13 + 13 * (1 - u));
+      const samples = Math.round(14 + 12 * (1 - u));
       for (let j = 0; j < samples; j++) {
         const s = (j + random() * 0.7) / samples;
         const rr = 0.09 + s * length;
         const angle = baseAngle + Math.sin(s * 4.6 + branch * 0.7) * 0.042 + gauss() * 0.025;
-        const x = Math.cos(angle) * rr + gauss() * 0.035;
-        const z = Math.sin(angle) * rr + gauss() * 0.035;
-        const yy = y - droop * Math.pow(s, 1.58) + Math.sin(s * Math.PI) * 0.045 + gauss() * 0.035;
-        const mix = clamp(u * 0.72 + s * 0.22 + random() * 0.12);
-        const c = paletteColor(mix, random());
-        const flare = random() < 0.008 ? 0.65 + random() * 0.35 : 0;
-        addPoint(data, x, Math.max(C.baseY - 0.05, yy), z, c,
-          0.95 + random() * 0.82, 0.40 + random() * 0.34, flare, random());
+        const yy = y - droop * Math.pow(s, 1.58) + Math.sin(s * Math.PI) * 0.045 + gauss() * 0.045;
+        const mix = clamp(u * 0.66 + s * 0.26 + random() * 0.08);
+        for (let needle = 0; needle < 2; needle++) {
+          const side = (needle - 0.5) * (0.055 + 0.045 * s);
+          const x = Math.cos(angle) * rr - Math.sin(angle) * side + gauss() * 0.045;
+          const z = Math.sin(angle) * rr + Math.cos(angle) * side + gauss() * 0.045;
+          const c = paletteColor(mix + (needle ? 0.035 : 0), random());
+          const tip = s > 0.78 && random() < 0.20;
+          const flare = tip ? 0.45 + random() * 0.35 : (random() < 0.006 ? 0.5 : 0);
+          addPoint(data, x, Math.max(C.baseY - 0.05, yy + (needle ? 0.025 : -0.015)), z, c,
+            1.05 + random() * 0.95, 0.48 + random() * 0.30, flare, random());
+        }
       }
     }
   }
@@ -182,7 +186,7 @@ function buildFoliage(random, gauss, count) {
     const u = Math.pow(random(), 0.76);
     const y = C.baseY + u * C.height;
     const rim = radiusAt(u);
-    const radial = rim * (0.20 + 0.80 * Math.sqrt(random()));
+    const radial = rim * (0.48 + 0.52 * Math.sqrt(random()));
     const a = random() * TAU;
     const x = Math.cos(a) * radial + gauss() * 0.032;
     const z = Math.sin(a) * radial + gauss() * 0.032;
@@ -190,7 +194,7 @@ function buildFoliage(random, gauss, count) {
     const c = paletteColor(u * 0.88 + random() * 0.12, random());
     const flare = random() < 0.004 ? 0.55 + random() * 0.45 : 0;
     addPoint(data, x, yy, z, c,
-      0.72 + random() * 0.88, 0.25 + random() * 0.28, flare, random());
+      0.82 + random() * 0.90, 0.30 + random() * 0.30, flare, random());
     current++;
   }
   return data;
@@ -357,7 +361,7 @@ export function makeIceNebulaTree(renderer) {
       burstPower = Math.max(0, burstPower - dt * 0.65);
       material.uniforms.uTime.value = time;
       material.uniforms.uPixelRatio.value = renderer.getPixelRatio ? renderer.getPixelRatio() : 1;
-      material.uniforms.uPointScale.value = 1.0 + burstPower * 0.04;
+      material.uniforms.uPointScale.value = 2.4 + burstPower * 0.06;
       strands.rotation.y = time * 0.008;
       mist.rotation.y = Math.sin(time * 0.12) * 0.006;
       crystalGroup.rotation.y = -time * 0.012;
