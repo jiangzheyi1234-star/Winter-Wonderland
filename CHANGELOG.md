@@ -97,3 +97,9 @@
 - Expanded the Ice Nebula to six distinct soft aurora filaments with different spiral pitches.
 - Replaced the tall central aura veil with four overlapping, low-opacity nebula cloud banks to create a fuller canopy without enlarging individual particles.
 - Increased fine haze density, reduced sharp sparkle dominance and softened the snowflake crown pulse.
+
+## 1.9.1 — 2026-12-09
+
+- Increased the Ice Nebula tree scale and canopy radius for stronger presence in the wide snow-island composition.
+- Removed camera-facing aura sprites that looked like detached blobs; retained the six depth-tested ribbons and fine haze.
+- Strengthened the cinematic sky aurora with soft vertical folds and stable Gaussian falloff, while preserving the dark starry night palette.

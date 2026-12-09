@@ -97,14 +97,7 @@ export function makeIceNebulaTree(renderer){
  const spark=points(makeCloud(profile.sparkle,r,gauss,"spark"),texture,1.8,.42,8);
  const drift=points(makeCloud(profile.drift,r,gauss,"drift"),texture,1.5,.20,6);
  const glints=points(makeCloud(profile.glints,r,gauss,"spark"),sparkTexture,2.8,.54,9);
- const auraGroup=new THREE.Group();
- const auraSprites=[
-  auraSprite(texture,C.palette.blue,5.8,3.8,.15,C.baseY+C.height*.28,.32),
-  auraSprite(texture,C.palette.violet,5.2,3.5,.12,C.baseY+C.height*.48,.26),
-  auraSprite(texture,C.palette.cyan,4.5,3.0,.10,C.baseY+C.height*.68,.20),
-  auraSprite(texture,C.palette.blue,3.8,2.5,.075,C.baseY+C.height*.82,.16)
- ];
- auraSprites.forEach(x=>auraGroup.add(x));group.add(auraGroup);
+ const auraSprites=[];
  const groundData={position:[],color:[]},gy=(.23-group.position.y)/C.scale;
  for(let i=0;i<profile.ground;i++){
   const a=r()*TAU,rr=1.1+Math.sqrt(r())*2.55;
@@ -123,7 +116,7 @@ export function makeIceNebulaTree(renderer){
  const trunkGeo=new THREE.TubeGeometry(trunkCurve,100,.022,6,false),trunkMat=new THREE.MeshBasicMaterial({color:C.palette.cyan,transparent:true,opacity:.18,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:true,toneMapped:false}),trunk=new THREE.Mesh(trunkGeo,trunkMat);trunk.renderOrder=2;group.add(trunk);
  const branchPos=[];for(let tier=0;tier<18;tier++){const u=tier/18,y=C.baseY+u*C.height,n=7+Math.round((1-u)*5);for(let i=0;i<n;i++){const a=(tier*2.399963+i*TAU/n)%TAU,rr=radiusAt(u)*(.78+r()*.12),sr=.05+u*.06;branchPos.push(Math.cos(a)*sr,y+.02,Math.sin(a)*sr,Math.cos(a)*rr,y-.16*(1-u),Math.sin(a)*rr);}}
  const branchGeo=new THREE.BufferGeometry();branchGeo.setAttribute("position",new THREE.Float32BufferAttribute(branchPos,3));const branchMat=new THREE.LineBasicMaterial({color:C.palette.blue,transparent:true,opacity:.12,blending:THREE.AdditiveBlending,depthWrite:false,depthTest:true,toneMapped:false}),branchLines=new THREE.LineSegments(branchGeo,branchMat);branchLines.renderOrder=2;group.add(branchLines);
- const auroraGroup=new THREE.Group(),aurora=[ribbon(1,C.palette.cyan,.62,.38,mask),ribbon(2,C.palette.blue,.48,.32,mask),ribbon(3,C.palette.violet,.38,.26,mask),ribbon(4,C.palette.cyan,.25,.22,mask),ribbon(5,C.palette.violet,.22,.19,mask),ribbon(6,C.palette.blue,.18,.16,mask)];aurora.forEach(x=>auroraGroup.add(x.mesh));group.add(auroraGroup);
+ const auroraGroup=new THREE.Group(),aurora=[ribbon(1,C.palette.cyan,.70,.42,mask),ribbon(2,C.palette.blue,.56,.36,mask),ribbon(3,C.palette.violet,.44,.30,mask),ribbon(4,C.palette.cyan,.32,.25,mask),ribbon(5,C.palette.violet,.27,.22,mask),ribbon(6,C.palette.blue,.22,.19,mask)];aurora.forEach(x=>auroraGroup.add(x.mesh));group.add(auroraGroup);
  const crystalGroup=new THREE.Group();for(let i=0;i<profile.crystals;i++){const u=.10+Math.pow(r(),.82)*.82,a=r()*TAU,rr=radiusAt(u)*(1.015+r()*.10),x=crystal(r);x.position.set(Math.cos(a)*rr,C.baseY+u*C.height,Math.sin(a)*rr);x.rotation.y=r()*TAU;crystalGroup.add(x);}group.add(crystalGroup);
  const core=snowflake(texture);group.add(core.group);
  const hit=new THREE.Mesh(new THREE.ConeGeometry(C.radius,C.height,28,1,true),new THREE.MeshBasicMaterial({transparent:true,opacity:0,colorWrite:false,depthWrite:false}));hit.position.y=C.baseY+C.height*.5;group.add(hit);
@@ -133,14 +126,13 @@ export function makeIceNebulaTree(renderer){
   burstPower=Math.max(0,burstPower-dt*.75);const breath=1+Math.sin(time*C.motion.breathSpeed)*.012+burstPower*.035;
   const px=Math.max(.8,Math.min(2,renderer.domElement.height/Math.max(1,renderer.domElement.clientHeight)));
   fog.material.size=3.1*px;branch.material.size=1.5*px;spark.material.size=1.8*px;drift.material.size=1.5*px;glints.material.size=2.8*px;ground.material.size=1.7*px;
-  fog.material.opacity=.19+.055*(.5+.5*Math.sin(time*.28));branch.material.opacity=.30+.065*(.5+.5*Math.sin(time*.34+1));spark.material.opacity=.34+.075*(.5+.5*Math.sin(time*.68))+burstPower*.035;drift.material.opacity=.16+.055*(.5+.5*Math.sin(time*.24+2));glints.material.opacity=.42+.10*(.5+.5*Math.sin(time*.62));
-  auraSprites.forEach((x,i)=>{x.material.opacity=[.13,.11,.09,.065][i]*(.92+.08*Math.sin(time*.22+i));x.material.rotation=Math.sin(time*.12+i)*.025;});
+  fog.material.opacity=.235+.065*(.5+.5*Math.sin(time*.24));branch.material.opacity=.35+.075*(.5+.5*Math.sin(time*.30+1));spark.material.opacity=.32+.07*(.5+.5*Math.sin(time*.62))+burstPower*.03;drift.material.opacity=.17+.06*(.5+.5*Math.sin(time*.21+2));glints.material.opacity=.40+.09*(.5+.5*Math.sin(time*.56));
   fog.points.rotation.y=.006*Math.sin(time*.16);glints.points.rotation.y=time*.008;
   auroraGroup.rotation.y=time*C.motion.auroraRotation;aurora.forEach((x,i)=>{x.material.opacity=[.34,.29,.23,.20,.17,.14][i]*(.94+.06*Math.sin(time*.22+i*.7));});crystalGroup.rotation.y=-time*C.motion.crystalRotation;crystalGroup.children.forEach((x,i)=>{x.rotation.x=Math.sin(time*.35+i)*.025;});drift.points.rotation.y=time*C.motion.driftRotation;core.gem.scale.setScalar(breath);core.halo.material.opacity=.27+.09*(.5+.5*Math.sin(time*.72));core.stamp.material.rotation=Math.sin(time*.18)*.055;core.stamp.material.opacity=.88+.06*Math.sin(time*.72);
  },dispose(){
   for(const x of [fog,branch,spark,drift,glints,ground]){x.geometry.dispose();x.material.dispose();}
   for(const x of aurora){x.geometry.dispose();x.material.dispose();}
-  auraGroup.traverse(o=>{if(o.material)o.material.dispose();});
+  // No camera-facing aura sprites: the sky shader and depth-tested ribbons provide the atmospheric glow.
   trunkGeo.dispose();trunkMat.dispose();branchGeo.dispose();branchMat.dispose();
   crystalGroup.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});
   core.group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});core.stampTexture.dispose();

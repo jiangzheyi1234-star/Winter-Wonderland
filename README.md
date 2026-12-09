@@ -107,3 +107,9 @@ Desktop particle target: 21,200 (12,000 nebula, 7,000 branch structure, 1,200 sp
 - Added six independent, softly masked aurora/nebula filaments with distinct helical pitches.
 - Replaced one tall, thin aura with four overlapping low-opacity cloud banks to give the canopy a layered, volumetric silhouette.
 - Increased fine haze density while reducing sharp crystal facets and star-glint dominance; particle breathing is slower and less contrasty.
+
+### Cinematic framing pass
+
+- Increased the nebula tree's physical footprint by scaling its complete particle/filament assembly, not just the camera zoom.
+- Removed camera-facing aura blobs that read as soft circles in the sky; the tree now relies on depth-tested nebula filaments and the screen-space aurora shader.
+- Refined the aurora shader into softer cyan/violet curtains with vertical folds and numerically stable Gaussian falloff.
