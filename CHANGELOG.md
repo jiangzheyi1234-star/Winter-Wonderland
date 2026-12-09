@@ -135,3 +135,10 @@
 - Changed two regular dotted spirals into three slower, offset light streams.
 - Balanced Gaussian core/halo energy to reduce noisy glitter while retaining visible photon glow.
 - Updated verified point budgets to 23,500 desktop and 13,380 mobile.
+
+
+## 2.1.1 — 2026-12-09
+
+- Scaled branch sampling to the mobile foliage budget so three-pronged boughs cannot silently exceed the configured mobile particle count.
+- Distributed remainder particles across the three light streams so mobile uses the full configured strand budget.
+- Changed diagnostics to report actual generated buffer counts rather than configured targets.

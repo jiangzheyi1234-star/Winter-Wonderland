@@ -152,6 +152,7 @@ function makePoints(data, material, order) {
 function buildFoliage(random, gauss, count) {
   const data = makeBuffer();
   const tiers = 19;
+  const branchDensity = Math.min(1, count / 16500);
   for (let tier = 0; tier < tiers; tier++) {
     const u = tier / (tiers - 1);
     const y = C.baseY + u * C.height;
@@ -161,7 +162,7 @@ function buildFoliage(random, gauss, count) {
       const baseAngle = tier * GOLDEN + branch * TAU / branchCount + (random() - 0.5) * 0.18;
       const length = rTier * (0.68 + random() * 0.34);
       const droop = (0.10 + 0.30 * length / C.radius) * (0.82 + random() * 0.34);
-      const samples = Math.round(14 + 12 * (1 - u));
+      const samples = Math.max(6, Math.round((14 + 12 * (1 - u)) * branchDensity));
       for (let j = 0; j < samples; j++) {
         const s = (j + random() * 0.7) / samples;
         const rr = 0.09 + s * length;
@@ -244,7 +245,8 @@ function buildLightStrands(random, count) {
   for (let strand = 0; strand < strands; strand++) {
     const phase = strand * TAU / strands + 0.25;
     const turns = [4.65, 5.25, 3.75][strand];
-    for (let i = 0; i < each; i++) {
+    const strandCount = each + (strand < count % strands ? 1 : 0);
+    for (let i = 0; i < strandCount; i++) {
       const u = i / Math.max(1, each - 1);
       const angle = u * TAU * turns + phase + Math.sin(u * TAU * 3.0 + strand) * 0.08;
       const rr = radiusAt(u) * (1.015 + 0.018 * Math.sin(u * TAU * 8 + strand));
@@ -371,14 +373,14 @@ export function makeIceNebulaTree(renderer) {
   group.add(hit);
 
   const stats = {
-    foliage: profile.foliage,
-    mist: profile.mist,
-    strands: profile.strands,
-    ground: profile.ground,
+    foliage: foliageData.size.length,
+    mist: mistData.size.length,
+    strands: strandData.size.length,
+    ground: groundData.size.length,
     crystals: profile.crystals,
-    hero: profile.hero,
+    hero: heroData.size.length,
     ribbons: 3,
-    totalParticles: profile.foliage + profile.mist + profile.strands + profile.ground + profile.hero
+    totalParticles: foliageData.size.length + mistData.size.length + strandData.size.length + groundData.size.length + heroData.size.length
   };
   group.userData.particleStats = stats;
   let burstPower = 0;
