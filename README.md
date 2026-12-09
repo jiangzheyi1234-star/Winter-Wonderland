@@ -113,3 +113,15 @@ Desktop particle target: 21,200 (12,000 nebula, 7,000 branch structure, 1,200 sp
 - Increased the nebula tree's physical footprint by scaling its complete particle/filament assembly, not just the camera zoom.
 - Removed camera-facing aura blobs that read as soft circles in the sky; the tree now relies on depth-tested nebula filaments and the screen-space aurora shader.
 - Refined the aurora shader into softer cyan/violet curtains with vertical folds and numerically stable Gaussian falloff.
+
+
+## 2.0.0 — Photon Canopy Renderer
+
+The previous wide mesh spirals have been replaced by a volumetric photon canopy:
+- A tiered bough/whorl structure with drooping branch tips, filled by a shell-biased cloud of soft particles.
+- A separate fine mist layer and two narrow dotted light trails instead of six broad ribbon meshes.
+- A custom GLSL point shader with Gaussian falloff, a soft halo, rare diffraction flares and restrained twinkle.
+- A smaller crown and fewer faceted crystals; no hard vertical trunk tube.
+- Desktop profile: 22,800 points; touch profile: 12,960 points.
+
+Visual references consulted: [simmszh/christmas_tree](https://github.com/simmszh/christmas_tree) for layered branch/needle-cloud composition (no source code copied; repository has no declared project license), and [danlex/particles](https://github.com/danlex/particles) for GPU-particle and soft-glow rendering concepts (MIT-licensed reference).

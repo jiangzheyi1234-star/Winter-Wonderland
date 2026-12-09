@@ -103,3 +103,13 @@
 - Increased the Ice Nebula tree scale and canopy radius for stronger presence in the wide snow-island composition.
 - Removed camera-facing aura sprites that looked like detached blobs; retained the six depth-tested ribbons and fine haze.
 - Strengthened the cinematic sky aurora with soft vertical folds and stable Gaussian falloff, while preserving the dark starry night palette.
+
+
+## 2.0.0 — 2026-12-09
+
+- Replaced the six broad aurora ribbon meshes with a genuine volumetric photon canopy: tiered radial boughs, drooping branch tips and a shell-biased needle cloud.
+- Replaced PointsMaterial discs with a custom GLSL Gaussian point shader: soft halo, bright core, rare diffraction flare and low-amplitude twinkle.
+- Added a fine mist layer and two narrow dotted light trails; removed the hard central trunk tube and broad stacked ribbon silhouette.
+- Increased the tree's actual radius/scale while reducing the desktop point budget to 22,800 and mobile to 12,960.
+- Reduced crystal count/size and slowed all motion to retain a cinematic, non-flashing appearance.
+- Visual references: simmszh/christmas_tree (geometry concept only; no code copied due absent project license) and danlex/particles (MIT-licensed shader/rendering reference).
