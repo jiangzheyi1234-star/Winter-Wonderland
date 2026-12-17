@@ -2,6 +2,55 @@ const { chromium, devices } = require("playwright");
 const fs = require("node:fs");
 const assert = require("node:assert/strict");
 const dir=process.env.WINTER_REPORT_DIR||"winter-visual-report";fs.mkdirSync(dir,{recursive:true});
+const base = "http://127.0.0.1:4173/Winter-Wonderland/";
+
+async function verifyCastle(page, profile) {
+  const scene = n => page.locator('body[data-scene="' + n + '"]').waitFor({ state: "visible" });
+  const open = async (trigger, id) => {
+    await page.locator(trigger).click();
+    const dialog = page.locator("dialog#" + id);
+    await dialog.waitFor({ state: "visible" });
+    return dialog;
+  };
+  const dismiss = async dialog => {
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+  };
+  await scene(0);
+  await page.waitForFunction(() => document.querySelector("#palace")?.naturalWidth > 0);
+  await page.locator("#palace").waitFor({ state: "visible" });
+  await page.screenshot({ path: dir + "/" + profile + "-castle.png" });
+  await dismiss(await open("#letterBtn", "letter"));
+  for (const n of [1, 2]) {
+    await page.locator("#action").click();
+    await scene(n);
+  }
+  await dismiss(await open("#action", "wish"));
+  const map = await open("#mapBtn", "map");
+  await map.locator('a[href="./village.html"]').waitFor({ state: "visible" });
+  await map.locator('[data-go="0"]').click();
+  await map.waitFor({ state: "hidden" });
+  await scene(0);
+}
+
+async function verifyVillageControls(page) {
+  // Exercise the player lifecycle without depending on a third-party service.
+  await page.route("https://player.bilibili.com/**", route =>
+    route.fulfill({ contentType: "text/html", body: "<title>Test player</title>" }));
+  const card = page.locator(".xm-love-player");
+  const frame = card.locator("iframe");
+  assert.equal(await card.isVisible(), false);
+  assert.equal(await frame.getAttribute("src"), null);
+  await page.locator('[data-k="loveMusic"]').click();
+  await card.waitFor({ state: "visible" });
+  assert.ok((await frame.getAttribute("src"))?.includes("BV1bS42197xd"));
+  await card.locator("button").click();
+  await card.waitFor({ state: "hidden" });
+  assert.equal(await frame.getAttribute("src"), null);
+  await page.locator(".xm-bar .xm-castle").click();
+  await page.waitForURL(base);
+}
+
 (async()=>{
  const browser=await chromium.launch({headless:true,args:["--use-angle=swiftshader","--enable-unsafe-swiftshader","--disable-dev-shm-usage"]});
  const reports=[];
@@ -11,9 +60,11 @@ const dir=process.env.WINTER_REPORT_DIR||"winter-visual-report";fs.mkdirSync(dir
    page.on("pageerror",e=>errors.push(String(e)));page.on("console",msg=>{if(msg.type()==="error"&&/THREE|WebGL|Shader|Ice Nebula initialization/.test(msg.text()))errors.push(msg.text());});
    let r={};
    try{
-    await page.goto("http://127.0.0.1:4173/Winter-Wonderland/?intro=0&spin=0&dof=0&res="+p.res,{waitUntil:"domcontentloaded",timeout:60000});
-    await page.waitForFunction(()=>["true","error"].includes(document.querySelector(".xm-root")?.dataset.winterReady),{},{timeout:150000});
-    await page.waitForTimeout(1800);
+    await page.goto(base+"village.html?intro=0&spin=0&dof=0&res="+p.res,{waitUntil:"domcontentloaded",timeout:60000});
+    await page.waitForFunction(()=>{
+      const status=document.querySelector(".xm-root")?.dataset.winterReady;
+      return status==="error" || (status==="true" && window.HDV?.frames>=4);
+    },null,{timeout:150000});
     r=await page.evaluate(()=>{
      const e=document.querySelector(".xm-root"),h=window.HDV,w=h?.world,c=h?.g?.camera,s=w?.winterCharacters,t=w?.iceNebulaTree;
      return {ready:e?.dataset.winterReady,error:e?.dataset.winterError,renderer:e?.dataset.winterRenderer,frames:h?.frames,version:e?.dataset.winterVersion,stats:w?.winterTreeStats,fallback:w?.winterTreeFallback,treeAttached:t?.parent===w?.scene,treeVisible:t?.visible,groundAttached:w?.groundMesh?.parent===w?.scene,groundVisible:w?.groundMesh?.visible,houses:w?.parts?.filter(p=>p.kind==="house"&&p.mesh?.visible).length,stageAttached:s?.parent===w?.scene,stageVisible:s?.visible,characters:h?.winterScene,cameraWidth:c?.right-c?.left,winterCamera:h?.winterCamera,status:document.querySelector(".xm-status")?.textContent};
@@ -24,8 +75,7 @@ const dir=process.env.WINTER_REPORT_DIR||"winter-visual-report";fs.mkdirSync(dir
    await page.screenshot({path:dir+"/"+p.name+".png",timeout:30000}).catch(e=>{r.screenshotError=String(e);});
    if(r.pass){await page.locator('[data-k="treeView"]').click({timeout:10000});
      const targetZoom = p.name==="mobile" ? .42 : .58;
-     await page.waitForFunction((z)=>{const c=window.HDV?.winterCamera;return c&&Math.abs(c.zoomTarget-z)<.025&&Math.abs(c.panY)>.35;},targetZoom,{timeout:20000});
-     await page.waitForTimeout(1200);
+     await page.waitForFunction((z)=>{const c=window.HDV?.winterCamera;return c&&Math.abs(c.zoomTarget-z)<.025&&Math.abs(c.zoom-z)<.02&&Math.abs(c.panY)>.35;},targetZoom,{timeout:20000});
      const closeCamera=await page.evaluate(()=>{
        const h=window.HDV,c=h?.g?.camera,t=h?.world?.iceNebulaTree;
        if(!c||!t)return null;
@@ -45,6 +95,18 @@ const dir=process.env.WINTER_REPORT_DIR||"winter-visual-report";fs.mkdirSync(dir
      assert.ok(Math.abs(closeCamera.treeCenterNdcY)<.18,"tree close-up is not vertically centered");
      await page.locator('[data-k="wide"]').click({timeout:10000});
      await page.waitForFunction(()=>{const c=window.HDV?.winterCamera;return c&&c.zoomTarget>=.79&&Math.abs(c.panX)<.15&&Math.abs(c.panY)<.15;},{},{timeout:20000});}
+   try {
+     if (r.pass) await verifyVillageControls(page);
+     else await page.goto(base);
+     await verifyCastle(page, p.name);
+     assert.equal(errors.length, 0, errors.join("\n"));
+     r.castle = true;
+   } catch (error) {
+     r.pass = r.castle = false;
+     r.castleFailure = String(error);
+     process.exitCode = 1;
+     await page.screenshot({ path: dir + "/" + p.name + "-failure.png" }).catch(() => {});
+   }
    reports.push({profile:p.name,...r});fs.writeFileSync(dir+"/report.json",JSON.stringify(reports,null,2));console.log(JSON.stringify(reports.at(-1)));await context.close();
   }
  }finally{await browser.close();}

@@ -1,8 +1,25 @@
-# Winter Wonderland 🎄
+# 冰雪奇境 · Winter Wonderland
+
+[进入城堡](https://jiangzheyi1234-star.github.io/Winter-Wonderland/) · [走进原版 3D 圣诞雪村](https://jiangzheyi1234-star.github.io/Winter-Wonderland/village.html)
+
+在极光冰桥上按住鼠标拖动，或用手指在屏幕上划过，沿途会长出冰晶。点亮着金光的城门，走进水晶舞厅。轻触舞池里的恋人，光蝶会在他们身旁画出一颗心。登上星台，轻点夜空召唤流星，或把愿望写进星灯。
+
+- **奇境地图**连接冰桥、舞厅、星台和原来的双人雪村。可从村庄工具栏返回城堡。
+- **给小张的信**保留了原来藏在礼物里的那封信。相机能将当前画面保存为带题字的明信片。
+- **音乐**默认关闭。三个城堡场景共用一首原创圆舞曲，各自有不同的速度与配器。按 M 开关音乐，按 C 拍照，空格施法，Esc 关闭对话框或退回上一景。
+- **隐私** 仅在本机浏览器保存最近一次放飞的心愿。不会把愿望上传、写入链接或印在明信片上。在共用设备上，使用同一浏览器的人可以看到这条心愿。
+
+## Castle implementation
+
+The castle is an illustrated journey with locally bundled artwork, procedural Canvas 2D effects and Web Audio. Its first frame is a responsive HTML picture, independent of WebGL. The dance scene uses a posed character illustration with animated butterflies and light trails. The free-roaming 3D characters still live in the original village.
+
+Preview the castle alone with `python3 -m http.server 8000 --directory castle`. The village link requires the full build. Run the existing GitHub Pages workflow for the combined site. After the pinned Vite build, `install-castle.py` places the compiled village at `dist/village.html`, preserves its assets and installs `castle/` at the site root. The old standalone root HTML in the repository is not the Pages entry point. `verify-winter-scene.cjs` exercises both routes on desktop and mobile before publication.
+
+## Original 3D village and development history
 
 A customized edition of the original interactive Christmas Snow Globe. This project deliberately preserves the original 3D winter village, the two walking characters, their animations, and their relationship interactions.
 
-**Live experience:** https://jiangzheyi1234-star.github.io/Winter-Wonderland/
+**Live village** · https://jiangzheyi1234-star.github.io/Winter-Wonderland/village.html
 
 ## What is preserved from the original scene
 
@@ -24,9 +41,9 @@ A customized edition of the original interactive Christmas Snow Globe. This proj
 - Chinese greeting and romantic dedication are rendered on the tree-side neon sign
 - The Santa / reindeer / sleigh set is built from original low-poly Three.js geometry; no external character model files are downloaded
 - The physical spruce is reshaped from nine overlapping umbrella tiers into one continuous 128-segment conical canopy. The physical tree remains visible underneath the additive particle layer. Its place is taken by an independently implemented Three.js particle tree using the reference branch-whorl and needle-cloud distribution, additive star-core shaders, a 6.25-turn particle garland, coloured baubles and ground sparks. The particle group is attached during scene installation (before renderer compilation), and the canopy and spiral garland use native Three.js additive point sprites with per-particle emerald, mint and gold colours; a separate sparse sparkle layer adds larger glints. The Bilibili iframe is lazy-loaded after an explicit music action so it cannot obstruct initial scene rendering. Desktop: **21,193 particles** (18,070 foliage, 1,550 garland lights, 148 ornaments, 1,250 ground sparks and 175 fireflies). Touch devices: **15,268 particles** (12,570 foliage, 1,550 garland lights, 148 ornaments, 900 ground sparks and 100 fireflies). The host snow, star, island, village and character interactions remain in the original scene.
-- Fairytale night-sky lighting, snowfall and slow camera rotation by default
+- Fairytale night-sky lighting, snowfall and optional slow camera rotation
 - Settings panel folded initially to keep the scene unobstructed; reopen it with the **布置** button
-- Opening animation plays automatically on first load
+- The optional entrance animation plays on demand
 
 ## Romantic Bilibili soundtrack
 
@@ -35,7 +52,7 @@ The project embeds the matching Bilibili video for Karencici — **爱你但说�
 - Video: https://www.bilibili.com/video/BV1bS42197xd/
 - Embedded player: https://player.bilibili.com/player.html?bvid=BV1bS42197xd
 
-The player requests muted autoplay on page load where the browser permits it. The entrance button or the **开启爱情音乐** button then requests playback with sound. Browser autoplay policies may still require tapping the Bilibili player's own play control. Playback is subject to Bilibili availability, account/region restrictions and the uploader's embed settings.
+The original village loads the embedded player only on a music button click. Closing the player stops playback and unloads it. Audio depends on the browser and the video provider.
 
 The tree dedication is **永远爱小张**.
 
