@@ -27,7 +27,11 @@ async function verifyCastle(page, profile) {
   }
   await dismiss(await open("#action", "wish"));
   const map = await open("#mapBtn", "map");
-  await map.locator('a[href="./village.html"]').waitFor({ state: "visible" });
+  const village = map.locator('a[href^="./village.html"]');
+  await village.waitFor({ state: "visible" });
+  const villageURL = new URL(await village.getAttribute('href'), base);
+  assert.match(villageURL.searchParams.get('v') || '', /^[a-f0-9]{12}$/);
+  assert.equal(await page.locator('script[src*=".js?v="]').count(), 4);
   await map.locator('[data-go="0"]').click();
   await map.waitFor({ state: "hidden" });
   await scene(0);
@@ -40,7 +44,7 @@ async function verifyCastle(page, profile) {
     };
   });
   try {
-    await fallback.goto(base + 'village.html', {waitUntil:'commit'});
+    await fallback.goto(villageURL.href, {waitUntil:'commit'});
     await fallback.locator('body[data-scene="3"]').waitFor();
     assert.ok(await fallback.locator('#village').evaluate(el => el.naturalWidth > 0));
     await fallback.locator('#action').click();

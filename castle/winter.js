@@ -126,7 +126,7 @@
   $('action').onclick=()=>room===2 ? show('wish') : travel(room===3 ? 0 : room+1);
   if (location.hash==='#snow-village') {
     // A context creation failure leads here from the three.js village.
-    const fallback=$('map').querySelector('a[href="./village.html"]');
+    const fallback=$('map').querySelector('a[href^="./village.html"]');
     if (fallback) {
       fallback.dataset.go='3';
       fallback.onclick=e=>{ e.preventDefault();$('map').close();travel(3); };

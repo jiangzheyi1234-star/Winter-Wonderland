@@ -1,4 +1,5 @@
 """Install the castle into the finished Vite build, preserving the 3D village."""
+from hashlib import sha256
 from pathlib import Path
 from shutil import copyfile
 
@@ -36,6 +37,16 @@ def install():
         dest = DIST / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         copyfile(CASTLE / rel, dest)
+    # GitHub Pages can cache the HTML, CSS, and JS for different lengths
+    # of time. The shell must fetch the exact files it was built against.
+    index = DIST / "index.html"
+    html = index.read_text(encoding="utf-8")
+    for rel in [*files, Path("village.html")]:
+        if rel.suffix not in {".js", ".css", ".mjs"} and rel.name != "village.html":
+            continue
+        version = sha256((DIST / rel).read_bytes()).hexdigest()[:12]
+        html = html.replace(f'"./{rel}"', f'"./{rel}?v={version}"')
+    index.write_text(html, encoding="utf-8")
     print(f"Installed {len(files)} castle files alongside the original village.")
 
 
