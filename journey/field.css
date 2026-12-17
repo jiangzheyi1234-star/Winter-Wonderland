@@ -151,3 +151,61 @@ input{width:100%;padding:12px;border:1px solid #b3c1c1;border-radius:10px;backgr
  #spots{align-self:start}
  dialog button:not(.circle){padding:7px 11px;font-size:13px}
 }
+
+/* Leave the central vista open. The gold tree marker sits under the compass. */
+:root{--glass:linear-gradient(165deg,#11203bde,#203557cc);--shade:0 3px 12px #0f1c3c35;--border:1px solid #ffebac9c}
+#vignette{background:radial-gradient(ellipse at center,transparent 47%,#15122c40),linear-gradient(180deg,#0e194329,transparent 20%,transparent 72%,#0a173953)}
+#openMap{box-shadow:0 0 0 2px #4f3e36,0 0 0 3px #fff3ce,0 0 0 5px #0a203b6e,0 5px 25px #05163345}
+#openMap:before,#openMap:after{content:"";position:absolute;z-index:1;left:50%;top:-6px;width:10px;height:10px;transform:translateX(-50%) rotate(45deg);border:2px solid #ffe2a6;background:#334564;box-shadow:0 0 4px #0d243b}
+#openMap:after{top:auto;bottom:-5px;width:6px;height:6px}
+#place{gap:19px}
+#zone{font-family:"Songti SC","Noto Serif CJK SC","STSong",serif;font-weight:bold;letter-spacing:.11em;line-height:1.35}
+#quest{font-size:13px;background:linear-gradient(to right,#0c244aad 60%,transparent);border:0;border-radius:5px;padding:4px 12px 4px 3px;box-shadow:none;text-shadow:0 1px 3px #091737;color:#ffecb5;letter-spacing:1px}
+#festive{position:absolute;left:var(--left);top:calc(var(--top) + clamp(114px,9.8vw,156px) + 20px);color:#fff5ce;height:37px;gap:9px;padding:0 14px 0 10px;background:linear-gradient(to right,#621828ed,#690d24bd);border:1px solid #eace87c7;border-radius:4px 24px 24px 4px;letter-spacing:.06em;font-size:14px;font-weight:600}
+#festive svg{color:#ffe192;width:19px;height:19px}
+#festive i{font:23px/1 Georgia,serif}
+#hint{border-radius:5px;background:linear-gradient(90deg,transparent,#19234095 12%,#192340a8 85%,transparent);box-shadow:none;padding-inline:32px;font-size:13px;transition:opacity .75s}
+body.walking #hint{opacity:0}
+#buddy{background:linear-gradient(100deg,#132449dd,#152644b0 78%,transparent);border:0;border-radius:34px 0 0 34px;padding-right:26px;text-shadow:0 1px 5px #0e1639;box-shadow:none}
+#buddy img{background:linear-gradient(135deg,#c0e6f8,#486baa);outline:1px solid #fff0bb;outline-offset:2px}
+#buddy svg{color:#ffedc6}
+#flight{border:2px solid #ffe5ab;box-shadow:0 0 0 3px #1c3159a8,inset 0 0 0 4px #94eafb29}
+#flight svg{filter:drop-shadow(0 1px 4px #73cbff)}
+#interact,.actions button.current{color:#fff3c5;background:#293956eb;border-color:#ffeab4}
+#route{z-index:2}
+#load{background:radial-gradient(ellipse at bottom,#3f537b,#0e1939)}
+#notice{pointer-events:none}
+#present{padding:0 10px}
+.giftstar{font-size:48px;line-height:1.2;color:#bc7e2a;text-shadow:0 0 14px #f5ad2f}
+#parcelText{max-width:360px;margin:14px auto}
+@media(max-width:990px){
+ #festive{top:calc(var(--top) + 116px);font-size:13px}
+ #place{gap:14px}
+}
+@media(pointer:coarse){
+ #buddy{top:auto;bottom:calc(var(--bot) + 148px);padding-right:16px}
+ #buddy img{width:32px;height:32px}
+ #moves #flight{background-color:#102747}
+}
+@media(max-width:660px){
+ #place{gap:11px}#quest{font-size:11px;padding-right:4px}
+ #festive{top:calc(var(--top) + 92px);font-size:12px;height:30px;padding:0 10px 0 6px;gap:5px}
+ #festive svg{width:16px;height:16px}
+ #buddy{top:auto;bottom:calc(var(--bot) + 148px)}
+ #route{top:calc(var(--top) + 92px);height:30px;font-size:11px;padding:0 7px;max-width:55vw}
+ #notice{top:19%}
+}
+@media(max-height:510px){
+ #buddy{top:auto;bottom:calc(var(--bot) + 115px)}
+ #festive{top:calc(var(--top) + 83px);font-size:12px;height:29px}
+ #route{top:65px}
+}
+@media(max-width:368px){
+ #place{gap:7px}
+ #openMap{width:63px}#zone{font-size:15px}#quest{font-size:10px;gap:3px}
+ nav{gap:3px}#journal{padding:0 6px}
+}
+#hud{transition:opacity .45s}
+body.looking #hud{opacity:.12}
+body.looking #notice{top:auto;bottom:10%}
+@media(prefers-reduced-motion:reduce){#hud,#hint{transition:none}}

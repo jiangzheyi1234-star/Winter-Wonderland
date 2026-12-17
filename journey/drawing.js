@@ -11,8 +11,8 @@
     const v=color(c);if(v[3])return v;
     const f=1/(hypot(dx,dy,dz)||1),x=dx*f,y=dy*f,z=dz*f;
     const light=max(0,-.61*x+.69*y+.39*z);
-    const l=.748+.105*y+.235*light;
-    return [v[0]*l+4*light,v[1]*(l+.014),v[2]*(l+.078)+14*(1-light)];
+    const l=.655+.094*y+.31*light;
+    return [v[0]*l+9*light,v[1]*(l+.032),v[2]*(l+.115)+21*(1-light)];
   }
   const table=new Map();
   function circle(n,yaw) {
@@ -113,7 +113,7 @@
       return {items:new Float32Array(staticMesh?2304:180000),count:0,minX:1e9,maxX:-1e9,minY:1e9,maxY:-1e9,minZ:1e9,maxZ:-1e9};
     }
     const live=staticMesh?null:batch();
-    const sink={lights,add(a,b,c,v){
+    const sink={lights,add(a,b,c,v,v1=v,v2=v){
       let part=live;
       if(staticMesh){
         const key=Math.floor((a[0]+b[0]+c[0])/45)*1024+Math.floor((a[2]+b[2]+c[2])/45);
@@ -127,7 +127,8 @@
       if(i+18>data.length){part.items=new Float32Array(data.length*2);part.items.set(data);data=part.items;}
       for(let p=0;p<3;p++){
         const point=p===0?a:p===1?b:c;
-        data[i++]=point[0];data[i++]=point[1];data[i++]=point[2];data[i++]=v[0];data[i++]=v[1];data[i++]=v[2];
+        data[i++]=point[0];data[i++]=point[1];data[i++]=point[2];const rgb=p===0?v:p===1?v1:v2;
+        data[i++]=rgb[0];data[i++]=rgb[1];data[i++]=rgb[2];
       }
       part.count=i;
     }};

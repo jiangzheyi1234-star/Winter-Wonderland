@@ -8,8 +8,8 @@ global.localStorage = {
   setItem(key, value) { storage.set(key, String(value)); }
 };
 global.winterMusic = { chime(note) { notes.push(note); } };
-for (const script of ['drawing', 'trees', 'town', 'citadel', 'isles', 'valley',
-                      'spirits', 'traveler', 'control', 'field']) {
+for (const script of ['drawing', 'trees', 'town', 'citadel', 'isles', 'starfir', 'festival', 'snow', 'valley',
+                      'spirits', 'traveler', 'control', 'trails', 'sleigh', 'field']) {
   require('../journey/' + script + '.js');
 }
 
@@ -148,6 +148,20 @@ const bells = fixed.filter(a => a.type === 'chime');
 assert.ok(residents.length >= 4 && letters.length >= 2);
 assert.equal(bells.length, 3);
 for (const resident of [...residents,...letters]) arrive(resident);
+// Open in a non-prescribed order. The tree unlocks the light, each box pays once.
+const presents=fixed.filter(a=>a.type==='gift');
+assert.equal(presents.length,4);
+for(const i of [2,0,3,1]){
+  const gift=presents.find(a=>a.id===i);
+  arrive(gift);
+  const quantity=state.fruit,expected=i===0?5:2;
+  assert.equal(field.unwrap(gift),expected);
+  assert.equal(field.unwrap(gift),0);
+  assert.equal(state.fruit,quantity+expected);
+  assert.equal(state.starlit,state.presents.has(0));
+  console.log('Verified gift',gift.name,'at',p.x,p.z);
+}
+assert.equal(state.presents.size,4);
 for (const bell of bells) {
   assert.ok(!field.unlocked(7));
   arrive(bell);
@@ -212,6 +226,9 @@ assert.ok(!state.unsaved && storage.size);
 const restored = createTravelerControl(env);
 const reloaded = createField(env, restored, () => {});
 assert.deepEqual(reloaded.state.friends,state.friends);
+assert.deepEqual(reloaded.state.presents,state.presents);
+assert.ok(reloaded.state.starlit);
+assert.equal(reloaded.unwrap(presents[0]),0);
 assert.deepEqual(reloaded.state.bells,state.bells);
 assert.equal(reloaded.state.ally,state.ally);
 assert.equal(reloaded.state.fruit,state.fruit);
@@ -223,6 +240,14 @@ for (const {id, hx, hz} of recruited) {
 assert.ok(distance(restored.p,p)<.001);
 assert.equal(restored.rig.yaw,ctrl.rig.yaw);
 const [journal] = storage.keys();
+// Load an existing save created before the holiday update.
+storage.set(journal,JSON.stringify({ally:1,fruit:7,friends:[0,1],bells:[2],x:0,z:37,yaw:0}));
+const prior = createField(env,createTravelerControl(env),()=>{});
+assert.equal(prior.state.ally,1);
+assert.equal(prior.state.fruit,7);
+assert.equal(prior.state.bells.size,1);
+assert.equal(prior.state.presents.size,0);
+assert.equal(prior.state.starlit,false);
 storage.set(journal,'{invalid JSON');
 const safe = createField(env, createTravelerControl(env), text => notices.push(text));
 assert.deepEqual([...safe.state.friends],[0]);

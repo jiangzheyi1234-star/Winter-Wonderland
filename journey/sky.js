@@ -1,178 +1,252 @@
-// The sky is fixed to the same axes as the terrain. Precompute a seamless
-// cylindrical aurora, then follow view rays into it when the camera turns.
+// A baked sky dome, seen through the same orbit camera as the rest of the world.
+// Longitudes wrap at north. The moon, stars and meteor are projected separately
+// at screen resolution, so fine detail survives the low-cost panorama lookup.
 (() => {
   'use strict';
-  const { PI,sin,cos,abs,sqrt,floor,max,min,round }=Math;
-  const TAU=2*PI, degree=PI/180;
-  const N=2048, R=N/4, scale=N/TAU;
-  const sky=new Uint32Array(N*(R+1));
-  const colors=[
-    [0,198,222,255],[4,255,191,187],[8,222,167,231],[13,118,127,216],
-    [20,49,95,184],[27,35,65,144],[38,11,19,64],[56,12,17,54],[90,6,12,40]
-  ];
-  const base=new Float32Array((R+1)*3);
+  const {PI,sin,cos,abs,sqrt,floor,max,min,round,exp}=Math;
+  const tau=2*PI,N=2048,R=N/4,scale=N/tau,rows=300;
+  const sky=new Uint32Array(N*(rows+1));
   const pack=(r,g,b)=>0xff000000|(min(255,b)<<16)|(min(255,g)<<8)|min(255,r);
-  const gaussian=new Float32Array(2048);
-  for(let i=0;i<2048;++i) gaussian[i]=Math.exp(-((i/512)**2));
-  const glow=q=>gaussian[min(2047,abs(q*512)|0)];
-  let seed=19194;
+  const stops=[
+    [0,176,180,228],[.06,246,182,199],[.115,255,178,178],[.16,209,146,191],
+    [.212,127,118,193],[.275,61,82,165],[.35,29,48,125],[.45,17,31,91],
+    [.60,15,24,70],[.80,12,16,57],[.91,11,14,49],[1,11,14,49]
+  ];
+  const clamp=n=>n<0?0:n>1?1:n;
+  const bell=new Float32Array(2048);
+  for(let i=0;i<2048;i++)bell[i]=exp(-((i/512)**2));
+  const glow=x=>bell[min(2047,abs(x*512)|0)];
+  let seed=284145;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
-
   function panorama(){
-    let stop=1;
-    for(let j=0;j<=R;j++){
-      const el=j*90/R;
-      while(el>colors[stop][0])stop++;
-      const from=colors[stop-1],to=colors[stop];
-      const k=(el-from[0])/(to[0]-from[0]);
-      for(let c=0;c<3;c++)base[j*3+c]=from[c+1]*(1-k)+to[c+1]*k;
+    const tones=new Float32Array(3*(rows+1));
+    for(let y=0,s=1;y<=rows;y++){
+      const el=y/scale;
+      while(el>stops[s][0])s++;
+      const a=stops[s-1],b=stops[s],f=(el-a[0])/(b[0]-a[0]);
+      for(let k=0;k<3;k++)tones[y*3+k]=a[k+1]*(1-f)+b[k+1]*f;
     }
+    // Vary the envelope and fold spacing rather than repeating a ray pattern.
+    // Everything is a whole number of cycles to keep the meridian invisible.
     for(let i=0;i<N;i++){
       const a=i/scale;
-      // Two differently coloured curtains undulate at different altitudes.
-      const wave=.305-.089*cos(5*a+.28)+.036*sin(11*a-.65)+.015*sin(20*a+.18);
-      const upper=.44-.09*cos(4*a-1.15)+.037*sin(10*a+1.25)+.011*sin(17*a);
-      const phase=a+.023*sin(9*a)+.004*sin(37*a);
-      const comb=.56+.2*sin(74*phase)+.12*sin(174*phase)+.09*sin(321*phase);
-      const ray=.44+.23*sin(103*a+.4)+.195*sin(170*a)+.121*sin(212*a-.6);
-      const intensity=.72-.15*cos(a*6)+.14*sin(9*a);
-      const height=.105+.061*comb+.029*sin(23*a);
-      const pink=.69+.29*sin(a*5-1.4);
-      const plume=.54+.21*sin(a*7)+.14*cos(a*13);
-      const cloud=.24+.21*cos(7*a)+.22*sin(20*a)+.15*cos(a*31);
-      const moonlight=glow((a-21*degree)*6);
-      for(let j=0;j<=R;j++){
-        const t=j/scale, d=t-wave, v=t-upper;
-        // A soft lower bloom, a concentrated rim and long upward filaments.
-        const edge=glow(d*(d<0?39:18));
-        const stream=glow(d/(d<0?.057:height));
-        const shade=1-.81*moonlight*glow((t-16*degree)*9);
-        const body=intensity*(.40*edge+stream*(.37+.72*comb))*shade;
-        const tail=glow((d-.097)/.152)*comb*intensity;
-        const violet=plume*(.50*glow(v*23)+(.47+ray)*glow(v/(v<0?.077:.164)))*shade;
-        const mist=glow((t-.117)*12)*cloud;
-        const k=3*j;
-        sky[j*N+i]=pack(base[k]+body*15+tail*10+violet*pink*100+mist*25,
-          base[k+1]+body*173+tail*32+violet*32+mist*9,
-          base[k+2]+body*101+tail*41+violet*128+mist*14);
+      const warp=a+.041*sin(a*8+.42)+.022*cos(13*a+.81)+.006*sin(32*a);
+      const ridge=.365-.101*cos(4*a+1.10)+.043*sin(9*a-1.95)+.015*cos(warp*20+.4);
+      const mag=.59+.34*cos(5*a+.76)+.09*cos(14*a);
+      const second=ridge+.027+.02*cos(8*a-2)+.016*sin(warp*24);
+      const folds=.77+.133*sin(warp*32)+.072*cos(warp*51)+.039*cos(warp*94+.4)+.021*sin(warp*161+1.3);
+      const ht=.08+.081*folds+.036*sin(warp*13);
+      const violet=.526+.057*sin(4*a+.72)+.042*cos(10*a);
+      const ink=.53+.28*cos(4*a+.92)+.12*sin(warp*20);
+      const warmth=.52+.4*cos(3*a+.9)+.08*sin(11*a);
+      const moon=glow(min(abs(a-.209),tau+.209-a)*5.75);
+      // Cloud banks: irregular nested contours, a cool shadow, and thin
+      // peach-coloured undersides catching the last light below the horizon.
+      const twirl=a+.018*sin(18*a)+.006*sin(48*a);
+      const brush=(.004*sin(45*twirl)+.002*sin(94*a)+.0012*sin(142*a+.79)+.0006*sin(287*a));
+      const cl=.185+.023*sin(5*a-.8)+.011*sin(13*a)+.005*cos(twirl*31)+brush*.36;
+      const thick=.021+.019*cos(8*a-.82)+.019*sin(13*a-2.1)+.012*sin(27*twirl)+brush;
+      const thin=.24+.022*sin(5*a-1)+.017*sin(12*a+.6)+brush*.26;
+      const tw=.004+.002*cos(a*28)+.006*sin(9*a+.8)+brush*.28;
+      const billow=.6*sin(85*a)+.4*cos(122*twirl)+.55*sin(33*a);
+      const veil=.68+.34*cos(26*a)+.29*sin(63*twirl);
+      for(let j=rows;j>=0;j--){
+        const t=j/scale,k=j*3;
+        let r=tones[k],g=tones[k+1],b=tones[k+2];
+        if(t<.86){
+          const d=t-ridge,s=t-second;
+          const fade=clamp((.86-t)*5)*(1-moon*.83);
+          const light=mag*fade*(.32*glow(d/.021)+.18*glow(d/.009)+
+            .57*glow(d/(d<0?.031:ht))*folds+.22*glow(s/(s<0?.013:ht))+.13*glow((d-.095)/.18));
+          const blue=ink*glow((t-violet)/.09)*fade*(.8+.38*sin(18*a+3*t));
+          const haze=glow((t-.19)/.089)*(warmth-.45);
+          r+=light*41+blue*46+haze*65;
+          g+=light*152+blue*32+haze*17;
+          b+=light*83+blue*77-haze*9;
+          if(t<.34){
+            const arc=t-cl;
+            const puff=sin(a*38+arc*261)+.5*cos(87*a-arc*380)+.27*sin(254*a+arc*180);
+            const u=arc+.004*(puff+billow),v=t-thin+.003*puff;
+            const low=clamp((.004+min(u*.93,thick+.005*billow-u))*174)*clamp(21*thick+.14*billow);
+            const top=clamp((.002+min(v,tw-v))*280)*clamp(75*tw);
+            const depth=clamp(u*21);
+            const filigree=glow((v+.004)*730)*clamp(61*tw)+glow((u+.008)*412)*clamp(16*thick);
+            const trim=(low*glow(u*116)+top*.65+filigree*.41)*clamp(veil-.32*puff);
+            const shade=low*(.56+depth*.24)+top*.16;
+            r+=(233-115*depth-r)*shade+trim*64;
+            g+=(157-39*depth-g)*shade+trim*45;
+            b+=(203-11*depth-b)*shade+trim*21;
+          }
+        }
+        sky[j*N+i]=pack(r,g,b);
       }
     }
   }
-
-  // Points sampled directly on the celestial sphere, including a narrow
-  // stream of distant stardust. The larger stars have a tiny diamond bloom.
-  const stars=[];
-  for(let i=0;i<3100;i++){
-    const a=rand()*TAU;
-    const el=i<2350 ? Math.asin(rand()) :
-      .77+.36*sin(a*2+1.9)+.27*(rand()+rand()-1);
-    if(el<.12)continue;
-    const size=rand();
-    stars.push([sin(a)*cos(el),sin(el),cos(a)*cos(el),
-      size>.982?2:size>.81?1:0, (.28+rand()*.72)*min(1,(el-.12)*4)]);
+  const sphere=(az,el)=>[sin(az)*cos(el),sin(el),cos(az)*cos(el)];
+  const moon=sphere(.192,.321),stars=[];
+  for(let i=0;i<4200;i++){
+    const a=rand()*tau;
+    const t=i<3000?Math.asin(rand()):.72+.32*sin(2*a+.49)+.23*(rand()+rand()-1);
+    if(t<.148)continue;
+    const q=rand(),kind=q>.969?2:q>.78?1:0;
+    stars.push([...sphere(a,t),kind,(.26+rand()*.74)*clamp((t-.148)*8.2),rand()*tau]);
   }
-  const moon=[sin(21*degree)*cos(16*degree),sin(16*degree),cos(21*degree)*cos(16*degree)];
-  function crescent(ctx,x,y,r){
-    const glow=ctx.createRadialGradient(x,y,0,x,y,4*r);
-    glow.addColorStop(0,'#fff5c563');
-    glow.addColorStop(.22,'#ffedcd55');
-    glow.addColorStop(.53,'#bdcfff30');
-    glow.addColorStop(1,'#a2aeff00');
-    ctx.fillStyle=glow;ctx.fillRect(x-4*r,y-4*r,r*8,r*8);
-    const size=r/14;
-    // Offset occluder leaves the upper and lower horns of a pixel crescent.
-    for(let j=-14;j<14;j++){
-      ctx.fillStyle=j>10?'#ffe5ad':j>5?'#fff6d4':'#fffef2';
-      for(let i=-14;i<14;i++){
-        const u=i+.5,v=j+.5;
-        if(u*u+v*v>196||(u+4.8)**2+(v+3.6)**2<171)continue;
-        ctx.fillRect(round(x+i*size),round(y+j*size),
-          round(x+(i+1)*size)-round(x+i*size),round(y+(j+1)*size)-round(y+j*size));
+  function sheet(w,h=w){
+    const c=document.createElement('canvas');c.width=w;c.height=h;return c;
+  }
+  function halo(ctx,x,y,r,stops){
+    const g=ctx.createRadialGradient(x,y,0,x,y,r);
+    for(const [t,c] of stops)g.addColorStop(t,c);
+    ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);
+  }
+  function paintMoon(){
+    const c=sheet(1024),ctx=c.getContext('2d');
+    ctx.translate(512,512);
+    halo(ctx,0,0,511,[[0,'#fffde7ee'],[.196,'#ffead4ab'],[.223,'#fff0d972'],[.31,'#ffebd93f'],[.53,'#dcd8ff20'],[.81,'#c4cbff09'],[1,'#c4cbff00']]);
+    const disc=(x,y,r,fill)=>{
+      ctx.fillStyle=fill;ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fill();
+    };
+    const pearl=ctx.createLinearGradient(-62,-94,42,88);
+    pearl.addColorStop(0,'#fffffa');pearl.addColorStop(.52,'#fffde5');pearl.addColorStop(1,'#ffe7c6');
+    disc(0,0,100,pearl);
+    ctx.save();ctx.clip();
+    // Overlapping basins make a few barely visible, irregular lunar seas.
+    for(const [x,y,r] of [[-52,-24,19],[-33,-43,17],[-69,8,13],[-13,14,12],[48,-37,20],[69,-14,13],[40,25,20],[6,61,14]]){
+      for(let i=0;i<17;i++){
+        const k=rand()*r*1.3,a=rand()*tau;
+        disc(x+sin(a)*k,y+cos(a)*k,r*(.2+rand()*.78),'#dda87a09');
       }
     }
+    for(let i=0;i<75;i++)disc(185*rand()-92,185*rand()-92,rand()*4+.66,i%3?'#fffdfd8c':'#dcb4972b');
+    ctx.restore();ctx.strokeStyle='#fffefaff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,99,0,tau);ctx.stroke();
+    return c;
   }
-  const atan=new Float32Array(4097), asin=new Float32Array(16385);
+  function paintStar(){
+    const c=sheet(96),ctx=c.getContext('2d');
+    halo(ctx,48,48,48,[[0,'#fcfdffed'],[.09,'#e5f8ffbb'],[.23,'#bae2ff5a'],[.56,'#92ceff1c'],[1,'#7cbaff00']]);
+    ctx.fillStyle='#f9faff';ctx.beginPath();
+    for(const [x,y] of [[0,-40],[3,-4],[26,0],[3,4],[0,40],[-3,4],[-26,0],[-3,-4]])ctx.lineTo(48+x,48+y);
+    ctx.closePath();ctx.fill();return c;
+  }
+  const atan=new Float32Array(4097),asin=new Float32Array(16385);
   for(let i=0;i<atan.length;i++)atan[i]=Math.atan(i/4096)*scale;
-  for(let i=0;i<asin.length;i++)asin[i]=Math.asin(i/16384)*scale;
-  let buffer,ctx,img,pixels,norm,focus,W,H;
-  function resize(canvas,focal){
-    const factor=min(1,704/max(canvas.width,canvas.height));
-    W=max(1,round(canvas.width*factor));H=max(1,round(canvas.height*factor));
-    focus=focal;
+  for(let i=0;i<asin.length;i++)asin[i]=min(rows,Math.asin(i/16384)*scale);
+  let buffer,ctx,img,pixels,norm,focus,W,H,mosaic,luna,star,photo;
+  let w,h,sy,cy,cp,sp,big=[],lastTime=-1;
+  function resize(width,height,focal){
+    w=width;h=height;focus=focal;
+    const factor=min(1,730/max(w,h));
+    W=max(1,round(w*factor));H=max(1,round(h*factor));
     if(!buffer){
-      panorama();
-      buffer=document.createElement('canvas');
-      ctx=buffer.getContext('2d',{alpha:false});
+      panorama();luna=paintMoon();star=paintStar();
+      buffer=sheet(W,H);ctx=buffer.getContext('2d',{alpha:false});
+      mosaic=sheet(w,h);photo=mosaic.getContext('2d',{alpha:false});
     }
-    buffer.width=W;buffer.height=H;
-    img=ctx.createImageData(W,H);
-    pixels=new Uint32Array(img.data.buffer);
+    buffer.width=W;buffer.height=H;mosaic.width=w;mosaic.height=h;
+    img=ctx.createImageData(W,H);pixels=new Uint32Array(img.data.buffer);
     norm=new Float32Array(W*H);
     for(let j=0,k=0;j<H;j++){
-      const dy=(H*.5-j-.5)*canvas.height/H/focal;
+      const dy=(H*.5-j-.5)*h/H/focal;
       for(let i=0;i<W;i++,k++){
-        const dx=(i+.5-W*.5)*canvas.width/W/focal;
+        const dx=(i+.5-W*.5)*w/W/focal;
         norm[k]=16384/sqrt(1+dx*dx+dy*dy);
       }
     }
   }
-  let lastWidth,lastHeight;
+  function project(s,pad){
+    const z=cy*s[2]+sy*s[0],depth=z*cp+sp*s[1];
+    if(depth<.08)return null;
+    const d=focus/depth,x=w*.5+d*(cy*s[0]-sy*s[2]),y=h*.5-d*(cp*s[1]-sp*z);
+    const e=pad*d;
+    if(x< -e||x>w+e||y< -e||y>h+e)return null;
+    return [x,y,d];
+  }
   window.drawSky=function drawSky(canvas,cam){
-    const w=canvas.width,h=canvas.height,f=cam.focal;
-    if(w!==lastWidth||h!==lastHeight||f!==focus) {
-      resize(canvas,f);lastWidth=w;lastHeight=h;
-    }
-    const out=canvas.getContext('2d');
-    const sp=sin(cam.pitch),cp=cos(cam.pitch),sy=sin(cam.yaw),cy=cos(cam.yaw);
-    const yaw=cam.yaw*scale;
-    const step=w/W/f;
+    const f=cam.focal;
+    if(w!==canvas.width||h!==canvas.height||f!==focus)resize(canvas.width,canvas.height,f);
+    sp=sin(cam.pitch);cp=cos(cam.pitch);sy=sin(cam.yaw);cy=cos(cam.yaw);
+    const yaw=cam.yaw*scale,step=w/W/f;
     for(let j=0;j<H;++j){
       const dy=(.5*H-j-.5)*h/H/f;
       const vertical=sp+dy*cp,forward=cp-dy*sp;
       const k=j*W;
-      if(vertical<=0){
-        pixels.fill(sky[0],k,k+W);
-        continue;
-      }
+      if(vertical<=0){pixels.fill(sky[0],k,k+W);continue;}
       const z=abs(forward);
-      // Opposite pixels share an elevation and mirrored azimuths.
       for(let i=0;i<W*.5;i++){
         const x=(W*.5-i-.5)*step;
-        let az=x<=z ? atan[(4096*x/z)|0] : R-atan[(4096*z/x)|0];
+        let az=x<=z?atan[(4096*x/z)|0]:R-atan[(4096*z/x)|0];
         if(forward<0)az=N*.5-az;
         const row=((asin[min(16384,vertical*norm[k+i])|0]+.5)|0)*N;
         pixels[k+i]=sky[row+(floor(yaw-az+.5)&(N-1))];
         pixels[k+W-1-i]=sky[row+(floor(yaw+az+.5)&(N-1))];
       }
     }
-    ctx.putImageData(img,0,0);
-    out.save();out.imageSmoothingEnabled=true;
-    out.drawImage(buffer,0,0,w,h);
-    const starScale=max(1,round(f/540));
-    let mx=null,my=null,mr=null;
-    for(let i=-1;i<stars.length;i++){
-      const s=i<0?moon:stars[i],z=cy*s[2]+sy*s[0],depth=z*cp+sp*s[1];
-      if(depth<.08)continue;
-      const x=round(w*.5+f*(cy*s[0]-sy*s[2])/depth);
-      const y=round(h*.5-f*(cp*s[1]-sp*z)/depth);
-      if(i<0){mx=x;my=y;mr=.037*f/depth;continue;}
-      if(x<0||x>w||y<0||y>h)continue;
-      if(mx!==null && (x-mx)**2+(y-my)**2<mr*mr*1.35)continue;
-      const p=starScale;
-      out.globalAlpha=s[4];
-      if(s[3]===2) {
-        out.fillStyle='#92ccff52';
-        out.fillRect(x-4*p,y-p,9*p,3*p);
-        out.fillRect(x-p,y-4*p,3*p,9*p);
-        out.fillStyle='#d5eeff';
-        out.fillRect(x-3*p,y,7*p,p);out.fillRect(x,y-3*p,p,7*p);
+    ctx.putImageData(img,0,0);photo.drawImage(buffer,0,0,w,h);
+    const p=max(.7,min(2,f/735)),m=project(moon,.25);
+    big.length=0;
+    for(let i=0;i<stars.length;i++){
+      const s=stars[i],q=project(s,.02);
+      if(!q)continue;
+      const [x,y]=q;
+      if(m&&(x-m[0])**2+(y-m[1])**2<(.058*m[2])**2)continue;
+      const a=s[4],k=s[3];
+      if(k===2){
+        const r=(6.5+5*a)*p;
+        big.push([x,y,r,a,s[5]]);
+        photo.globalAlpha=a*.65;
+        photo.drawImage(star,x-r,y-r,r*2,r*2);
+      }else if(k===1){
+        photo.globalAlpha=a;
+        photo.drawImage(star,x-4*p,y-4*p,8*p,8*p);
       }
-      out.fillStyle=i%7===0?'#ffeac1':'#f0f9ff';
-      const r=s[3]?p*2:p;
-      out.fillRect(x,y,r,r);
+      photo.globalAlpha=a;
+      photo.fillStyle=i%9===0?'#ffefae':'#f0f9ff';
+      const size=(k===0?.94:1.56)*p;
+      photo.fillRect(x-size*.5,y-size*.5,size,size);
     }
-    out.globalAlpha=1;
-    if(mx!==null && mx>=-4*mr&&mx<=w+4*mr&&my>=-4*mr&&my<=h+4*mr) crescent(out,mx,my,mr);
+    photo.globalAlpha=1;
+    if(m){
+      const [x,y,d]=m,r=.046*d*5.12;
+      photo.drawImage(luna,x-r,y-r,r*2,r*2);
+    }
+    canvas.getContext('2d').drawImage(mosaic,0,0);
+    lastTime=-1;
+  };
+  let dirty=null;
+  function meteor(out,t){
+    const u=((t+8)%14)/1.42;
+    if(u>=1)return;
+    const angle=-.34+(floor((t+8)/14)-1)*2.39;
+    const at=k=>sphere(angle+k*.46,.416-k*.188+.015*sin(angle));
+    const a=project(at(u),.22),b=project(at(u-.33),.22);
+    if(!a||!b)return;
+    const [x,y,d]=a,[x0,y0]=b,r=max(6,d*.014);
+    const grad=out.createLinearGradient(x,y,x0,y0);
+    grad.addColorStop(0,'#ffffedfa');grad.addColorStop(.3,'#d3fdffa0');grad.addColorStop(1,'#82c4ff00');
+    out.globalAlpha=.85*sin(u*PI);out.strokeStyle=grad;out.lineWidth=max(1,d*.0017);
+    out.beginPath();out.moveTo(x,y);out.lineTo(x0,y0);out.stroke();
+    out.drawImage(star,x-r,y-r,r*2,r*2);
+    dirty=[min(x,x0)-r-2,min(y,y0)-r-2,abs(x-x0)+2*r+4,abs(y-y0)+2*r+4];
+  }
+  // Repaint just the previous sparkle footprints, not the whole sky dome.
+  window.animateSky=function(canvas,t){
+    if(!mosaic||!Number.isFinite(t)||abs(t-lastTime)<.04)return;
+    const out=canvas.getContext('2d');
+    out.save();
+    const restore=(x,y,d,e)=>{
+      const a=max(0,floor(x)),b=max(0,floor(y)),u=min(w,Math.ceil(x+d))-a,v=min(h,Math.ceil(y+e))-b;
+      if(u>0&&v>0)out.drawImage(mosaic,a,b,u,v,a,b,u,v);
+    };
+    if(lastTime>=0){
+      if(dirty)restore(...dirty);
+      for(const [x,y,r] of big)restore(x-r-1,y-r-1,r*2+2,r*2+2);
+    }
+    dirty=null;lastTime=t;
+    for(const [x,y,r,a,p] of big){
+      out.globalAlpha=a*(.36+.28*sin(p+t*1.92));
+      out.drawImage(star,x-r,y-r,r*2,r*2);
+    }
+    meteor(out,t);
     out.restore();
   };
 })();

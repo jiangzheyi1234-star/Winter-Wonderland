@@ -2,12 +2,12 @@
 window.buildTown = function buildTown(g,env) {
   'use strict';
   const {abs,cos,sin,PI}=Math, q=PI/2;
-  const dark='#4d3b53', pine='#16636a', oak='#935353', stave='#724154', bronze='#cb7955',
-    yellow='#ffbf59', snow='#fffcf7', frost='#cddff9', brick='#ad5152', ice='#a3c0e3',
-    lamp='!ffcb66', light='!fff6b1', red='#d3475c';
+  const dark='#34273d', pine='#14514d', oak='#865045', stave='#532d39', bronze='#c8794e',
+    yellow='#ffbf59', snow='#d9e6ff', frost='#b2c9ee', brick='#ad5152', ice='#a3c0e3',
+    lamp='!ffb344', light='!fff4a9', red='#da2046';
   const signs=[-1,1], roofs=[
-    ['#b33859','#7c3259','#ffcc92','#138588'],
-    ['#305e9d','#3c3963','#ffc1ad','#c4425b'],
+    ['#9d2643','#6d2343','#ffcf97','#c92244'],
+    ['#663853','#442535','#ffd8aa','#146458'],
     ['#2b8289','#244465','#f4eee5','#cf5255'],
     ['#735193','#422d61','#ffdcad','#228b94']
   ];
@@ -50,7 +50,12 @@ window.buildTown = function buildTown(g,env) {
     b.box(x,y,z+.035,width+.24,h+.24,.13,dark);
     sheet(l,d,r,t,.103,'!ffa655');
     sheet(l+.07,d+.07,r-.07,t-.07,.108,lamp);
-    sheet(l+.07,d+.07,r-.07,y-.04,.11,'!ffde86');
+    sheet(l+.07,d+.07,r-.07,y-.04,.11,'!ffe696');
+    for(const s of signs) {
+      const edge=x+s*width*.495,u=x+s*width*.24;
+      b.tri([edge,d,z+.112],[u,d,z+.112],[edge,y+.08,z+.112],'#e36b3e');
+      b.tri([edge,t,z+.112],[u,t,z+.112],[edge,y-.05,z+.112],'#d36040');
+    }
     sheet(x-.055,d,x+.055,t,.116,stave);
     sheet(l,y-.04,r,y+.05,.12,stave);
     b.box(x,t+.16,z+.14,width+.48,.12,.38,stave);
@@ -74,9 +79,142 @@ window.buildTown = function buildTown(g,env) {
     }
     for(const s of signs)b.beam([s*(width*.5-.1),y-1.1,z],[s*(width*.5-.1),y-.4,z+1],.055,.055,stave,5,false);
   }
+  // Woven fir garlands, warm bulbs and velvet bows.
+  function bow(b,x,y,z,k=1) {
+    const a=b.local(x,y,z,0,k);
+    for(const s of signs) {
+      a.quad([0,.08,0],[s*.41,.257,.07],[s*.43,-.091,.16],[0,-.08,0],red);
+      a.tri([0,0,.04],[s*.43,-.091,.16],[s*.28,-.165,.017],'#ad1935');
+      a.quad([0,.05,0],[s*.13,-.032,0],[s*.33,-.46,.05],[s*.12,-.38,.12],'#c72439');
+      a.tri([s*.12,-.38,.12],[s*.16,-.52,.14],[s*.23,-.41,.096],red);
+    }
+    a.ell(0,0,.11,.136,.135,.11,'#fc3545',6,3);
+  }
+  function swag(b,x1,x2,y,z,sag,n){
+    const at=(i,j=0,k=0)=>[x1+i*(x2-x1)/n,y-sag*sin(i*PI/n)+j,z+.055*sin(i*PI/n)+k];
+    for(let i=0;i<n;i++){
+      b.beam(at(i),at(i+1),.121,.121,i%2?pine:'#174740',4,false);
+      b.tri(at(i,0,.035),at(i+.56,-.213,.06),at(i+1,-.02,.11),'#236854');
+      b.beam(at(i,-.02,.126),at(i+1,-.02,.126),.017,.017,'#ffae51',3,false);
+      const p=at(i,-.086,.135);
+      b.ell(...p,.057,.082,.057,i%3?'!ffdf69':'!fffbe1',4,2);
+      if(i%2===1)b.glow(...p,'#ff9737',.39);
+    }
+    bow(b,...at(0,0,.15),.76);
+    bow(b,...at(n,0,.15),.76);
+  }
+  function wreath(b,x,y,z,r) {
+    const ring=i=>[x+r*sin(i*PI/8),y+r*cos(i*PI/8),z];
+    for(let i=0;i<16;i++) {
+      const p=ring(i);
+      b.beam(p,ring(i+1),.31*r,.34*r,i%2?'#0c534b':'#158066',5,false);
+      b.ell(p[0],p[1],z+.31*r,.109*r,.109*r,.105*r,i%2?light:'#ff3535',4,2);
+    }
+    bow(b,x,y+r,z+.25*r,1.45*r);
+  }
+
+  // Warm pastry shop. A bay high in the western slope looks onto the lake path.
+  function pastryHouse(b,w,d,W,D,eave,peak) {
+    const slope=b.local(-w,0,.26,q);
+    const c='#663246';
+    slope.box(0,6.08,.06,2.59,2.57,1.56,c);
+    slope.box(0,6.27,.82,2.34,2.28,.19,'#ffd699');
+    slope.tri([-1.21,7.17,.93],[1.21,7.17,.93],[0,8.65,.93],'#ffd699');
+    slope.box(0,5.14,.97,2.74,.27,.61,stave);
+    slope.box(0,5.31,.97,2.8,.14,.66,snow);
+    windowpane(slope,0,6.27,.95,red,1.23,1.48);
+    for(const s of signs) {
+      const x=s*1.61;
+      slope.box(s*1.18,6.18,.94,.17,1.92,.19,stave);
+      for(const [h,color] of [[0,c],[.16,snow]]) {
+        slope.quad([0,8.68+h,1.36],[x,7.05+h,1.36],[x,7.05+h,-3.82],[0,8.68+h,-3.82],color);
+      }
+      slope.quad([0,8.68,1.36],[x,7.05,1.36],[x,7.21,1.36],[0,8.84,1.36],frost);
+      slope.quad([x,7.05,1.36],[x,7.05,-3.82],[x,7.21,-3.82],[x,7.21,1.36],frost);
+      slope.beam([0,8.68,1.36],[x,7.05,1.36],.171,.174,stave,4,false);
+      slope.beam([0,8.71,1.48],[x,7.08,1.48],.035,.035,'#ecac55',5,false);
+      for(let i=1;i<=5;i++){
+        const v=[x*i/5,8.61-1.63*i/5,1.5];
+        slope.ell(...v,.077,.089,.077,light,4,2);
+        slope.glow(...v,'#ffad4d',.49);
+      }
+    }
+    star(slope,0,7.92,1.04,.30,light,6);
+    // Timber infill and string lights mounted to the gable.
+    for(const s of signs) {
+      for(const u of [.33,.6,.83]){
+        const x=w*u*s,h=(1-u)*(peak-eave);
+        b.box(x,eave+h*.5,d+.047,.138,h,.16,stave);
+      }
+      for(const i of [0,1,2,3]) {
+        const y=.84+i*.13;
+        b.box(s*2.8,y,d+.033,2.4,.063,.08,bronze);
+      }
+      b.box(s*2.79,3.85,d+.04,2.52,.15,.19,stave);
+      b.beam([s*1.46,3.08,d+.1],[s*1.97,3.82,d+.1],.085,.09,oak,4,false);
+      const side=b.local(s*w,0,0,-s*q);
+      side.box(0,3.92,.04,d*2,.22,.18,stave);
+      for(const i of signs) {
+        side.beam([0,3.1,.06],[i*.97,3.85,.06],.093,.099,stave,4,false);
+        side.beam([i*(d-.11),3.16,.06],[i*(d-.92),3.85,.06],.093,.099,stave,4,false);
+      }
+      const start=[0,peak-.16,D+.06],end=[s*W,eave-.50,D+.06];
+      b.beam(start,end,.12,.12,stave,5,false);
+      for(let j=1;j<15;j++){
+        const k=j/14,p=[end[0]*k,(1-k)*start[1]+k*end[1],D+.18];
+        b.ell(...p,.06,.094,.06,j%3?'!ffef9d':'!fffef0',5,3);
+        if(j%2)b.glow(...p,'#ffaf44',.44);
+      }
+      lantern(b,1.47*s,2.41,d+.42,.82);
+    }
+    // Cake-shop blade sign. A steaming cup in cut brass hangs on two chains.
+    const sign=b.local(-w-1.47,3.516,1.08,.18);
+    b.box(-w-1.26,4.39,1.08,2.66,.13,.14,stave);
+    b.beam([-w,3.64,1.08],[-w-1.19,4.39,1.08],.083,.092,stave,5,false);
+    for(const s of signs)sign.beam([s*.44,.91,0],[s*.44,.53,0],.029,.029,bronze,5,false);
+    sign.box(0,0,0,1.77,1.02,.19,stave);
+    for(const s of signs){
+      const a=sign.local(0,0,0,s>0?0:PI);
+      a.box(0,0,.098,1.69,.94,.048,'#f9ad4d');
+      a.box(0,0,.123,1.62,.87,.041,'#103e4a');
+      const gold='!ffdd77';
+      for(const k of signs){
+        star(a,k*.616,0,.167,.141,gold,4);
+        a.beam([.082*k,.146,.159],[.125*k,.218,.159],.024,.023,gold,5,false);
+        a.beam([.125*k,.218,.159],[.066*k,.33,.159],.023,.013,gold,5,false);
+      }
+      a.quad([-.28,.077,.157],[.21,.077,.157],[.14,-.219,.157],[-.2,-.219,.157],gold);
+      a.box(-.027,-.279,.179,.67,.043,.041,gold);
+      for(let i=0;i<6;i++){
+        const at=j=>[.17+.17*sin(j*PI/6),-.04+.1*cos(j*PI/6),.17];
+        a.beam(at(i),at(i+1),.03,.03,gold,4,false);
+      }
+    }
+    bow(sign,0,.56,.15,.82);
+    sign.glow(0,0,.16,'#ffb44a',.8);
+    // A hanging rosette above the entrance, flanked by frosted shutters.
+    for(const k of signs) {
+      b.beam([k*1.48,3.90,d+.05],[k*.52,5.29,d+.05],.09,.09,stave,4,false);
+      b.beam([k*2.51,5.31,d+.12],[k*1.46,6.78,d+.12],.094,.094,oak,4,false);
+    }
+    star(b,0,4.47,d+.25,.511,'#ffb84f',6);
+    b.glow(0,4.47,d+.32,'#ffc375',.86);
+    // Frost-edged snow skirts on the lower roof and old brick courses.
+    for(const s of signs) {
+      b.box(s*W,eave-.31,0,.28,.18,D*2+.3,snow);
+      for(let i=-6;i<6;i++) {
+        const z=D*i/6;
+        b.tube(s*W,eave-.65-.08*cos(i*4),z,0,.071,.28+.08*cos(i*4),ice,5,0,false);
+      }
+    }
+    for(let i=0;i<6;i++) {
+      b.box(w*.54,peak+.28-i*.36,-.42*d,.926,.032,1.067,'#d88264');
+      b.box(w*.54+(i%2?.13:-.14),peak+.12-i*.36,-.42*d,.047,.32,1.067,'#d88264');
+    }
+  }
   function chalet(X,Z,yaw,w,d,eave,peak,palette,style) {
     const b=g.local(X,0,Z,yaw), [roof,shade,plaster,door]=roofs[palette],
-      open=style==='post', high=style==='inn'||open, trim=style!=='cottage',
+      bakery=style==='bakery', open=style==='post', high=style==='inn'||open, trim=style!=='cottage',
       W=w+.58,D=d+.68,E=eave-.34,k=high?2.35:1.87;
     function solid(x,z,width,depth){
       const sideways=abs(sin(yaw))>.5;
@@ -147,7 +285,7 @@ window.buildTown = function buildTown(g,env) {
       b.beam([w,eave-.02,z],[0,peak-.23,z],.13,.13,stave,4,false);
       b.box(s*w,eave-.23,0,.27,.35,2*d+.3,dark);
       const side=b.local(s*w,0,0,-s*q);
-      for (const i of signs) windowpane(side,d*.47*i,k,0,door,1.25,1.55,style==='shop');
+      for (const i of signs) windowpane(side,d*.47*i,k,0,door,1.25,1.55,style==='shop'||bakery);
       side.box(0,eave*.5,.04,.18,eave,.18,stave);
       if(high)side.box(0,3.9,.07,d*2,.23,.18,stave);
       const wx=w*.645;
@@ -167,7 +305,7 @@ window.buildTown = function buildTown(g,env) {
       b.box(0,1.94,d+.31,.08,.82,.04,oak);
       b.box(0,1.94,d+.31,1.07,.08,.04,oak);
       b.ell(-.57,1.07,d+.30,.10,.10,.10,yellow,6,3);
-      if(trim)awning(b,d+.04,3.45,3.16,door);
+      if(trim)awning(b,d+.04,bakery?3.79:3.45,3.16,bakery?red:door);
       b.box(0,.05,d+.46,2.67,.1,.94,'#ae9287');
     } else awning(b,d+.04,5.24,4.92,door);
     if(trim){
@@ -202,26 +340,40 @@ window.buildTown = function buildTown(g,env) {
       const edge=i=>.23+.15*sin(i*1.7+s*3)+.13*sin(i*2.4);
       for(let j=0;j<10;j++){
         const z0=D*(j/5-1),z1=D*((j+1)/5-1);
-        const a=.18+abs(edge(j)),a1=.18+abs(edge(j+1));
-        panel(0,0,a,a1,z0,z1,snow,.10);
-        b.quad(point(a,z0,.10),point(a1,z1,.10),point(a1,z1,0),point(a,z0,0),frost);
+        const a=.51+.5*abs(edge(j)),a1=.51+.5*abs(edge(j+1));
+        panel(0,0,a,a1,z0,z1,snow,.21);
+        b.quad(point(a,z0,.21),point(a1,z1,.21),point(a1,z1,0),point(a,z0,0),frost);
         panel(.87,.87,1.01,1.01,z0,z1,snow,.09);
         if(j%3)b.tube(s*W,E-.32-.10*cos(j*4),z0,0,.09,.33+.10*cos(j*4),frost,5,0,false);
       }
     }
-    b.box(0,peak+.05,0,.36,.28,D*2+.24,snow);
+    b.box(0,peak+.12,0,.36,.30,D*2+.24,snow);
+    // The snow has a thick lip rather than a paper-thin ridge.
+    for(const sign of signs){
+      b.quad(roofPoint(sign,0,D,.21),roofPoint(sign,.64,D,.21),roofPoint(sign,.64,D,0),roofPoint(sign,0,D,0),frost);
+      b.quad(roofPoint(sign,0,-D,.21),roofPoint(sign,.64,-D,.21),roofPoint(sign,.64,-D,0),roofPoint(sign,0,-D,0),frost);
+    }
+    if(bakery)pastryHouse(b,w,d,W,D,eave,peak);
+    if(trim) {
+      for(const s of signs) {
+        const side=b.local(s*W,0,0,-s*q);
+        swag(side,-D,D,E-.12,.14,.38,12);
+        swag(b,s*w*.12,s*w,eave+.1,d+.22,.36,7);
+      }
+      wreath(b,0,open?5.08:2.02,d+(open?1.2:.36),open?.62:.40);
+    }
     const chimneyX=(palette%2?1:-1)*w*.54;
     b.box(chimneyX,peak-1,-.42*d,.89,3.6,1.04,brick);
     for(const y of [.45,.77])b.box(chimneyX,peak+y,-.42*d,1.13,.20,1.24,stave);
     b.box(chimneyX,peak+.94,-.42*d,1.18,.18,1.29,snow);
-    if(trim){
+    if(trim&&!bakery){
       b.tube(0,peak,.44*d,.055,.048,2.08,yellow,5);
       b.tube(0,peak+2,.44*d,.12,0,.30,yellow,5);
       ribbon(b,0,peak+1.91,.44*d,2.13,.16,.67,door);
     }
   }
   chalet(-13,28,0,4.5,3.93,4.42,8.58,0,'shop');
-  chalet( 13,28,0,4.4,3.88,4.97,9.25,1,'shop');
+  chalet(11.8,23.7,0,4.4,3.88,5.28,9.26,1,'bakery');
   chalet(-27,42,-q,4.65,4.07,4.38,8.27,2,'cottage');
   chalet( 27,42, q,4.26,3.72,4.49,8.74,3,'cottage');
   chalet(-20,58,-q,5.69,4.58,5.86,10.45,1,'inn');
@@ -246,6 +398,9 @@ window.buildTown = function buildTown(g,env) {
       lantern(b,k*1.88,2.19,1,.67);
     }
     b.box(0,3.42,0,4.96,.14,.14,bronze);
+    b.box(0,3.53,0,5.03,.16,.41,snow);
+    swag(b,-2.28,2.28,2.66,1.36,.18,12);
+    wreath(b,0,.56,1.10,.36);
     for(let i=-1;i<=1;i++) {
       b.box(i*1.2,1.13,.18,1.1,.26,1.14,dark);
       for(const u of signs)for(const v of signs){
@@ -255,12 +410,70 @@ window.buildTown = function buildTown(g,env) {
       }
     }
   }
+  // The two carved sentries hold up lanterns on striped peppermint crooks.
+  function candy(a,x,y,z,k=1){
+    const b=a.local(x,y,z,0,k);
+    for(let j=0;j<14;j++){
+      b.tube(0,j*.18,0,.085,.085,.18,j%2?red:snow,7,0,false);
+    }
+    const at=i=>[.39*(1-cos(i*PI/10)),2.52+.39*sin(i*PI/10),0];
+    for(let j=0;j<10;j++)b.beam(at(j),at(j+1),.085,.085,j%2?snow:red,7,false);
+    b.ell(.78,2.52,0,.09,.089,.089,yellow,6,3);
+  }
+  function sentinel(s) {
+    const x=s>0?8.03:-4.91,z=s>0?30.52:58.83,c=s===1?'#c71c37':'#137568',gold='#f8b54f';
+    env.block(x,z,.63);
+    const p=g.local(x,0,z,s>0?.32:PI+.5);
+    p.tube(0,0,0,.67,.63,.27,'#75233b',10);
+    p.tube(0,.17,0,.65,.63,.055,gold,10);
+    p.tube(0,.24,0,.63,.59,.084,snow,10);
+    p.tube(0,1.08,0,.346,.394,.91,c,10);
+    p.tube(0,1.08,0,.354,.359,.082,gold,10);
+    p.tube(0,1.24,0,.37,.38,.144,'#261e34',10);
+    p.box(0,1.31,.369,.16,.116,.067,gold);
+    p.tube(0,1.91,0,.399,.28,.14,gold,10);
+    p.tube(0,2,0,.302,.326,.638,'#ffd19f',12);
+    p.tube(0,2.59,0,.399,.432,.65,'#17223d',12);
+    p.tube(0,2.57,0,.41,.409,.09,gold,12);
+    p.tube(0,3.14,0,.45,.455,.08,gold,12);
+    p.tube(0,3.22,0,.46,.44,.11,snow,12);
+    p.ell(0,3.39,0,.122,.12,.122,gold,6,3);
+    star(p,0,2.896,.43,.175,gold);
+    for(const u of signs){
+      p.tube(.166*u,.36,0,.14,.148,.77,'#19253f',8);
+      p.tube(.166*u,.65,0,.152,.155,.066,gold,8);
+      p.box(.166*u,.427,.085,.30,.21,.44,'#251e30');
+      p.ell(.127*u,2.421,.296,.035,.068,.038,'#18223d',5,3);
+      p.ell(.193*u,2.324,.249,.062,.053,.033,'#fc836a',6,3);
+      p.tri([0,2.3,.345],[.23*u,2.198,.289],[.046*u,2.181,.34],dark);
+      p.ell(.337*u,2.25,0,.108,.29,.22,snow,6,4);
+      p.tube(.465*u,1.28,0,.097,.126,.597,c,8);
+      p.tube(.465*u,1.29,0,.123,.121,.109,dark,8);
+      p.tube(.465*u,1.36,0,.128,.129,.067,gold,8);
+      p.tube(.465*u,1.82,0,.177,.176,.105,gold,8);
+      p.ell(.465*u,1.226,.042,.136,.148,.141,snow,6,3);
+      for(let k=0;k<3;k++){
+        const y=1.51+k*.146;
+        p.ell(.18*u,y,.343,.04,.04,.04,gold,5,3);
+        p.beam([0,y,.389],[u*.18,y,.34],.019,.019,gold,4,false);
+      }
+    }
+    p.ell(0,2.319,.346,.054,.061,.056,'#fc9865',5,3);
+    p.quad([-.074,2.205,.324],[.074,2.205,.324],[.08,2.119,.329],[-.08,2.119,.329],light);
+    p.tube(0,1.77,.353,0,.126,.344,snow,6);
+    const cane=p.local(-.56*s,0,.164,s===1?PI:0);
+    candy(cane,0,0,0,1.12);
+    lantern(cane,.875,2.41,0,.81);
+    const post=cane.p(0,0,0);
+    env.block(post[0],post[2],.113);
+  }
   for(const s of signs) {
     stall(s);
-    // Pair of lantern standards framing the adventurer's first view.
-    for(const z of [29,52.8,67.5]) {
-      const x=(z===29?7.62:z===52.8?7.98:13.4)*s;
-      const p=g.local(x,0,z,z===29?s*1.18:0);
+    // Sentinels at the bakery and the town-square entrance.
+    sentinel(s);
+    for(const z of [52.8,67.5]) {
+      const x=(z===52.8?7.98:13.4)*s;
+      const p=g.local(x,0,z);
       p.tube(0,0,0,.39,.29,.38,dark,8);
       p.tube(0,.38,0,.21,.14,.25,bronze,8);
       p.tube(0,.63,0,.134,.087,3.5,dark,7);
@@ -269,30 +482,13 @@ window.buildTown = function buildTown(g,env) {
       p.beam([0,3.25,0],[.65*s,3.8,0],.049,.049,bronze,5,false);
       lantern(p,.83*s,3.22,0,1.1);
       env.block(x,z,.30);
-      if(z===29) {
-        const tint=s===1?'#317ca6':red;
-        const pennant=p.local(0,2.66,.12,s*.12);
-        pennant.box(.53*s,0,0,1.32,.082,.085,yellow);
-        for(let i=0;i<4;i++) {
-          const u=(.09+i*.25)*s,v=u+.25*s,y=-1.43-((i===0||i===3)?.18:0);
-          pennant.quad([u,0,0],[u,y,.12*sin(i)],[v,y,.12*sin(i+1)],[v,0,0],tint);
-        }
-        star(pennant,.58*s,-.61,.21,.40,yellow,6);
-      }
     }
-    const tub=g.local(s*7.85,0,31.3,0);
-    env.block(s*7.85,31.3,.40);
-    tub.tube(0,0,0,.29,.52,.63,brick,8);
-    tub.tube(0,.53,0,.54,.54,.12,bronze,8);
-    tub.ell(0,.72,0,.65,.39,.55,pine,7,4);
-    for(let j=0;j<7;j++) {
-      const a=j*2*PI/7;
-      tub.ell(.50*sin(a),1.00+.08*cos(4*a),.42*cos(a),.137,.135,.14,j%2?yellow:'#ff7295',4,2);
-    }
-    // Timber rail and wildflowers along each house.
+    // Timber rail and winter flower boxes along each house.
     for(const k of [0,1]) {
       const x=s*(k?17.91:9.63),z=34;
       for(const h of [.56,.96])g.box(x,h,z,4.23,.13,.11,oak);
+      g.box(x,1.046,z,4.24,.08,.162,snow);
+      swag(g,x-1.97,x+1.97,.99,z+.091,.22,10);
       for(const i of [-1,0,1]) {
         g.box(x+i*2,.595,z,.19,1.19,.18,stave);
         g.tube(x+i*2,1.19,z,.20,0,.21,snow,5);
@@ -336,5 +532,6 @@ window.buildTown = function buildTown(g,env) {
     b.box(0,.55,0,.89,.16,.88,bronze);
     b.box(0,.35,0,.095,.7,.90,yellow);
     b.box(0,.345,0,.90,.7,.1,yellow);
+    bow(b,0,.755,0,.59);
   }
 };

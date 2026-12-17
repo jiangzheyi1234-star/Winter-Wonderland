@@ -7,7 +7,7 @@ window.buildValley=function() {
   let state=1563;
   const random=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296);
   const pick=a=>a[floor(random()*a.length)];
-  const snow=(x,z)=>clamp(.22+(-z-6)/48+.12*sin(x*.19)+.22*cos((z+.6*x)*.17)+max(0,(abs(x)-92)/44,(z-85)/57));
+  const snow=(x,z)=>clamp(.94+.1*sin(x*.097+z*.07)-.51*soft(1-hypot(x-74,z+2)/52));
   const lakeD=(x,z)=>1-((x-2)/56)**2-((z+18+sin(x*.12)*2)/16)**2;
   const lake=(x,z)=>lakeD(x,z)>.09;
   const sites=[[-83,26],[74,-2],[62,75],[-78,-69],[84,-92]];
@@ -71,56 +71,28 @@ window.buildValley=function() {
     return false;
   }
   const env={height,terrain,snow,lake,road,block,wall,step,blocked,trees,houses,walls};
-  const turf=['#78bf9a','#80c79c','#77c79c','#7fc9a1','#81c8a1'];
-  const winter=['#c8dff3','#c0dbef','#c8e4f3','#bcd9f1'];
-  const blooms=['#94cad2','#91cebd','#a7dad4'];
-  const trail=['#e5c299','#ebc9a6','#ebc69d','#edcaa1'];
-  const water=['#43bde0','#3bb3d6','#43b5da','#3ab0d5'];
-  for(let j=0;j<L-1;j++)for(let i=0;i<W-1;i++){
-    const x=i*S-A,z=j*S-B,k=i+j*W;
-    const a=[x,grid[k],z],b=[x+2,grid[k+1],z],c=[x+2,grid[k+W+1],z+2],d=[x,grid[k+W],z+2];
-    const f=snow(x,z)+random()*.1,l=lakeD(x+1,z+1);
-    const pool=l>-.02?water:f>.79?winter:f>.58?blooms:turf;
-    const tone=road(x+1,z+1)&&(abs(x+1)>4||z>43)&&l<-.08&&z>-60?trail:pool;
-    g.tri(a,b,c,pick(tone));g.tri(a,c,d,pick(tone));
-    if(l>-.02&&random()>.67)g.disc(x+1,-.962,z+1,.16+random()*.6,.025,'!9ceffc',5,.1);
-  }
-  // Perimeter peaks sit beyond traversable foothills.
-  for(let i=0;i<69;i++){
-    const a=i*2.4,dist=150+random()*44;
-    const x=sin(a)*dist,z=cos(a)*dist-6;
-    const h=(25+random()*56)*(abs(x)<42&&z<0?.54:1),r=18+random()*35;
-    const top=[x-3,h,z+1],n=7;
-    const row=[],ice=[];
-    for(let j=0;j<n;j++){
-      const ang=a+j*PI*2/n,k=.5+random()*.36;
-      const p=[x+r*cos(ang),-5,z+r*sin(ang)];
-      row.push(p);ice.push(p.map((v,m)=>v*(1-k)+k*top[m]));
-    }
-    for(let j=0;j<n;j++){
-      const b=(j+1)%n;
-      g.tri(ice[j],ice[b],top,pick(winter));g.quad(row[j],row[b],ice[b],ice[j],pick(['#758bb5','#8da0c7','#8b9bba']));
-    }
-  }
-  // A continuous path underfoot with small dressed stones.
-  for(let z=-48;z<46;z++){
-    if(z>=-39&&z<3)continue;
-    const u=path(z),v=path(z+1);
-    const w=2.27+.16*sin(z*1.8),e=2.27+.16*sin((z+1)*1.8);
-    g.quad([u-w,.025,z],[u+w,.025,z],[v+e,.025,z+1],[v-e,.025,z+1],z<-35?'#a1b7d5':pick(trail));
-    for(let k=0;k<6;k++){
-      const a=u+(random()-.5)*4.8;
-      g.disc(a,.03,z+random(),random()*.32+.06,.06+random()*.16,pick(['#f5d8b7','#f3d6ad','#d8b593','#f0d0b2']),6,random());
-    }
-  }
+  const lanterns=[];
   function lamp(x,z,h=3.1){
     const y=height(x,z),b=g.local(x,y,z);
-    b.tube(0,0,0,.27,.17,.46,'#566381',6);
-    b.tube(0,.4,0,.09,.07,h-.45,'#3e3e60',6);
-    b.tube(0,h-.3,0,.19,.31,.18,'#cb8550',6);
-    b.tube(0,h-.12,0,.26,.32,.59,'!ffe795',6);
-    b.tube(0,h+.47,0,.44,.07,.39,'#3a557d',6);b.ell(0,h+.92,0,.09,.15,.09,'#ffc961',5,3);
-    b.glow(0,h+.19,0,'#ffb946',1.25);block(x,z,.18);
+    lanterns.push([x,z]);
+    b.tube(0,0,0,.29,.21,.48,'#303251',8);
+    b.tube(0,.45,0,.12,.076,h-.52,'#313355',8);
+    for(const y of [.43,.62,h-.67,h-.45])b.tube(0,y,0,.147,.14,.056,'#db9a42',8);
+    b.tube(0,.49,0,.24,.16,.09,'#eefaff',8);
+    b.tube(0,h-.35,0,.134,.33,.24,'#b6753a',8);
+    b.tube(0,h-.115,0,.24,.325,.63,'!ffdd74',6);
+    b.tube(0,h+.515,0,.45,.075,.35,'#283b60',6);
+    b.tube(0,h+.59,0,.404,.056,.33,'#f9feff',6);
+    b.ell(0,h+.954,0,.08,.14,.08,'#ffce70',6,4);
+    for(let j=0;j<6;j++){
+      const a=PI*j/3,u=cos(a),v=sin(a);
+      b.beam([u*.24,h-.13,v*.24],[u*.345,h+.55,v*.345],.027,.035,'#633e46',4,false);
+    }
+    b.glow(0,h+.22,0,'#ff8d26',2.15);
+    b.glow(0,h+.22,0,'#ffe476',.98);
+    b.sink.lights.at(-1).twinkle=true;
+    block(x,z,.18);walls.at(-1).h=h+1;
+    if(z>2&&z<60)holidayBow(b,0,h-.39,.13,1.12);
   }
   g.box(0,-.135,-18,7.7,.42,42,'#9cb6d3');
   for(let i=0;i<21;i++){
@@ -143,6 +115,8 @@ window.buildValley=function() {
     }
   }
   buildTown(g,env);
+  buildStarFir(g,env);
+  trees.push({x:-7.55,z:18.6,type:'christmas'});
   buildCitadel(g,env);
   buildIsles(g,env);
   // Ridge and northern sanctuary.
@@ -168,16 +142,16 @@ window.buildValley=function() {
     tree(g.local(x,y,z,random()*6,s),type,seed);
     trees.push({x,z,type});
     block(x,z,(type==='rose'?.47:.36)*s);const w=walls.at(-1);w.h=y+5.2*s;w.tree=true;
-    if(y===0)g.disc(x+.45*s,.014,z+.19*s,1.83*s,1.25*s,z<-23?'#a6bddb':'#5eaf8e',9);
+
   }
-  for(const [x,z,k,s] of [[-6.4,31,'rose',1.29],[6.6,29.8,'rose',1.16],[10,36,'green',1],[-10.8,37,'fir',1.05],[-7.5,19,'fir',1.35],[9.8,16,'fir',1.38],[-15,11,'rose',1.4],[14,5,'rose',1.18],[-22,17,'green',1.2],[-12,50,'rose',1.3],[13,49,'green',1.4],[-14,67,'fir',1.1],[14,66,'rose',1.21],[-8.8,-41,'snow',1.1],[9.2,-42,'snow',1.3]])plant(x,z,k,s);
+  for(const [x,z,k,s] of [[-8.07,31.5,'hero',1.23],[-9.8,36,'snow',1.21],[7.7,16.1,'hero',1.32],[18.5,31,'fir',1.8],[-15,11,'fir',1.65],[14,5,'snow',1.46],[-22,17,'fir',1.2],[-8.5,8,'fir',1.4],[8.6,5,'fir',1.3],[-12.3,9.1,'snow',1.33],[-18,-1,'fir',1.55],[17.5,-3,'fir',1.32],[-12,50,'rose',1.3],[13,49,'green',1.4],[-14,67,'fir',1.1],[14,66,'rose',1.21],[-8.8,-41,'snow',1.1],[9.2,-42,'snow',1.3]])plant(x,z,k,s);
   for(let i=0;i<565;i++){
     const x=random()*262-131,z=random()*260-136;
     if(reserve(x,z)||trees.some(t=>(x-t.x)**2+(z-t.z)**2<15)||blocked(x,z,1))continue;
-    const k=z<-40?pick(['snow','fir','fir']):x<-50?pick(['green','autumn']):x>45?pick(['rose','rose','green']):pick(['green','fir']);
+    const k=z<-40?pick(['snow','fir','fir']):x>45&&z<33?pick(['rose','rose','snow']):pick(['snow','fir','fir','fir','green']);
     plant(x,z,k,.72+.93*random());
   }
-  for(const [x,z] of [[-3.96,28],[4.11,25],[-3.72,12],[4.3,8],[-3.8,51],[3.7,55],[-11,60],[12,61],[-46,29],[44,35],[-55,-51],[54,-51]])lamp(x,z);
+  for(const [x,z] of [[-4.76,32.2],[4.84,31.36],[4.31,21],[-4.72,10.8],[4.3,8],[-3.8,51],[3.7,55],[-11,60],[12,61],[-46,29],[44,35],[-55,-51],[54,-51]])lamp(x,z);
   for(let i=0;i<430;i++){
     const x=random()*246-123,z=random()*244-128;
     if(reserve(x,z)||blocked(x,z,1))continue;
@@ -189,22 +163,28 @@ window.buildValley=function() {
   for(const side of [-1,1]) {
     for(let i=0;i<195;i++){
       const z=3+random()*39,x=path(z)+side*(2.45+random()*(z>23?4.3:7.7));
+      if(hypot(x+7.55,z-18.6)<4.1||x>6.6&&z>19&&z<30||i%3===0)continue;
       const kind=i%4===0?'tall':i%4===1?'pink':'flower';
       patch(small.local(x,0,z,random()*6,.46+random()*.63),kind,17*i+side);
     }
     // Rustic interrupted fences along the garden edges.
-    for(const start of [16,26,35]){
+    for(const start of (side===1?[15,26,35]:[26,35])){
       const x=side*(start===35?5.83:5.2);
       for(let j=0;j<3;j++){
         const z=start+j*1.6;
         g.box(x,.48,z,.16,.94,.16,'#9c6555');
-        g.tube(x,.95,z,.16,.06,.17,'#ffd589',4,.785);
+        g.tube(x,.95,z,.164,.064,.142,'#e6f3ff',4,.785);
+        if(j!==2){g.box(x,.86,z+.8,.15,.06,1.61,'#e3f2ff');garland(g,[x-side*.12,.89,z],[x-side*.12,.89,z+1.6],.25,7);}
         if(j!==2)for(const h of [.38,.78])g.box(x,h,z+.8,.12,.12,1.61,'#cb8e5b');
       }
       wall(x,start+1.6,.17,3.32);walls.at(-1).h=1;
     }
   }
+  winterFestival(g,small,env,lanterns);
   const chunks=g.build(),details=small.build(),lights=g.lights.slice();
+  const ground=artist(true);
+  snowValley(ground,env,chunks,path,lakeD,lanterns);
+  chunks.push(...ground.build());
   function visible(cam,w,h) {
     const {yaw,pitch,focal}=cam,sy=sin(yaw),cy=cos(yaw),sp=sin(pitch),cp=cos(pitch);
     const a=w*.5/focal,b=h*.5/focal,ra=hypot(a,1),rb=hypot(b,1),out=[];

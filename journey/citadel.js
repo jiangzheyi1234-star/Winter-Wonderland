@@ -4,10 +4,19 @@ window.buildCitadel = function buildCitadel(g, env) {
   'use strict';
   const { PI, cos, sin, max, min, abs } = Math;
   const tau = PI * 2, both = [-1,1];
-  const snow='#fffdf4', ivory='#f2f7ff', pearl='#d9e8ff', shade='#b2c7ed', ice='#88dffc',
-    slate='#6087c8', ink='#273b87', blue='#4264ad', sea='#2386b8', teal='#41c3d3',
-    gold='#ffb74e', sun='#ffe499', ruby='#d42662', velvet='#7d255f', coral='#ff6380',
-    light='!ffcb61', cream='!fff2a1', frost='!8cfaff', shine='!fffbd9';
+  const snow='#fffdf4', ivory='#cfe3ff', pearl='#a6bfea', shade='#7592be', ice='#84d8ff',
+    slate='#4865aa', ink='#182051', blue='#234489', sea='#0954a2', teal='#239ec4',
+    gold='#faaa44', sun='!ffdb81', ruby='#c8113d', velvet='#661242', coral='#ff4367',
+    light='!ff9747', cream='!ffdf78', frost='!59eaff', shine='!ffffdf';
+  // Tiny illuminated details share a shimmer with the village fir.
+  function pulse(a,x,y,z,r,c='#ffb035'){
+    a.glow(x,y,z,c,r);
+    a.sink.lights.at(-1).twinkle=true;
+  }
+  function ringXY(a,x,y,z,r,w,c,n=30) {
+    const p=(i,R)=>[x+R*cos(tau*i/n),y+R*sin(tau*i/n),z];
+    for(let i=0;i<n;i++)a.quad(p(i,r),p(i+1,r),p(i+1,r-w),p(i,r-w),c);
+  }
   function tile(x,d,w,l,y,c) {
     g.quad([x-w/2,y,-d+l/2],[x+w/2,y,-d+l/2],[x+w/2,y,-d-l/2],[x-w/2,y,-d-l/2],c);
   }
@@ -22,8 +31,12 @@ window.buildCitadel = function buildCitadel(g, env) {
     a.glow(x,y+r*.74,z,'#ffb548',r*5.5);
   }
   function crystal(a,x,y,z,r,h,c=frost) {
-    a.tube(x,y-h*.55,z,0,r,h*.55,c,5,0,false);
-    a.tube(x,y,z,r,0,h*.45,shine,5,0,false);
+    const edge=i=>[x+r*cos(tau*i/6),y,z+r*sin(tau*i/6)];
+    for(let i=0;i<6;i++) {
+      const p=edge(i),q=edge(i+1);
+      a.tri([x,y-h*.55,z],p,q,i%3===0?shine:i%3===1?c:c===frost?'!4c90ec':gold);
+      a.tri([x,y+h*.45,z],p,q,i%3===0?c:shine);
+    }
   }
   function star(a,x,y,z,r,c,n=8) {
     const pts=[];
@@ -41,9 +54,28 @@ window.buildCitadel = function buildCitadel(g, env) {
       a.quad([u-width,b,face],[u+width,b,face],[u+width,e,face],[u-width,e,face],col);
       a.tri([u-width,e,face],[u+width,e,face],[u,b+height,face],col);
     };
-    arch(x,y-.12*w,z,w*.67,h+.27*w,blue);
-    arch(x,y,z+.048,w*.5,h,c);
-    arch(x,y,z+.087,w*.26,h*.89,c===frost?shine:cream);
+    const cold=c===frost, t=w*.024, line=cold?'#28578c':'#9a4840';
+    arch(x,y-.12*w,z,w*.67,h+.27*w,ink);
+    if(h>4 || cos(a.yaw)>.3)arch(x,y-.065*w,z+.027,w*.568,h+.135*w,cold?ice:gold);
+    const paneEdge=(u,v)=>a.p(x+u*w,y+v,z+.052);
+    const peak=h-w*.42;
+    const outline=[paneEdge(-.5,0),paneEdge(.5,0),paneEdge(.5,peak),paneEdge(0,h),paneEdge(-.5,peak)];
+    const middle=paneEdge(0,h*.45),edge=cold?[59,204,255]:[255,147,47],core=cold?[235,255,255]:[255,251,215];
+    for(let j=0;j<5;j++)a.sink.add(outline[j],outline[(j+1)%5],middle,edge,edge,core);
+    // The central pane is bright even on the flat-shaded software renderer.
+    arch(x,y+.03*w,z+.073,w*.344,h*.875,cold?'!c6fffa':'!fff8ac');
+    const pane=(u,v,l,r)=>a.quad([x+u,y+l,z+.095],[x+v,y+l,z+.095],[x+v,y+r,z+.095],[x+u,y+r,z+.095],line);
+    pane(-t,t,-.03*w,h*.68);
+    pane(-.51*w,.51*w,h*.37-t,h*.37+t);
+    if(h>3.5) for(const s of both){
+      a.quad([x,y+.68*h,z+.096],[x+.43*w*s,y+.825*h,z+.096],
+        [x+.43*w*s,y+.825*h+t*2,z+.096],[x,y+.68*h+t*2,z+.096],line);
+    }
+    if(h>3.5 && (cos(a.yaw)>.13||h>4))a.glow(x,y+.55*h,z+.137,cold?'#47ccff':'#ff993a',min(w*1.2,h*.55));
+    if(h>4.25){
+      star(a,x,y+.37*h,z+.108,w*.268,cold?frost:light,4);
+      ringXY(a,x,y+.37*h,z+.107,w*.215,.034,gold,10);
+    }
   }
   function pennant(x,y,d,len,s) {
     const k=len/3.6;
@@ -93,22 +125,46 @@ window.buildCitadel = function buildCitadel(g, env) {
     ring(eave+h*.16,.88,.69,h*.2,sea);
     ring(eave+h*.36,.69,.54,h*.19,teal);
     ring(eave+h*.55,.54,.51,h*.028,sun);
-    ring(eave+h*.578,.51,.165,h*.264,ice);
+    ring(eave+h*.578,.51,.165,h*.264,sea);
     ring(eave+h*.842,.165,0,h*.158,gold);
+    ring(eave+h*.31,.751,.713,h*.036,sun);
+    ring(eave+h*.79,.239,.195,h*.036,frost);
     for(let i=0;i<n;i++) {
       const a=g.local(x,eave,-d,tau*i/n);
       const b=r*sin(yaw),f=r*wallFace;
       // Snow scallops and slim gilded ridges sit on the curved-in roof.
       a.tri([-b*1.2,.01,1.22*f+.04],[b*1.2,.01,1.22*f+.04],[0,h*.145,.94*f+.04],snow);
       a.tri([-b*.5,h*.605,.48*f+.04],[b*.5,h*.605,.48*f+.04],[0,h*.373,.68*f+.04],ivory);
+      a.tri([-b*.32,h*.56,.53*f+.05],[b*.32,h*.56,.53*f+.05],[0,h*.82,.213*f+.07],frost);
+      // Luminous pitched ribs and small ridgeline dormers.
+      const edge=(r,y,e=0)=>[b*r+e,h*y,f*r+.052];
+      for(const [s,u,t,v] of [[1.22,0,.88,.16],[.88,.16,.69,.36],[.69,.36,.54,.55]]) {
+        a.quad(edge(s,u),edge(t,v),edge(t,v,-.116),edge(s,u,-.116),sun);
+      }
+      for(const k of [-1,0,1]){
+        const xx=.74*b*k,L=(k===0?.92:1.44)*(.8+.2*cos(i*5+k));
+        const p=(j,y=0)=>[xx+j,y,1.22*f+.05];
+        a.tri(p(-.15),p(.15),p(0,-L),ice);
+        a.tri(p(-.15),[xx,0,1.22*f+.16],p(0,-L),shine);
+      }
       if(main||i%2===0) {
-        a.tri([-.075,h*.175,.875*f+.04],[.075,h*.175,.875*f+.04],[0,h*.34,.71*f+.04],sun);
+        const p=(k,y,z)=>[b*k,h*y,f*z+.08];
+        a.quad(p(-.38,.135,.982),p(.38,.135,.982),p(.38,.22,.963),p(-.38,.22,.963),blue);
+        a.tri(p(-.46,.22,.98),p(.46,.22,.98),p(0,.299,.859),snow);
+        a.quad(p(-.23,.141,.99),p(.23,.141,.99),p(.22,.216,.973),p(-.22,.216,.973),cream);
+        a.tri(p(-.22,.216,.973),p(.22,.216,.973),p(0,.25,.96),cream);
       }
     }
     if(main) {
-      star(g,x,tip+.49,-d,1.76,light);
-      star(g.local(x,0,-d,PI/2),0,tip+.49,0,1.28,cream);
-      g.glow(x,tip+.55,-d,'#ffdc83',4.6);
+      const crown=g.local(x,tip+2.1,-d);
+      ringXY(crown,0,0,0,2.01,.13,sun);
+      star(crown,0,0,.04,3.35,light);
+      star(crown.local(0,0,0,PI/2),0,0,0,2.69,cream);
+      for(let j=0;j<8;j++){
+        const a=tau*(j+.5)/8;
+        crystal(crown,2.27*cos(a),2.27*sin(a),0,.145,.54,cream);
+      }
+      pulse(crown,0,0,.38,6.1);
     } else if(flag)pennant(x,tip+.84,d,3.35,flag);
     else crystal(g,x,tip+.12,-d,.18,.81);
   }
@@ -117,6 +173,9 @@ window.buildCitadel = function buildCitadel(g, env) {
     g.tube(x,y+h*.5,-d,r*.76,r*1.11,h*.04,gold,6,0,false);
     g.tube(x,y+h*.54,-d,r*1.11,r*.21,h*.39,sea,6,0,false);
     g.tube(x,y+h*.93,-d,r*.21,0,h*.07,sun,6,0,false);
+    g.tube(x,y+h*.56,-d,r*1.123,r*.96,h*.045,snow,6,0,false);
+    g.tube(x,y+h*.76,-d,r*.657,r*.53,h*.041,sun,6,0,false);
+    crystal(g,x,y+h+.13,-d,.14,.63,light);
   }
   function pier(x,d,r,h) {
     env.block(x,-d,r*1.29);
@@ -154,7 +213,37 @@ window.buildCitadel = function buildCitadel(g, env) {
     a.quad([x-w/2,y-h*.8,z],[x+w/2,y-h*.8,z],[x+w/2,y,z],[x-w/2,y,z],ruby);
     a.tri([x-w/2,y-h*.8,z],[x+w/2,y-h*.8,z],[x,y-h,z],ruby);
     a.quad([x-w/2,y-h*.75,z+.03],[x+w/2,y-h*.75,z+.03],[x+w/2,y-h*.75+.12,z+.03],[x-w/2,y-h*.75+.12,z+.03],sun);
+    for(const s of both) {
+      const p=(u,v)=>[x+u*s*w,y-h*v,z+.047];
+      a.quad(p(.412,0),p(.45,0),p(.45,.78),p(.412,.78),gold);
+      a.quad(p(.45,.78),p(.412,.78),p(0,.937),p(0,.957),gold);
+      a.tri(p(.16,.02),p(.042,.017),p(.05,.152),sun);
+    }
+    ringXY(a,x,y-h*.41,z+.04,w*.286,.039,gold,16);
     star(a,x,y-h*.41,z+.05,w*.39,light);
+  }
+  // Suspended evergreen swags. Double-sided ribbons read both from the
+  // gardens and from beneath the arcade without closing off the passage.
+  function swag(a,w,sag,n) {
+    const p=(j,dy=0,dz=0)=>[w*(j/n-.5),-sag*4*j*(n-j)/(n*n)+dy,dz+.28*sin(j*PI/n)];
+    for(let j=0;j<n;j++){
+      a.quad(p(j,-.13),p(j+1,-.13),p(j+1,.16),p(j,.16),'#0c3946');
+      a.tri(p(j-.18,.16,.06),p(j+.69,.32,.08),p(j+1.21,-.06,.06),'#008670');
+      a.tri(p(j,-.06,.045),p(j+.5,-.33,.06),p(j+1,.02,.04),'#04615b');
+      a.quad(p(j,-.08,.13),p(j+1,-.08,.13),p(j+1,-.025,.13),p(j,-.025,.13),sun);
+      a.tri(p(j,.18,.09),p(j+.65,.33,.095),p(j+1,.12,.09),snow);
+      const [x,y,z]=p(j+.5,-.058,.19);
+      crystal(a,x,y,z,.098,.218,j%4===0?ruby:cream);
+      if(j%4===2) a.glow(x,y,z,'#ffb72b',.85);
+    }
+    const knot=a.local(...p(n*.5,0,.26));
+    for(const s of both){
+      const u=s*.4;
+      knot.quad([0,0,0],[u*1.52,.38,0],[u*1.55,-.16,0],[0,-.11,.12],ruby);
+      knot.tri([0,.05,.035],[1.52*u,.38,.01],[1.52*u,.14,.08],coral);
+      knot.quad([0,-.09,0],[.49*u,-.09,-.07],[1.42*u,-.92,-.06],[.64*u,-.74,-.08],ruby);
+    }
+    knot.ell(0,0,.12,.175,.185,.13,gold,5,3);
   }
   // Ice court, main hall foundation and patterned runner.
   for(const s of both) {
@@ -239,6 +328,7 @@ window.buildCitadel = function buildCitadel(g, env) {
     banner(g,s*11.86,8.96,-50.96,6.28,1.71);
     // The side gates lead to the blossom gardens.
     arch(g.local(s*23.28,0,-53,0),9.33,1.71,4.11,7.65,8.37);
+    swag(g.local(s*23.28,8.79,-51.89),7.4,.94,14);
     for(const x of [20,26.56]) pier(s*x,53,.65,4.4);
     for(let n=0;n<7;n++)g.box(s*(19.24+1.32*n),8.85,-53,.76,.78,1.71,ivory);
     plinth(s*28.91,60.13,.99,5.33,2.08,shade);
@@ -260,6 +350,15 @@ window.buildCitadel = function buildCitadel(g, env) {
         arch(a.local(3.475,0,0,0),6.95,1.23,7.21,10.15,11.26);
         g.beam([s*6.04,3.03,-d],[s*5.47,3.39,-d],.085,.12,gold,6);
         lamp(g,s*5.47,3.68,-d,.36);
+        for(let j=0;j<24;j++) {
+          const p=(k,h)=>{
+            const r=.76-.0048*k;
+            return [r*cos(k*tau/12),1.078+.19*k+h,r*sin(k*tau/12)];
+          };
+          a.quad(p(j,0),p(j+1,0),p(j+1,.35),p(j,.35),ruby);
+          a.quad(p(j,.35),p(j+1,.35),p(j+1,.405),p(j,.405),sun);
+        }
+        swag(a.local(3.475,10.77,s*.81,s>0?0:PI),6.95,1.24,12);
       }
       if(i>0&&i<4){
         const standard=g.local(s*4.37,0,-d,s*PI*.5);
@@ -293,9 +392,16 @@ window.buildCitadel = function buildCitadel(g, env) {
     g.box(s*5.38,8.6,-47.74,.51,5.3,.57,ivory);
     needle(s*5.36,48,.64,10.93,4.26);
     star(g,s*7.05,9.56,-47.79,.71,light);
-    lancet(g,s*7.05,2.52,-47.79,1.44,5.77,frost);
+    lancet(g,s*7.05,2.52,-47.79,1.44,5.77,light);
     g.beam([s*5.45,2.39,-48.63],[s*5.16,2.89,-47.77],.087,.16,gold,6);
     lamp(g,s*5.16,3.21,-47.77,.48);
+    swag(g.local(s*3.78,11.96,-47.07),7.42,1.4,16);
+    for(let j=0;j<13;j++){
+      const x=8.72*(j+.33)/13,y=18.19-.786*x;
+      const len=.47+.53*(.5+.5*sin(13*j))+.38*(j%3===0);
+      g.tube(s*x,y-len,-47.4,0,.127,len,j%2?frost:snow,5,0,false);
+      crystal(g,s*x,y+.28,-47.24,.096,.24,cream);
+    }
   }
   arch(g.local(0,0,-48.88,0),10.65,2.13,7.13,11.15,11.81);
   g.box(0,11.76,-49.1,17.3,.42,2.54,ice);
@@ -317,7 +423,14 @@ window.buildCitadel = function buildCitadel(g, env) {
       a.tri([0,0,.045],p(i,.86,.04),p(i+1,.86,.04),i%2?ink:sea);
     }
     star(a,0,0,.08,.87,back?frost:light);
-    g.glow(x,y,z+r*.18,'#ffdc7d',r*1.22);
+    ringXY(a,0,0,.11,.683,.026,back?frost:cream,32);
+    ringXY(a,0,0,.12,.284,.024,shine,20);
+    for(let i=0;i<8;i++){
+      const j=i*2+1;
+      a.quad(p(j,.48,.12),p(j+.18,.67,.12),p(j,.854,.12),p(j-.18,.67,.12),back?shine:cream);
+      crystal(a,...p(j,.95,.12),.038,.102,back?cream:frost);
+    }
+    pulse(a,0,0,.18,1.6,back?'#47e1ff':'#ffbf3d');
   }
   rose(0,13.93,-47.71,2.38);
   // The belfry wall has a smaller prismatic rose, visible from the entire aisle.
@@ -349,6 +462,18 @@ window.buildCitadel = function buildCitadel(g, env) {
   }
   crystal(g,0,3.86,-81,.87,2.47,frost);
   g.glow(0,3.88,-80.72,'#61faff',3.36);
+  // The wishing crystal is suspended inside a gold astrolabe.
+  const orb=g.local(0,3.86,-81);
+  ringXY(orb,0,0,0,1.53,.047,sun,36);
+  ringXY(orb,0,0,0,1.398,.023,frost,36);
+  for(let i=0;i<12;i++) {
+    const a=i*tau/12,x=1.52*sin(a),y=1.52*cos(a);
+    star(orb,x,y,.04,i%3===0?.33:.145,cream,4);
+    if(i%3===0)pulse(orb,x,y,.08,.81);
+    const b=g.local(0,0,-81,a);
+    b.tri([0,2.39,1.03],[-.185,2.12,1.142],[.185,2.12,1.142],sun);
+    b.tri([0,1.98,1.121],[-.098,2.14,1.139],[.098,2.14,1.139],light);
+  }
   // Concentric chandelier, a falling ribbon of crystal pendants.
   g.beam([0,15.97,-cd],[0,9.07,-cd],.127,.123,gold,6,false);
   for(const [r,y,n] of [[3.48,9.4,12],[1.94,7.98,8]]) {
@@ -360,6 +485,18 @@ window.buildCitadel = function buildCitadel(g, env) {
       g.beam([x,y,z],[0,y,-cd],.036,.036,gold,4,false);
       lamp(g,x,y+.3,z,.265);
       crystal(g,x,y-.39,z,.235,i%2?.94:1.36);
+      // A string of facets suspended between each pair of candles.
+      let previous=[x,y,z];
+      for(let k=1;k<=4;k++) {
+        const arc=tau*(i+k/4)/n;
+        const u=cos(arc)*r,v=-cd+sin(arc)*r,h=y-.59*sin(k*PI/4);
+        const [px,py,pz]=previous;
+        g.quad(previous,[u,h,v],[u,h+.032,v],[px,py+.032,pz],sun);
+        previous=[u,h,v];
+        if(k===4)break;
+        crystal(g,u,h,v,k===2?.087:.063,k===2?.46:.176,k%2?frost:light);
+        if(k===2&&i%2===0)pulse(g,u,h,v,.88);
+      }
     }
   }
   g.tube(0,7.66,-cd,.33,.91,.51,ice,8);

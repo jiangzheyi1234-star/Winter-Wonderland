@@ -22,6 +22,8 @@ window.createField=function(env,ctrl,notify) {
     ['npc','邮差茉莉',12.2,58,2,'我把给小张的信放在屋里的书桌上了。风雪大的时候，记得带一只精灵作伴。'],
     ['npc','飞行员洛克',-79.4,32,3,'我见过一条背着星星的小龙。风车、桃花亭、月环遗迹各有一枚星铃，三枚都敲响，它就会在静夜峰等你。'],
     ['npc','守灯人',-4.8,-58,1,'这里是星霜城。穿过水晶吊灯，走到尽头的冰心祭台，那里能把你的心愿送上夜空。'],
+    ['gift','圣诞树',-5.45,22.55,0],
+    ['gift','风车礼盒',-88.6,25,1],['gift','桃花礼盒',77,4.8,2],['gift','月环礼盒',58.7,80.1,3],
     ['letter','给小张的信',21.6,58],['letter','树下的礼物',0,63.4],
     ['wish','冰心祭台',0,-78.1],
     ['chime','风之铃',-83,31.4,0],['chime','花之铃',74,-2,1],['chime','月之铃',62,75,2]
@@ -29,11 +31,13 @@ window.createField=function(env,ctrl,notify) {
   const key='aurora.pals.journey.1';
   let saved={};
   try{saved=JSON.parse(localStorage.getItem(key))||{};}catch{}
-  const friends=new Set([0]),bells=new Set();
+  const friends=new Set([0]),bells=new Set(),presents=new Set();
+  if(Array.isArray(saved.presents))for(const n of saved.presents)if([0,1,2,3].includes(n))presents.add(n);
+  const trails=createTrails(env);
   if(Array.isArray(saved.friends))for(const n of saved.friends)if(Number.isInteger(n)&&species[n])friends.add(n);
   if(Array.isArray(saved.bells))for(const n of saved.bells)if([0,1,2].includes(n))bells.add(n);
   const state={ally:friends.has(saved.ally)?saved.ally:0,fruit:Number.isInteger(saved.fruit)?min(99,max(saved.fruit,0)):3,
-    friends,bells,near:null,focus:null,tracked:null,unsaved:false};
+    friends,bells,presents,starlit:presents.has(0)&&saved.starlit!==false,near:null,focus:null,tracked:null,unsaved:false};
   if(Number.isFinite(saved.x)&&Number.isFinite(saved.z)&&abs(saved.x)<130&&saved.z<124&&saved.z>-136){
     if(ctrl.place(saved.x,saved.z)&&Number.isFinite(saved.yaw))ctrl.rig.yaw=p.yaw=saved.yaw;
   }
@@ -42,7 +46,7 @@ window.createField=function(env,ctrl,notify) {
   const expiry=a=>a.sleep>0?Math.round(Date.now()+1000*a.sleep):0;
   function save(){
     try{localStorage.setItem(key,JSON.stringify({ally:state.ally,fruit:state.fruit,friends:[...friends],bells:[...bells],
-      picked:fruit.map(expiry),resting:wildlife.map(expiry),
+      presents:[...presents],starlit:state.starlit,picked:fruit.map(expiry),resting:wildlife.map(expiry),
       x:p.x,z:p.z,yaw:ctrl.rig.yaw}));}
     catch{
       if(!state.unsaved)notify('浏览器禁止存档，进度仅在本页有效');
@@ -134,7 +138,15 @@ window.createField=function(env,ctrl,notify) {
     }
     return nearest;
   }
+  function unwrap(a) {
+    if(a.type!=='gift'||presents.has(a.id))return 0;
+    presents.add(a.id);
+    if(!a.id)state.starlit=true;
+    const amount=min(99-state.fruit,a.id?2:5);
+    state.fruit+=amount;save();return amount;
+  }
   function tick(dt,t){
+    trails.tick(p,dt);
     follow(dt);
     for(const a of wildlife){
       if(a.sleep>0){a.sleep-=dt;continue;}
@@ -148,25 +160,32 @@ window.createField=function(env,ctrl,notify) {
     }
     state.near=nearby();
   }
-  function shadow(g,x,z,y,size){
-    const f=env.height(x,z);
-    if(y-f>4)return;
-    const r=size*(1-min(1,max(0,(y-f)/5))*.4);
-    const mat=env.lake(x,z)&&abs(x)>3.84?'!3695bd':z<-36?'!94aaca':env.road(x,z)?'!bc9383':'!56a283';
-    g.disc(x,f+.048,z,r,r*.62,mat,14);
-  }
+  const shadow=trails.shadow;
   function draw(g,cam,t){
+    trails.draw(g);
+    drawSleigh(g,t);
+    if(state.starlit){
+      // A companion light, deliberately offset from the shoulder and fox.
+      const x=p.x+.58*cos(p.yaw)+.072*sin(t*1.46),z=p.z+.58*sin(p.yaw)+.12;
+      const y=p.y+1.52+.105*cos(t*2.37);
+      const star=g.local(x,y,z,cam.yaw+.34*sin(t*1.83));
+      for(let i=0;i<8;i++){
+        const point=j=>[cos(j*PI/4)*(j%2?.044:.103),sin(j*PI/4)*(j%2?.044:.127),0];
+        star.tri(point(i),point(i+1),[0,0,.054],i%2?'!fffab4':'!ffbd36');
+      }
+      star.glow(0,0,0,'#ffd353',.57);
+      for(let i=0;i<5;i++){
+        let u=(t*.79+i/5)%1;
+        star.ell(.105*sin(i*4+t),-.29*u,.12*cos(i*2+t),.012,.019,.012,'!ffef8b',4,2);
+      }
+    }
     const sy=sin(cam.yaw),cy=cos(cam.yaw),sp=sin(cam.pitch),cp=cos(cam.pitch);
     const ahead=a=>((a.x-cam.x)*sy-(a.z-cam.z)*cy)*cp+(a.y-cam.y)*sp>-.45;
     if(hypot(cam.x-p.x,cam.z-p.z,cam.y-p.y-1)>.94){
-      shadow(g,p.x,p.z,p.y,.58);
+      shadow(g,p.x,p.z,p.y,.42);
       const hero=g.local(p.x,p.y+.044,p.z,p.yaw);
-      drawTraveler(hero,p.phase,p.grounded?p.move:p.flying?.15:.56,t);
-      if(p.flying)for(const s of [-1,1])for(let j=0;j<3;j++){
-        const end=[s*(1.56-j*.23),1.54-.3*j+.14*sin(5*t),.55];
-        hero.beam([.26*s,1.16,.24],end,.142,.012,j===0?'#fafffe':'#87e6f6',6);
-        hero.glow(...end,'#92ffff',.42);
-      }
+      drawTraveler(hero,p.phase,p.grounded?p.move:p.flying?.15:.56,t,0,p.flying);
+      if(p.flying)drawGlider(hero,t);
     }
     const b=buddy;
     if(ahead(b)){
@@ -182,6 +201,13 @@ window.createField=function(env,ctrl,notify) {
     for(const a of fixed) {
       if(!ahead(a)||dist(a)>52)continue;
       const d=dist(a);
+      if(a.type==='gift'&&a.id>0){
+        holidayParcel(g.local(a.x,a.y+.042,a.z,.14*sin(a.x),.91),a.id);
+        if(!presents.has(a.id)){
+          const y=a.y+1.25+.117*sin(t*1.75);
+          g.ell(a.x,y,a.z,.069,.144,.069,'!fff08c',4,2);g.glow(a.x,y,a.z,'#ffd74a',.72);
+        }
+      }
       if(a.type==='npc'){
         shadow(g,a.x,a.z,a.y,.52);
         drawTraveler(g.local(a.x,a.y+.04,a.z,d<6?face(a,p):a.x>0?-1.2:1.1),0,0,t+a.x,a.id);
@@ -216,5 +242,5 @@ window.createField=function(env,ctrl,notify) {
   function lakeArea(){return env.lake(p.x,p.z);}
   const visible=()=>wildlife.filter(a=>a.sleep<=0&&unlocked(a.id));
   function find(id){return visible().filter(a=>a.id===id).sort((a,b)=>dist(a)-dist(b))[0];}
-  return {state,sites,species,fixed,visible,find,recruit,save,draw,tick,region,dist,unlocked,buddy};
+  return {state,sites,species,fixed,visible,find,recruit,unwrap,save,draw,tick,region,dist,unlocked,buddy};
 };

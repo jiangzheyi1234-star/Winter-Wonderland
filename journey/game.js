@@ -11,6 +11,9 @@
   }
   const env=buildValley(),ctrl=createTravelerControl(env),{p,rig}=ctrl;
   const field=createField(env,ctrl,notify),{sites,species,state,fixed}=field;
+  const parcels=fixed.filter(a=>a.type==='gift'),tree=parcels[0];
+  let festivalTime=-99,watchStar=false;
+  const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const atlas=makeAtlas(env,sites),live=artist(),sky=$('sky'),fx=$('effects'),ctx=fx.getContext('2d');
   let world=$('world'),view,cam,oldSky,gameTime=0,lastSave=0,lastChart=-1;
   let musicOn=false,audio=null,tracking=null,selected=0,burstAt=-99,meeting=null;
@@ -30,6 +33,8 @@
     const url=cv.toDataURL();heads.set(id,url);return url;
   }
   function refresh(){
+    $('festive').setAttribute('aria-label','标记'+(parcels.find(a=>!state.presents.has(a.id))||tree).name);
+    $('festive').querySelector('span').textContent=!state.presents.has(0)?'点亮圣诞树':state.presents.size<4?'圣诞礼盒  '+state.presents.size+'/4':'圣诞树 · 回响';
     $('avatar').src=head(state.ally);$('friend').textContent=species[state.ally].name;
     $('amount').textContent=state.fruit;
     $('total').textContent=state.friends.size+'/8';
@@ -150,9 +155,33 @@
       if(++index>=notes.length)befriend(a,false);else prompt();
     }));
   }
+  function celebrate(){
+    dismiss();festivalTime=gameTime;watchStar=!calm;
+    [0,2,1,2,3].forEach((n,i)=>tone(n,i*.205));
+    notify('圣诞快乐，小张！',3200);
+  }
+  function parcel(a){
+    const fresh=!state.presents.has(a.id);
+    const count=field.unwrap(a);
+    const prize=count?'星莓 +'+count+'。':'';
+    const message=['树顶星分出了一束光。从今晚起，它会陪你穿过风雪。','风车把山谷的第一场雪，装进了这只盒子。','花瓣上有一行小字，愿你走过漫长冬夜，仍能等到花开。','月光走过古老的石拱，把最后一声铃响留给了你。'][a.id];
+    $('parcelText').textContent=message+' '+prize;
+    $('parcelActions').replaceChildren();
+    if(a===tree){
+      buttons('parcelActions',fresh?'点亮树顶星':'重放星光',celebrate,'current');
+      buttons('parcelActions',state.starlit?'让星星休息':'让星星同行',()=>{
+        state.starlit=!state.starlit;field.save();dismiss();if(state.starlit)reward();
+      });
+      buttons('parcelActions','读给小张的信',()=>show('letter','给小张'));
+    }else buttons('parcelActions','继续探索',dismiss,'current');
+    if(fresh)reward();
+    refresh();
+    show('present',a===tree?'圣诞树下的礼物':a.name+' · '+state.presents.size+' / 4');
+  }
   function encounter(a){
     if(!a)return;
     if(tracking===a)track(null);
+    if(a.type==='gift'){parcel(a);return;}
     if(a.type==='wild'){
       if(state.friends.has(a.id)){
         greet(a,species[a.id].bio);buttons('actions','一起出发',()=>{field.recruit(a);companion(a.id);});
@@ -183,10 +212,15 @@
     $('sound').setAttribute('aria-pressed',String(musicOn));notify(musicOn?'已开启山谷音乐':'已关闭山谷音乐');
   }
   function flight(){
-    ctrl.fly();refresh();
+    body.classList.remove('walking');ctrl.fly();refresh();
     notify(p.flying?(touch?'展翼飞行 · 用箭头升降':'展翼飞行 · 空格上升，C 下降'):'已收起羽翼');
   }
-  function home(){dismiss();ctrl.home();refresh();field.save();notify('回到了铃风镇');}
+  function home(){dismiss();body.classList.remove('walking');ctrl.home();refresh();field.save();notify('回到了铃风镇');}
+  $('festive').onclick=()=>{
+    const a=parcels.find(p=>!state.presents.has(p.id))||tree;
+    if(state.near===a)encounter(a);
+    else track(tracking===a?null:a);
+  };
   $('openMap').onclick=map;$('menu').onclick=guide;$('flight').onclick=flight;
   $('quest').onclick=quests;$('journal').onclick=$('buddy').onclick=journal;$('sound').onclick=music;
   $('route').onclick=()=>track(null);$('interact').onclick=()=>encounter(state.near);
@@ -236,12 +270,12 @@
       return;
     }
     if(!commands[e.code]&&!/^(Key[WASDC]|Shift|Arrow|Space)/.test(e.code))return;
-    e.preventDefault();if(e.repeat)return;
+    e.preventDefault();if(e.repeat)return;watchStar=false;
     advance();document.activeElement?.blur();keys.add(e.code);commands[e.code]?.();
   });
   window.addEventListener('keyup',e=>{if(keys.has(e.code)){advance();keys.delete(e.code);}});
   stage.oncontextmenu=e=>e.preventDefault();
-  stage.onwheel=e=>{e.preventDefault();ctrl.zoom(Math.sign(e.deltaY)*.57);};
+  stage.onwheel=e=>{e.preventDefault();watchStar=false;ctrl.zoom(Math.sign(e.deltaY)*.57);};
   stage.onpointerdown=e=>{
     if(e.target.closest('button,#stick')||meeting||panel.open)return;
     if(body.classList.contains('clean')){body.classList.remove('clean');return;}
@@ -249,7 +283,7 @@
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,d:0});
   };
   stage.onpointermove=e=>{
-    const pt=pointers.get(e.pointerId);if(!pt)return;
+    const pt=pointers.get(e.pointerId);if(!pt)return;watchStar=false;
     const x=e.clientX,y=e.clientY;
     if(pointers.size>1){
       const b=[...pointers.values()].find(v=>v!==pt);
@@ -272,6 +306,7 @@
   window.addEventListener('blur',blur);window.addEventListener('pagehide',blur);document.addEventListener('visibilitychange',blur);
   function advance(){
     const ms=performance.now();
+    if(joy.id!=null||actions.up||actions.down)watchStar=false;
     let left=stamp?min(.45,(ms-stamp)/1000):0;stamp=ms;
     if(panel.open||meeting||document.hidden)return;
     while(left>0){
@@ -285,9 +320,9 @@
   }
   let focal,sw=0,sh=0,preview=false,staticChunks=[],staticGlows=[],idleAt=0;
   function resize(){
-    const w=max(stage.clientWidth,2),h=max(stage.clientHeight,2),fov=54+clamp((1.1-w/h)*26,0,22);
+    const w=max(stage.clientWidth,2),h=max(stage.clientHeight,2),fov=58+clamp((1.1-w/h)*32,0,24);
     focal=.5*h/Math.tan(PI*fov/360);
-    const scale=min(devicePixelRatio,1.65,(view.gpu?(touch?1260:2180):1030)/max(w,h));
+    const scale=min(devicePixelRatio,1.65,(view.gpu?(touch?1260:2180):1500)/max(w,h));
     sw=world.width=round(w*scale);sh=world.height=round(h*scale);
     for(const c of [sky,fx]){
       const k=min(1550/max(w,h),devicePixelRatio);
@@ -313,7 +348,7 @@
     }
     ctx.drawImage(glints.get(col),x-r,y-r,2*r,2*r);
   }
-  const flakes=Array.from({length:matchMedia('(prefers-reduced-motion: reduce)').matches?28:136},()=>[random(),random(),random(),random()*6.28]);
+  const flakes=Array.from({length:matchMedia('(prefers-reduced-motion: reduce)').matches?38:228},()=>[random(),random(),random(),random()*6.28]);
   function spark(x,y,r){
     ctx.fillStyle='#fffbde';ctx.beginPath();ctx.moveTo(x,y-r*1.45);
     ctx.lineTo(x+r*.2,y-r*.2);ctx.lineTo(x+r,y);ctx.lineTo(x+r*.2,y+r*.2);ctx.lineTo(x,y+r*1.45);
@@ -334,18 +369,60 @@
     if(moved){
       staticGlows=[];
       for(const l of env.lights){
+        if(l.nx!=null&&(cam.x-l.x)*l.nx+(cam.z-l.z)*l.nz<-.25)continue;
         const pt=project(l);
-        if(pt&&pt[3]<58&&pt[2]*l.r>7){
+        if(pt&&pt[3]<(l.twinkle?130:58)&&pt[2]*l.r>3){
           const [x,y,s,d]=pt;
-          if(d<9||l.y>2||d<18)staticGlows.push([x,y,min(H*.12,s*l.r),l.c]);
+          if(d<9||l.y>2||d<18||l.twinkle)staticGlows.push({x,y,d,r:min(H*.17,s*l.r),l,seed:l.x*23+l.y*9+l.z*5});
         }
       }
     }
-    ctx.globalAlpha=.33;
-    for(const h of staticGlows)halo(...h);
+    const sceneTime=gameTime-festivalTime;
+    const pulse=sceneTime<7;
+    for(const {x,y,d,r,l,seed} of staticGlows){
+      if(view.occluded?.(x/W,y/H,d,l.r))continue;
+      const treeLight=l.nx!=null||abs(l.x+7.55)<1.3&&abs(l.z-18.6)<1.3;
+      const lightUp=treeLight&&state.presents.has(0);
+      const beat=sin(t*2.68+seed);
+      const sweep=treeLight&&pulse?max(0,1-abs((sceneTime*5)%16-1-l.y)/3):0;
+      const strength=(l.twinkle?.51+.16*beat:.251)+(lightUp?.17:0)+sweep*.58;
+      ctx.globalAlpha=min(1,strength)*clamp(d*.6);
+      if(view.gpu){
+        const star=l.twinkle?clamp(max((beat-.81)*4,sweep)):0;
+        view.dot(x/W,y/H,d,r*(1.36+sweep)/H,l.c,ctx.globalAlpha*1.22,star,.125+.5*l.r);
+        continue;
+      }
+      halo(x,y,r*(1+sweep*.9),l.c);
+      if(l.twinkle&&r>6){
+        ctx.globalAlpha*=.67;
+        halo(x,y,r*.34,'#fff5b1');
+        if(beat>.835||sweep>.33){
+          ctx.globalAlpha*=max((beat-.835)*6,sweep);
+          spark(x,y,min(7,1+r*.16)*(1+sweep));
+        }
+      }
+    }
+    ctx.globalAlpha=.46;
     for(const l of live.lights){
       const pt=project(l);
-      if(pt)halo(pt[0],pt[1],min(H*.12,pt[2]*l.r),l.c);
+      if(!pt)continue;
+      if(view.gpu)view.dot(pt[0]/W,pt[1]/H,pt[3],min(.12,pt[2]*l.r/H),l.c,.57,.15,.16+.5*l.r);
+      else if(!view.occluded(pt[0]/W,pt[1]/H,pt[3],l.r))halo(pt[0],pt[1],min(H*.12,pt[2]*l.r),l.c);
+    }
+    view.flush?.();
+    // A 3D helix winds up the boughs and scatters above the crown.
+    if(pulse&&hypot(p.x+7.55,p.z-18.6)<65){
+      for(let i=0;i<145;i++){
+        const time=sceneTime-i*.018;
+        if(time<0||time>4)continue;
+        const angle=time*6+i*.24,v=clamp(time*.52),r=4.15*(1-v)+.42+(time>2?(time-2)*3.2:0);
+        const y=12.24*v+(time>2?sin((time-2)*1.51)*(1+i%7)*.46:0);
+        const pt=project({x:-7.55+r*cos(angle),y:y+.36,z:18.6+r*sin(angle)});
+        if(!pt||view.occluded?.(pt[0]/W,pt[1]/H,pt[3],.2))continue;
+        ctx.globalAlpha=clamp(4-time)*.91;
+        const k=min(6,pt[2]*.034)+.6;
+        halo(pt[0],pt[1],k*5,i%4?'#ffbb32':'#62efff');spark(pt[0],pt[1],k);
+      }
     }
     const wrap=v=>v-floor(v);
     for(let i=0;i<flakes.length;i++){
@@ -369,7 +446,7 @@
     ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
     if(body.classList.contains('clean')||meeting)return;
     for(const a of fixed){
-      if(field.dist(a)>13||a.type!=='npc'&&a.type!=='letter')continue;
+      if(field.dist(a)>13||!['npc','letter','gift'].includes(a.type)||a.type==='gift'&&state.presents.has(a.id))continue;
       const pt=project(a,(a.type==='npc'?2.26:1.95)+.068*sin(t*3));
       if(!pt)continue;
       ctx.save();ctx.translate(pt[0],pt[1]);ctx.rotate(PI/4);
@@ -379,7 +456,7 @@
   function hud(){
     const a=state.near;
     $('interact').hidden=!a;
-    if(a)$('interact').lastElementChild.textContent=({wild:'靠近 ',npc:'交谈 · ',chime:'敲响 ',letter:'打开 ',wish:'许愿 · '}[a.type])+a.name;
+    if(a)$('interact').lastElementChild.textContent=({gift:a===tree?'查看 ':'打开 ',wild:'靠近 ',npc:'交谈 · ',chime:'敲响 ',letter:'打开 ',wish:'许愿 · '}[a.type])+a.name;
     $('amount').textContent=state.fruit;
     const zone=field.region();
     if($('zone').textContent!==zone){$('zone').textContent=zone;winterMusic.scene(zone==='星霜城'?1:zone==='铃风镇'?0:2);}
@@ -391,11 +468,30 @@
     if(gameTime-lastChart>.085||lastChart<0) {
       atlas($('mini'),p,rig.yaw,tracking,true,field.visible());lastChart=gameTime;
     }
+    if(gameTime>10&&p.speed>.2)body.classList.add('walking');
     if(gameTime-lastSave>5){lastSave=gameTime;field.save();}
   }
   let lastFrame=0;
   function draw(ms){
     const t=ms*.001,next=ctrl.camera(focal);
+    const ease=u=>clamp(u)**2*(3-2*clamp(u));
+    // Use a slightly off-centre view at the village gate on narrow screens.
+    // This leaves room for the fir without changing the player's direction.
+    const opening=ease((.69-stage.clientWidth/stage.clientHeight)*4.45)
+      *ease(1-hypot(p.x,p.z-37)/7)*ease((cos(next.yaw)-.5)*2);
+    next.yaw-=.124*opening;
+    // The crown is high overhead at the gift table. Follow the light up,
+    // then return to the user's original camera. Any move cancels the assist.
+    const age=gameTime-festivalTime;
+    if(watchStar&&age<6.6){
+      const amount=ease(age/1.75)*ease((6.6-age)/1.36);
+      const dx=-7.55-next.x,dz=next.z-18.6;
+      const delta=atan2(dx,dz)-next.yaw;
+      next.yaw+=atan2(sin(delta),cos(delta))*amount;
+      const aim=atan2(6.66-next.y,hypot(dx,dz));
+      next.pitch+=(aim-next.pitch)*amount;
+    }
+    body.classList.toggle('looking',watchStar&&age<6.3);
     const turn=!cam||next.yaw!==cam.yaw||next.pitch!==cam.pitch;
     let moved=turn||!cam||next.x!==cam.x||next.y!==cam.y||next.z!==cam.z;
     if(moved&&cam)idleAt=ms;
@@ -403,16 +499,17 @@
     if(!view.gpu){
       const low=idleAt>0&&ms-idleAt<220;
       if(preview!==low){
-        const k=low?.59:1;
+        const k=low?.64:1;
         world.width=round(sw*k);world.height=round(sh*k);preview=low;moved=true;
       }
     }
     if(turn||!oldSky){
       drawSky(sky,{...cam,focal:focal*sky.height/stage.clientHeight});oldSky=true;
     }
-    cam.focal=focal*world.height/stage.clientHeight;
+    animateSky(sky,t);
+    cam.focal=focal*world.height/stage.clientHeight;cam.time=t;
     if(moved)staticChunks=env.visible(cam,world.width,world.height);
-    live.reset();field.draw(live,cam,t);
+    live.reset();field.draw(live,cam,gameTime);
     try{view.draw(cam,[...staticChunks,live.build()]);}
     catch(e){if(!view.gpu)throw e;console.warn(e);cpu();draw(ms);return;}
     effects(t,moved);hud();

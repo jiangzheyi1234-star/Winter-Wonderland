@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#253955">
-<meta name="description" content="背上行囊，和雪铃狐一起穿过花谷、星镜湖与雪山，在星霜城聆听远古的铃声。">
-<title>星铃物语 · 冰雪奇境</title>
+<meta name="description" content="雪夜漫游铃风镇，点亮圣诞树，和雪铃狐一起穿过星镜湖，走进极光下的冰宫。">
+<title>星铃物语 · 圣诞雪夜</title>
 <link rel="icon" href="./journey/mark.svg">
 <link rel="stylesheet" href="./journey/field.css">
 <script defer src="./journey/music.js"></script>
@@ -16,16 +16,22 @@
 <script defer src="./journey/town.js"></script>
 <script defer src="./journey/citadel.js"></script>
 <script defer src="./journey/isles.js"></script>
+<script defer src="./journey/starfir.js"></script>
+<script defer src="./journey/festival.js"></script>
+<script defer src="./journey/snow.js"></script>
 <script defer src="./journey/valley.js"></script>
 <script defer src="./journey/control.js"></script>
 <script defer src="./journey/traveler.js"></script>
 <script defer src="./journey/spirits.js"></script>
 <script defer src="./journey/atlas.js"></script>
+<script defer src="./journey/trails.js"></script>
+<script defer src="./journey/sleigh.js"></script>
 <script defer src="./journey/field.js"></script>
 <script defer src="./journey/game.js"></script>
 </head>
 <body>
 <svg id="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+<symbol id="fir" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 0l1.1 2.5L16 3l-2.1 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6L8 3l2.9-.5Z"/><path d="m9 7-3 4h3l-5 4.7h4L3 20h18l-5-4.3h4L15 11h3l-3-4M12 20v3"/><path d="M7.5 14c3.5 1.5 7 .4 8.8-1.1M8 16.5l8.6 2"/></symbol>
 <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 4v15q5-1 10 1 5-2 10-1V4q-6-1-10 2v14M5 8l4 1m-4 3 4 1M15 9l4-1m-4 5 4-1"/></symbol>
 <symbol id="chime" viewBox="0 0 24 24"><path d="M10 5c-5 1-4 7-7 12h18c-3-5-2-11-7-12a2 2 0 1 0-4 0M9 20q3 4 6 0"/></symbol>
 <symbol id="music" viewBox="0 0 24 24"><path d="M9 17V6l11-3v12m0-9L9 9"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/></symbol>
@@ -46,6 +52,7 @@
     <button id="quest" title="星铃线索"><svg><use href="#chime"/></svg><span id="progress">星铃 0 / 3</span></button>
    </section>
   </div>
+  <button id="festive" aria-label="标记圣诞树"><svg><use href="#fir"/></svg><span>点亮圣诞树</span><i>›</i></button>
   <nav>
    <div id="berries" title="星莓"><svg><use href="#berry"/></svg><b id="amount">3</b></div>
    <button id="journal" title="精灵图鉴 B"><svg><use href="#book"/></svg><span>图鉴</span><b id="total">1/8</b></button>
@@ -90,7 +97,7 @@
   <div id="riddles"></div><p class="small">选择一条线索，在地图上追踪它。</p>
  </section>
  <section id="guide" hidden>
-  <p>向北过桥去星霜城，往南走进铃风镇。精灵会自己四处走动，跟它合奏一段旋律，或分享一颗星莓，就能交上朋友。</p>
+  <p>走近圣诞树下的红礼盒，唤醒一颗会陪你旅行的小星星。过桥可以直达星霜城，沿途遇到精灵时，跟它合奏或分享星莓就能结伴。</p>
   <div class="desktop">
     <p><b>WASD</b> 移动　<b>Shift</b> 疾跑　<b>空格</b> 跳跃</p>
     <p><b>拖动或方向键</b> 环视　<b>滚轮</b> 拉近拉远</p>
@@ -101,6 +108,10 @@
   <p class="small" id="storage">位置、伙伴和星铃进度自动保存在当前浏览器。隐藏界面后轻点画面即可恢复。</p>
   <div class="actions"><button id="home">回到村口</button><button id="full">全屏</button><button id="clean">隐藏界面</button></div>
  </section>
+ <section id="present" hidden>
+  <div class="giftstar">✦</div><p id="parcelText"></p>
+  <div id="parcelActions" class="actions"></div>
+ </section>
  <section id="letter" hidden>
   <p>你知道吗，<br>你就是我收到过最好的礼物。</p>
   <p>和你在一起以后，<br>连风都是甜的，<br>连下雪的夜晚都像童话。</p>
@@ -109,6 +120,6 @@
  </section>
  <form id="wish" hidden><p>把心愿轻轻说给冰宫听。</p><input maxlength="48" aria-label="心愿" placeholder="我希望……" autocomplete="off" required><p class="small">放飞后不保存愿望。</p><button type="submit">放飞星光</button></form>
 </dialog>
-<div id="load"><img src="./journey/mark.svg" alt=""><strong>星铃物语</strong><small>正在唤醒山谷里的精灵…</small></div>
+<div id="load"><img src="./journey/mark.svg" alt=""><strong>星铃物语</strong><small>正在点亮圣诞树…</small></div>
 <noscript>请在浏览器中允许 JavaScript 运行。</noscript>
 </body></html>

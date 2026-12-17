@@ -42,6 +42,7 @@ async function verify(browser, mode) {
     await snap('start');
     assert.equal(await el('friend').innerText(),'雪铃狐');
     assert.equal(await el('total').innerText(),'1/8');
+    assert.match(await el('festive').innerText(),/点亮圣诞树/);
     if(software) {
       assert.match(await el('interact').innerText(),/桃绒兔/);
       await page.keyboard.press('e');
@@ -107,6 +108,33 @@ async function verify(browser, mode) {
   const browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
   try {
     for(const mode of ['desktop','mobile','software']) await verify(browser,mode);
+    const holiday=await browser.newContext({viewport:{width:1280,height:800}});
+    await holiday.addInitScript(()=>{
+      if(!sessionStorage.holiday){
+        sessionStorage.holiday='y';
+        localStorage.setItem('aurora.pals.journey.1',JSON.stringify({x:-5.2,z:23.1,ally:1,friends:[0,1],fruit:3}));
+      }
+    });
+    const page=await holiday.newPage(), errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.goto(base);
+    await page.waitForSelector('body[data-ready="yes"]');
+    assert.match(await page.locator('#interact').innerText(),/圣诞树/);
+    await page.keyboard.press('e');
+    await page.getByRole('button',{name:'点亮树顶星'}).click();
+    assert.equal(await page.locator('#amount').innerText(),'8');
+    await page.waitForSelector('body.looking');
+    await page.screenshot({path:join(report,'lighting.png')});
+    await page.reload();
+    await page.waitForSelector('body[data-ready="yes"]');
+    assert.equal(await page.locator('#friend').innerText(),'桃绒兔');
+    assert.match(await page.locator('#festive').innerText(),/1\s*\/\s*4/);
+    await page.keyboard.press('e');
+    await page.getByRole('button',{name:'重放星光'}).click();
+    assert.equal(await page.locator('#amount').innerText(),'8');
+    assert.deepEqual(errors,[]);
+    console.log('Verified holiday rewards, light replay and old save compatibility.');
+    await holiday.close();
     for(const path of ['storybook.html','village.html','castle/','realm/']){
       const res=await fetch(base+path);
       assert.equal(res.status,200);

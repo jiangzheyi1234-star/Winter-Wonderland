@@ -30,18 +30,70 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     uniform mat3 view;
     uniform vec4 projection;
     out vec3 color;
+    out vec3 pos;
+    out float distanceToEye;
     void main() {
       vec3 delta=position-eye;
       vec3 p=view*delta;
       gl_Position=vec4(p.xy*projection.xy,p.z*projection.z+projection.w,p.z);
-      float mist=0.93*pow(clamp((length(delta)-25.0)/154.0,0.0,1.0),1.55);
-      color=mix(tint,vec3(150.0,183.0,223.0),mist)/255.0;
+      float d=length(delta);
+      float mist=.89*pow(clamp((d-19.0)/172.0,0.0,1.0),1.58);
+      vec3 rgb=tint/255.0;
+      float gold=smoothstep(.79,1.,rgb.r)*smoothstep(.38,.72,rgb.g);
+      float light=1.-smoothstep(2.,6.8,distance(position.xz,vec2(-7.5,18.6)));
+      float edge=1.-smoothstep(0.,4.8,abs(position.y-1.));
+      float porch=1.-smoothstep(1.,6.,distance(position.xz,vec2(8.5,29.4)));
+      vec3 shade=mix(vec3(.75,.813,.995),vec3(1.07,1.015,.995),gold);
+      rgb=rgb*shade+vec3(.13,.064,.011)*(.22+rgb.r)*(porch+light)*edge;
+      rgb=mix(rgb,vec3(.38,.48,.74),mist*(1.-gold*.61));
+      color=rgb;
+      pos=position;
+      distanceToEye=d;
     }`);
   compile(gl.FRAGMENT_SHADER,`#version 300 es
     precision highp float;
     in vec3 color;
+    in vec3 pos;
+    in float distanceToEye;
+    uniform vec3 eye;
+    uniform float time;
+    uniform bool actors;
     out vec4 result;
-    void main() { result=vec4(color,1.0); }`);
+    float hash(vec2 p){
+      vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
+      q+=dot(q,q.yzx+33.33);
+      return fract((q.x+q.y)*q.z);
+    }
+    void main(){
+      vec3 c=color;
+      vec3 normal=normalize(cross(dFdx(pos),dFdy(pos)));
+      vec3 v=normalize(eye-pos);
+      float facing=abs(dot(normal,v));
+      float rim=1.-smoothstep(.01,.42,facing);
+      if(actors){
+        c*=vec3(1.12,1.1,1.02);
+        c+=vec3(.12,.19,.20)*rim*max(.0,normal.y+.2);
+      }else if(pos.y<-.46&&pos.z<2.&&pos.z>-40.&&abs(pos.x)<58.){
+        // Long reflections of lantern posts and moonlight on the moving lake.
+        vec2 t=pos.xz;
+        float h=sin(7.*t.y+1.4*time+2.*sin(t.x*.9))*.24+sin(13.*t.y-.72*time+4.*sin(t.x*.4))*.16;
+        float glints=smoothstep(.21,.392,h);
+        float edge=clamp(1.-facing,0.,1.);
+        float beam=1.-smoothstep(.02,.22,abs(v.x+.20+h*.4));
+        float reflection=(1.-smoothstep(.1,3.2,abs(abs(t.x)-4.1+h)))*(.5+.5*sin((t.y+1.)*.52));
+        c=mix(c,vec3(.34,.69,.93),.55*edge)+vec3(.38,.47,.59)*beam*glints;
+        c+=vec3(.73,.39,.14)*reflection*(.11+glints)*edge;
+      }else if(distanceToEye<25.&&normal.y>.45&&c.b>c.r&&c.b>.51){
+        vec2 p=pos.xz*14.;
+        vec2 id=floor(p);
+        float noise=hash(id);
+        float sparkle=max(0.,sin(noise*74.+time*1.55));
+        float point=1.-smoothstep(.035,.31,length(fract(p)-.5));
+        c+=vec3(.44,.63,.79)*point*pow(sparkle,12.)*step(.84,noise)*(1.-smoothstep(7.,25.,distanceToEye));
+        c+=(hash(floor(115.*pos.xz))-.5)*.025;
+      }
+      result=vec4(c,1.);
+    }`);
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program,gl.LINK_STATUS)) {
     throw new Error('Adventure program: '+gl.getProgramInfoLog(program));
@@ -53,6 +105,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
   const eye=gl.getUniformLocation(program,'eye');
   const view=gl.getUniformLocation(program,'view');
   const projection=gl.getUniformLocation(program,'projection');
+  const clock=gl.getUniformLocation(program,'time'),actors=gl.getUniformLocation(program,'actors');
   const rotation=new Float32Array(9);
   const far=620;
   const buffers=new WeakMap();
@@ -76,6 +129,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
   }
   function draw(cam,chunks) {
     const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
+    gl.useProgram(program);gl.uniform1f(clock,cam.time||0);gl.uniform1i(actors,0);
     gl.viewport(0,0,w,h);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const c=Math.cos(cam.yaw),s=Math.sin(cam.yaw);
@@ -91,6 +145,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       const chunk=chunks[i],data=chunk.data;
       if (!data.length) continue;
       if (chunk.dynamic) {
+        gl.uniform1i(actors,1);
         gl.bindVertexArray(stream.vao);
         gl.bindBuffer(gl.ARRAY_BUFFER,stream.vbo);
         gl.bufferData(gl.ARRAY_BUFFER,data,gl.STREAM_DRAW);
@@ -106,15 +161,68 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     }
     gl.bindVertexArray(null);
   }
-  return {gpu:true,draw,drop};
+  // A second, additive pass tests light sprites against the actual scene depth.
+  // It never reads the framebuffer back to JavaScript.
+  const bloom=gl.createProgram();
+  function stage(kind,source){
+    const shader=gl.createShader(kind);gl.shaderSource(shader,source);gl.compileShader(shader);
+    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
+    gl.attachShader(bloom,shader);gl.deleteShader(shader);
+  }
+  stage(gl.VERTEX_SHADER,`#version 300 es
+    layout(location=0) in vec4 spot;
+    layout(location=1) in vec4 rgb;
+    out vec4 light;
+    void main(){gl_Position=vec4(spot.xyz,1.);gl_PointSize=spot.w;light=rgb;}`);
+  stage(gl.FRAGMENT_SHADER,`#version 300 es
+    precision mediump float;
+    in vec4 light;
+    out vec4 result;
+    void main(){
+      vec2 q=gl_PointCoord*2.-1.;
+      float r=length(q);
+      float beam=max(0.,1.-min(abs(q.x)*1.57,abs(q.y))*52.)*max(0.,1.-r*1.68);
+      float strength=pow(max(0.,1.-r),3.)*.82+.44*max(0.,1.-r*7.);
+      vec3 rgb=light.rgb*strength+vec3(1.,.92,.67)*beam*light.a;
+      result=vec4(rgb,max(rgb.r,max(rgb.g,rgb.b)));
+    }`);
+  gl.linkProgram(bloom);
+  if(!gl.getProgramParameter(bloom,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(bloom));
+  const bulbs=gl.createVertexArray(),vbo=gl.createBuffer(),points=new Float32Array(2048*8);
+  const hues=new Map(),limit=gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE)[1];
+  gl.bindVertexArray(bulbs);gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
+  for(let i=0;i<2;i++){
+    gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.FLOAT,false,32,16*i);
+  }
+  gl.bindVertexArray(null);
+  let used=0;
+  function dot(x,y,d,r,hue,alpha,star,bias){
+    if(used>=points.length)return;
+    if(!hues.has(hue))hues.set(hue,parseInt(hue.slice(1),16));
+    const c=hues.get(hue),depth=Math.max(near,d-bias);
+    points[used++]=x*2-1;points[used++]=1-y*2;
+    points[used++]=(far+near-2*near*far/depth)/(far-near);
+    points[used++]=Math.min(limit,2*r*gl.drawingBufferHeight);
+    points[used++]=(c>>16)*alpha/255;points[used++]=(c>>8&255)*alpha/255;
+    points[used++]=(c&255)*alpha/255;points[used++]=star;
+  }
+  function flush(){
+    if(!used)return;
+    gl.useProgram(bloom);gl.bindVertexArray(bulbs);gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
+    gl.bufferData(gl.ARRAY_BUFFER,points.subarray(0,used),gl.STREAM_DRAW);
+    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);
+    gl.drawArrays(gl.POINTS,0,used/8);
+    gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null);used=0;
+  }
+  return {gpu:true,draw,drop,dot,flush};
 
   function software() {
     const ctx=canvas.getContext('2d',{alpha:true});
     if (!ctx) throw new Error('Canvas 2D unavailable');
     const {min,max,ceil}=Math;
     const fog=new Float32Array(179*179+1);
-    for (let i=626;i<fog.length;i++)
-      fog[i]=.93*((Math.sqrt(i)-25)/154)**1.55;
+    for (let i=362;i<fog.length;i++)
+      fog[i]=.89*((Math.sqrt(i)-19)/172)**1.58;
     let w,h,frame,pixels,depth,background,zBuffer;
     let cx,cy,f,c,s,p,q,ex,ey,ez;
     // Reuse static color and depth while only the traveler and spirits move.
@@ -212,11 +320,12 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         // Gouraud colors are averaged once per face on the software path.
         const a=x0+x1+x2,b=y0+y1+y2,e=z0+z1+z2;
         const dist2=(a*a+b*b+e*e)/9;
-        const mist=dist2>=32041 ? .93 : fog[dist2|0], lit=(1-mist)/3;
-        const red=(t[i+3]+t[i+9]+t[i+15])*lit+150*mist+.5;
-        const green=(t[i+4]+t[i+10]+t[i+16])*lit+183*mist+.5;
-        const blue=(t[i+5]+t[i+11]+t[i+17])*lit+223*mist+.5;
-        const color=0xff000000|min(255,red)|(min(255,green)<<8)|(min(255,blue)<<16);
+        const mist=dist2>=32041 ? fog[32041] : fog[dist2|0], lit=(1-mist)/3;
+        const red=(t[i+3]+t[i+9]+t[i+15])*lit+100*mist+.5;
+        const green=(t[i+4]+t[i+10]+t[i+16])*lit+123*mist+.5;
+        const blue=(t[i+5]+t[i+11]+t[i+17])*lit+189*mist+.5;
+        const warm=red>193&&green>110;
+        const color=0xff000000|min(255,red*(warm?1.09:.79))|(min(255,green*(warm?1.05:.86))<<8)|(min(255,blue)<<16);
         if (min(d0,d1,d2)<near) {
           clipped(u0,v0,d0,u1,v1,d1,u2,v2,d2,color);
         } else {
@@ -253,6 +362,9 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       for (let i=0;i<chunks.length;i++) if (chunks[i].dynamic) batch(chunks[i].data);
       ctx.putImageData(frame,0,0);
     }
-    return {gpu:false,draw,drop(){valid=false;fixed.length=0;}};
+    function occluded(x,y,d,r){
+      return depth[(x*w|0)+(y*h|0)*w]*(d-.14-.4*r)>1;
+    }
+    return {gpu:false,draw,occluded,drop(){valid=false;fixed.length=0;}};
   }
 };

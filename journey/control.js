@@ -4,7 +4,7 @@ window.createTravelerControl = function createTravelerControl(env) {
   const {min,max,hypot,sin,cos,abs,atan2,exp,PI}=Math;
   const clamp=(x,a,b)=>max(a,min(b,x));
   const p={x:0,y:0,z:37,yaw:0,phase:0,move:0,speed:0,flying:false,grounded:true};
-  const rig={yaw:0,tilt:.337,distance:5.8};
+  const rig={yaw:0,tilt:.286,distance:6.65};
   const radius=.34, height=1.82;
   let vx=0,vy=0,vz=0,jumpHeld=false,grace=0,buffered=0;
   let arm=rig.distance,elapsed=0,lift=0;
@@ -66,7 +66,7 @@ window.createTravelerControl = function createTravelerControl(env) {
     return false;
   }
   function home() {
-    rig.yaw=0;rig.tilt=.337;rig.distance=5.8;p.yaw=0;
+    rig.yaw=0;rig.tilt=.286;rig.distance=6.65;p.yaw=0;
     return place(0,37);
   }
   function turn(dx,dy) {
@@ -74,7 +74,7 @@ window.createTravelerControl = function createTravelerControl(env) {
     if (Number.isFinite(dy)) rig.tilt=clamp(rig.tilt+dy,-.36,1.23);
   }
   function zoom(delta) {
-    if (Number.isFinite(delta)) rig.distance=clamp(rig.distance+delta,3,10);
+    if (Number.isFinite(delta)) rig.distance=clamp(rig.distance+delta,2.8,14);
   }
   function fly() {
     p.flying=!p.flying;
@@ -160,7 +160,7 @@ window.createTravelerControl = function createTravelerControl(env) {
     const n=Math.ceil(dt*max(90,9*max(abs(vx),abs(vz),abs(tx),abs(tz),abs(vy))));
     for(let i=0;i<n;i++) integrate(dt/n,tx,tz,ty);
     const traveled=hypot(p.x-x,p.z-z);
-    p.phase+=traveled*4;
+    p.phase+=traveled*(input.sprint ? 1.91 : 2.56);
     p.speed=traveled/dt;
     p.move+=(min(1,p.speed/4)*(p.flying ? .25 : 1)-p.move)*(1-exp(-dt*14));
     if (p.move<.0001) p.move=0;
