@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="320" height="400" viewBox="0 0 320 400">
+  <defs>
+    <radialGradient id="haze">
+      <stop stop-color="#e2ffff" stop-opacity=".97"/>
+      <stop offset=".48" stop-color="#5bfbff" stop-opacity=".67"/>
+      <stop offset=".74" stop-color="#04cfff" stop-opacity=".27"/>
+      <stop offset="1" stop-color="#45a8ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="blade" x1="0" y1="0" x2=".2" y2="1">
+      <stop stop-color="#f8ffff"/><stop offset=".37" stop-color="#9ffaff"/>
+      <stop offset=".7" stop-color="#1dc3ff"/><stop offset="1" stop-color="#5148ff"/>
+    </linearGradient>
+    <linearGradient id="jewel" x1=".3" y1="0" x2=".7" y2="1">
+      <stop stop-color="#c1ffff"/><stop offset=".42" stop-color="#17edff"/>
+      <stop offset=".75" stop-color="#478cff"/><stop offset="1" stop-color="#8540ff"/>
+    </linearGradient>
+    <linearGradient id="metal" x2="1" y2="0">
+      <stop stop-color="#ae4e2b"/><stop offset=".13" stop-color="#ffd054"/>
+      <stop offset=".32" stop-color="#fff9bf"/><stop offset=".45" stop-color="#ffda76"/>
+      <stop offset=".73" stop-color="#ed8b27"/><stop offset=".87" stop-color="#aa4227"/>
+      <stop offset="1" stop-color="#ffaf4f"/>
+    </linearGradient>
+    <g id="star">
+      <circle r="22" fill="url(#haze)"/>
+      <path fill="#eaffff" d="M-2-19H2V-5H5V-2H13V2H5V5H2V19H-2V5H-5V2H-13V-2H-5V-5H-2Z"/>
+      <path fill="#fff" d="M-5-5H5V5H-5Z"/>
+    </g>
+    <g id="wrap">
+      <path fill="#11123c" d="M-15 0L-7-4L9 0L15 4V17L9 21L-9 16L-15 11Z"/>
+      <path fill="url(#metal)" d="M-13 1L-7-2L8 2L13 5V14L8 17L-8 13L-13 9Z"/>
+      <path fill="#fff6a5" d="M-13 1L-7-2L8 2L13 5L7 5L-7 2L-13 5Z"/>
+      <path fill="#6c332b" d="M-13 8L-8 11L8 15L13 12V16L8 19L-8 15L-13 11Z"/>
+    </g>
+    <!-- Crystal pinions with a gold inlaid spine. -->
+    <g id="pinion">
+      <path stroke="#081242" stroke-width="4" stroke-linejoin="bevel" fill="#203585" d="M8 56L40 34L70-8V14L62 29V37L42 55H35L16 67Z"/>
+      <path fill="#9affff" d="M12 55L40 34L70-8L61 18L43 40Z"/>
+      <path fill="url(#blade)" d="M12 55L43 40L70-8L66 16L52 36L37 49Z"/>
+      <path fill="#367fff" d="M43 40L61 18L70-8L66 17L51 39L28 53Z"/>
+      <path fill="#d9ffff" d="M48 40L66 17L60 32Z"/>
+      <path stroke="#0e2050" stroke-width="4.5" stroke-linejoin="bevel" fill="#155bcc" d="M2 57L27 5L35-4V-15L47-32V-13L55-20V-30L69-45V-12L61-3V6L47 24H41L38 36L22 51H14L11 57Z"/>
+      <path fill="url(#blade)" d="M22 38L30 4L36-3V-15L47-32L43-6L56-19V-30L69-45L62-13L51 1L48 12Z"/>
+      <path fill="#ecffff" d="M28 30L36-3V-15L47-32L40-12V-4L32 15L53-16H56V-30L69-45L59-26V-13Z"/>
+      <path fill="#2baefe" d="M69-45V-14L60-4V3L46 20H42L32 31L47 9L55-3L63-14Z"/>
+      <path fill="#4244cd" d="M63-15L56 3L43 18L33 32H28L39 14L50 4Z"/>
+      <path fill="#14347d" d="M22 45L45 19L66-14L59 5L45 23L31 42Z"/>
+      <path fill="#f1ffff" d="M23 39L40 6L59-20L54-8Z"/>
+      <path fill="#ffc558" d="M12 46L25 27L38 16L57 0L48 16L30 39L16 50Z"/>
+      <path fill="#fff9c8" d="M12 46L25 27L57 0L29 31Z"/>
+      <path fill="#c97025" d="M17 48L29 32L57 0L41 25Z"/>
+      <path fill="#80372b" d="M15 50L42 23L38 34L21 50Z"/>
+      <path fill="#248ef9" d="M7 63L30 50L47 44L34 58L25 60L13 71Z"/>
+      <path fill="#68fcff" d="M7 63L30 50L47 44L32 55Z"/>
+    </g>
+    <g id="crown">
+      <path fill="#77312f" stroke="#131547" stroke-width="4" stroke-linejoin="bevel" d="M-3 62L4 37L21 29L47 2V21L35 38H30V45L16 59Z"/>
+      <path fill="url(#metal)" d="M-2 59L4 37L21 29L47 2L40 22L28 34L26 42L14 54Z"/>
+      <path fill="#fff8a9" d="M4 37L21 29L47 2L26 33L22 38L6 45Z"/>
+      <path fill="#f18e20" d="M13 47L29 34L42 15L39 26L24 41L24 46Z"/>
+      <path fill="#f8c04c" d="M28 29L37 20L44 28L35 38Z"/>
+      <path fill="#204cd1" d="M31 29L37 24L40 28L35 34Z"/>
+      <path fill="#8bfcff" d="M31 29L37 24L35 30Z"/>
+    </g>
+  </defs>
+  <g transform="translate(91 106) rotate(-31)" stroke-linejoin="bevel">
+    <!-- Long octagonal grip. -->
+    <path fill="#100f34" d="M-11 56H11L18 410H-18Z"/>
+    <path fill="#21338b" d="M-9 56H9L15 410H-15Z"/>
+    <path fill="#4678f7" d="M-8 68H-4L-6 410H-14Z"/>
+    <path fill="#91e6ff" d="M-8 68H-6L-11 410H-14Z"/>
+    <path fill="#16174f" d="M4 66H8L15 410H7Z"/>
+    <path fill="#7661ee" d="M8 72H9L16 410H13Z"/>
+    <path fill="#152468" d="M-5 113L0 124L5 113L0 176ZM-6 213L0 226L6 213L0 256Z"/>
+    <path fill="#00bdf8" d="M-2 103L0 115L2 103L0 160Z"/>
+    <path fill="#ddfbff" d="M-1 104H1V127H-1Z"/>
+    <path fill="#6557cc" d="M-10 140L5 153L6 160L-10 147ZM-11 157L5 170L5 176L-11 163ZM-11 219L6 233V239L-11 225ZM-12 237L6 251V257L-12 243ZM-12 255L6 269V275L-12 261ZM-13 273L6 287V293L-13 279ZM-13 291L6 305V311L-13 297Z"/>
+    <use xlink:href="#wrap" transform="translate(0 176) scale(.96 .74)"/>
+    <use xlink:href="#wrap" transform="translate(0 195) scale(1 .9)"/>
+    <use xlink:href="#wrap" transform="translate(0 312) scale(1.15 1.05)"/>
+    <use xlink:href="#wrap" transform="translate(0 334) scale(1.17 .5)"/>
+    <path fill="#01dcff" d="M-5 212L0 208L5 215L0 223Z"/>
+    <path fill="white" d="M-5 212L0 208V215Z"/>
+    <circle cy="-6" r="89" fill="url(#haze)" opacity=".6"/>
+    <use xlink:href="#pinion"/>
+    <use xlink:href="#pinion" transform="scale(-1 1)"/>
+    <!-- Shoulder collar and prismatic heart. -->
+    <path fill="#091647" d="M-25 44H25V64L17 79V94L9 107H-9L-17 94V79L-25 64Z"/>
+    <path fill="url(#metal)" d="M-22 46H22V62L14 78V93L8 103H-8L-14 93V78L-22 62Z"/>
+    <path fill="#283792" d="M-18 56H18V65L11 82V91H-11V82L-18 65Z"/>
+    <path fill="#509fff" d="M-18 56H-10L-4 89L-12 86Z"/>
+    <path fill="#111651" d="M13 58H19L11 90H5Z"/>
+    <path fill="#ffc74a" d="M-9 102L0 99L9 102L0 133Z"/>
+    <path fill="#fff9d2" d="M-9 102L0 99L0 133Z"/>
+    <path fill="#28c6ff" d="M-4 105L0 101L4 105L0 120Z"/>
+    <path fill="#c08031" d="M-16 85H16V92H-16Z"/>
+    <path fill="url(#metal)" d="M-17 85L-10 82H11L17 86V90H-17Z"/>
+    <!-- Main crystal. Hard bevels are deliberately asymmetric to catch the moon. -->
+    <path stroke="#213c91" stroke-width="5" fill="#f7ffff" d="M0-87L8-69V-63L19-47V-41L33-19V-6L22 18L0 48L-22 18L-33-6V-19L-19-41V-47L-8-63V-69Z"/>
+    <path fill="url(#jewel)" d="M0-83L7-63L18-44L31-17V-7L21 17L0 45L-22 15L-31-6V-19L-16-44Z"/>
+    <path fill="#ebffff" d="M0-83L-2-48L-24-19L-30-14L-17-45Z"/>
+    <path fill="#56faff" d="M0-83L-2-48L-9-41L-11-29L-29-15L-18-35Z"/>
+    <path fill="#21a1ff" d="M0-83L18-44L31-17L13-26L8-54Z"/>
+    <path fill="#a4ffff" d="M0-81L14-26L24-13L5-23Z"/>
+    <path fill="#4076ff" d="M31-17L23-3L8 12L0 46L22 15L31-7Z"/>
+    <path fill="#8365ff" d="M22 15L0 45L15 14L27-1Z"/>
+    <path fill="#2a79ec" d="M-29-14L-15 12L0 44L-22 15L-31-6Z"/>
+    <path fill="#8efffc" d="M-29-14L-10-26L-4 8L0 38L-14 9Z"/>
+    <path fill="#dfffff" d="M-25-12L-15-21L-7 13Z"/>
+    <path fill="#2cbeff" d="M-2-48L4-22L22-12L7 4L0 33L-3 6L-14-14Z"/>
+    <path fill="#deffff" d="M-2-48L-15-13L-24-19L-16-20Z"/>
+    <path fill="#fff" d="M1-81L3-60L0-39L-1-59ZM11-32L31-17L25-14ZM10 6L26-10L17 6L2 34Z"/>
+    <circle cy="-11" r="39" fill="url(#haze)"/>
+    <path fill="#fff" d="M0-45L4-19L13-25L8-15L24-11L8-8L15 2L4-4L0 21L-4-4L-14 2L-8-8L-23-11L-8-15L-13-25L-4-19Z"/>
+    <path fill="#16daff" d="M0-20L5-11L0-2L-5-11Z"/>
+    <path fill="white" d="M0-17L2-11L0-6L-2-11Z"/>
+    <use xlink:href="#crown"/>
+    <use xlink:href="#crown" transform="scale(-1 1)"/>
+    <path fill="#9c492d" stroke="#161944" stroke-width="3.3" d="M0 22L20 49L0 79L-20 49Z"/>
+    <path fill="url(#metal)" d="M0 22L20 49L0 74L-20 49Z"/>
+    <path fill="#fff4ad" d="M0 22L20 49L0 31L-20 49Z"/>
+    <path fill="#2a288f" d="M0 30L14 49L0 68L-14 49Z"/>
+    <path fill="url(#jewel)" d="M0 33L11 49L0 65L-11 49Z"/>
+    <path fill="#fff" d="M0 33L-11 49H0Z"/>
+    <path fill="#1a8afa" d="M0 49H11L0 65Z"/>
+    <path fill="#9bffff" d="M0 39L5 49L0 58L-5 49Z"/>
+  </g>
+  <use xlink:href="#star" transform="translate(45 31) scale(.85)"/>
+  <use xlink:href="#star" transform="translate(133 35) scale(.41)"/>
+  <use xlink:href="#star" transform="translate(32 155) scale(.37)"/>
+  <use xlink:href="#star" transform="translate(116 149) scale(.37)"/>
+  <path fill="#d7ffff" d="M19 86H24V91H19ZM92 17H96V21H92ZM151 56H156V61H151ZM60 174H65V179H60ZM169 106H174V111H169Z"/>
+</svg>

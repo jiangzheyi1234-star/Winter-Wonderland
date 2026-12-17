@@ -4,6 +4,49 @@ const assert = require("node:assert/strict");
 const dir=process.env.WINTER_REPORT_DIR||"winter-visual-report";fs.mkdirSync(dir,{recursive:true});
 const base = "http://127.0.0.1:4173/Winter-Wonderland/";
 
+
+async function verifyRealm(page,profile,renderer) {
+  await page.waitForSelector('body[data-ready="true"]', {timeout:45000});
+  assert.equal(await page.locator('body').getAttribute('data-renderer'),renderer);
+  const coords=page.locator('#coordinates');
+  assert.match(await coords.innerText(),/X 0\s+Y 5\s+Z 29/);
+  await page.screenshot({path:dir+'/'+profile+'-realm.png'});
+  await page.keyboard.down('w');
+  try { await page.waitForFunction(()=>!document.querySelector('#coordinates').textContent.endsWith('Z 29')); }
+  finally { await page.keyboard.up('w'); }
+  await page.keyboard.press('f');
+  await page.waitForSelector('body.flying');
+  await page.keyboard.down('Space');
+  try { await page.waitForFunction(()=>!/Y 5\s+Z/.test(document.querySelector('#coordinates').textContent)); }
+  finally { await page.keyboard.up('Space'); }
+  await page.keyboard.press('r');
+  await page.keyboard.press('m');
+  await page.locator('#destinations button').first().click();
+  await page.getByText(/冰宫来信 · /).waitFor();
+  if (profile==='mobile') {
+    await page.locator('#stick').waitFor();
+    await page.locator('#flight').tap();
+    await page.waitForSelector('body.flying');
+    await page.keyboard.press('r');
+  }
+  const {width,height}=page.viewportSize();
+  await page.mouse.move(width*.5,height*.45);
+  await page.mouse.down();
+  await page.mouse.move(width*.5,height*.45+142,{steps:3});
+  await page.mouse.up();
+  const size=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('winter.snowfall.blocks.v1')||'[]').length);
+  await page.keyboard.press('3');
+  await page.mouse.click(width*.5,height*.5,{button:'right'});
+  assert.equal(await size(),1,'place blue ice');
+  await page.mouse.click(width*.5,height*.5);
+  assert.equal(await size(),0,'mine blue ice');
+  await page.keyboard.press('z');
+  assert.equal(await size(),1,'undo mining');
+  await page.keyboard.press('z');
+  assert.equal(await size(),0,'undo construction');
+  console.log('Verified realm',profile,renderer,'WASD, flight, map, editing, undo');
+}
+
 async function verifyCastle(page, profile) {
   const scene = n => page.locator('body[data-scene="' + n + '"]').waitFor({ state: "visible" });
   const open = async (trigger, id) => {
@@ -50,6 +93,8 @@ async function verifyCastle(page, profile) {
     await fallback.locator('#action').click();
     await fallback.locator('body[data-scene="0"]').waitFor();
     console.log("Verified illustrated village without WebGL on " + profile);
+    await fallback.goto(base);
+    await verifyRealm(fallback,profile+'-fallback','software');
   } finally {
     await fallback.close();
   }
@@ -120,6 +165,8 @@ async function verifyVillageControls(page) {
    try {
      if (r.pass) await verifyVillageControls(page);
      else await page.goto(base);
+     await verifyRealm(page, p.name, 'webgl2');
+     await page.goto(base+'storybook.html');
      await verifyCastle(page, p.name);
      assert.equal(errors.length, 0, errors.join("\n"));
      r.castle = true;

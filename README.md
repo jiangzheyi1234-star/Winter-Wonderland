@@ -1,6 +1,38 @@
 # 冰雪奇境 · Winter Wonderland
 
-[进入城堡](https://jiangzheyi1234-star.github.io/Winter-Wonderland/) · [走进原版 3D 圣诞雪村](https://jiangzheyi1234-star.github.io/Winter-Wonderland/village.html)
+[进入极光王国](https://jiangzheyi1234-star.github.io/Winter-Wonderland/) · [童话绘本](https://jiangzheyi1234-star.github.io/Winter-Wonderland/storybook.html) · [圣诞雪村旧版](https://jiangzheyi1234-star.github.io/Winter-Wonderland/village.html)
+
+首页是一个能步行、飞行和建造的第一人称冰雪世界。沿极光长桥直行，穿过敞开的城门，在大厅左侧读信，沿右侧楼梯上露台敲钟。转身去雪村找圣诞树，也可以从西侧湖岸走进藏有晶石的山洞。所有地点共用一张地图。
+
+| 操作 | 电脑 |
+| --- | --- |
+| 走动、疾跑、跳跃 | WASD、Shift、空格 |
+| 环视 | 拖动或方向键。L 锁定鼠标，Esc 释放 |
+| 飞行 | F 开关，空格升高，C 降低 |
+| 搭建 | 数字 2 至 8 或滚轮选材料，B 打开材料库。用准星对准 8 格内的表面，左键拆除，右键放置，Z 撤销 |
+| 施法 | 数字 1 选法杖，左键放出冰花，右键种下发光冰晶 |
+| 互动与导航 | E 互动，M 标记方向，R 回桥头，N 音乐，H 帮助 |
+
+手机左侧摇杆移动，滑动画面环视，点羽翼开启飞行。物品栏最右侧打开材料库，点星星施法或放置方块。碎块按钮可拆除，回转箭头可撤销。
+
+世界有 181 × 185 格，纵向从 −5 到 72。地基固定，其余方块可改造。建筑改动保存在当前浏览器的 localStorage，撤销记录只保留在本次游戏中。没有服务器同步。星光许愿台不保存愿望。
+
+## Realm implementation
+
+The original voxel engine in `realm/` generates terrain, a village, a palace and a raised bridge on one grid. It builds 16³ chunks with ambient occlusion and two light fields. WebGL 2 draws instanced faces. A Canvas 2D software rasterizer shares the same mesh, camera and collision system when WebGL is unavailable. All game assets and music are local.
+
+Run `node realm-smoke.cjs` to check movement, interaction range, saved edits and undo. For a quick local preview from the repository root, run the following with Python 3.
+
+```sh
+mkdir -p example/dist
+echo '<a href="./">Return</a>' > example/dist/index.html
+(cd example && python3 ../install-castle.py)
+python3 -m http.server 8000 --directory example/dist
+```
+
+Use a clean example directory. This preview substitutes a stub for the original Vite village. The full Pages build uses the upstream village. The installer preserves its compiled page at `village.html`, installs the previous illustrated experience at `storybook.html` and publishes `realm/index.html` as the root. The repository's legacy root HTML is unused. The deployment tests check all three pages on desktop and mobile, including the fallback renderer.
+
+## 童话绘本旧版
 
 在极光冰桥上按住鼠标拖动，或用手指在屏幕上划过，沿途会长出冰晶。点亮着金光的城门，走进水晶舞厅。轻触舞池里的恋人，光蝶会在他们身旁画出一颗心。登上星台，轻点夜空召唤流星，或把愿望写进星灯。
 
@@ -12,8 +44,6 @@
 ## Castle implementation
 
 The castle is an illustrated journey with locally bundled artwork, procedural Canvas 2D effects and Web Audio. Its first frame is a responsive HTML picture, independent of WebGL. The dance scene uses a posed character illustration with animated butterflies and light trails. The free-roaming 3D characters still live in the original village. If WebGL context creation fails, the village opens in picture-book mode. The gifts beneath the tree still reveal the same letter.
-
-Preview the castle alone with `python3 -m http.server 8000 --directory castle`. The village link requires the full build. Run the existing GitHub Pages workflow for the combined site. After the pinned Vite build, `install-castle.py` places the compiled village at `dist/village.html`, preserves its assets and installs `castle/` at the site root. The old standalone root HTML in the repository is not the Pages entry point. `verify-winter-scene.cjs` exercises both routes on desktop and mobile before publication.
 
 ## Original 3D village and development history
 
