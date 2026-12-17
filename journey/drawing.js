@@ -15,16 +15,21 @@
   const bins=new Int32Array(65536);
   let owners=new Uint32Array(0),next,sums;
   function smooth(d,s){
-    const n=d.length/6;
+    const n=d.length/6,packedSurface=new Int32Array(s.buffer,s.byteOffset,n);
     if(n>owners.length){
       const size=Math.ceil(n/8192)*8192;
       owners=new Uint32Array(size);next=new Int32Array(size);sums=new Float32Array(3*size);
     }
+    // Keep the hash grid positive over the entire valley. Adding 2^24
+    // leaves the low 16 bits intact, so truncation implements rounding
+    // even at negative coordinates.
     bins.fill(0);
     for(let i=0,j=0,k=0;i<n;i++,j+=6,k+=4){
-      const kind=s[k+3];if(kind>=13||kind===11)continue;
+      const kind=s[k+3];
+      if(kind>=13&&kind!==16||kind===11){owners[i]=0xffffffff;continue;}
       const x=d[j],y=d[j+1],z=d[j+2],nx=s[k],ny=s[k+1],nz=s[k+2];
-      const h=(Math.imul(Math.round(x*5000),73856093)^Math.imul(Math.round(y*5000),19349663)^Math.imul(Math.round(z*5000),83492791))&65535;
+      const h=(Math.imul(x*5000+16777216.5,73856093)^Math.imul(y*5000+16777216.5,19349663)^
+        Math.imul(z*5000+16777216.5,83492791))&65535;
       let r=bins[h]-1;
       while(r>=0){
         const b=r*4,a=r*6;
@@ -44,13 +49,12 @@
       }
       owners[i]=r;
     }
-    for(let i=0,k=0;i<n;i++,k+=4){
-      if(s[k+3]>=13||s[k+3]===11)continue;
-      const r=owners[i],b=r*4;
+    for(let i=0;i<n;i++){
+      if(owners[i]===0xffffffff)continue;
+      const r=owners[i];
       if(r===i){
-        const x=sums[i*3],y=sums[i*3+1],z=sums[i*3+2],f=127/(Math.sqrt(x*x+y*y+z*z)||1);
-        s[b]=Math.round(x*f);s[b+1]=Math.round(y*f);s[b+2]=Math.round(z*f);
-      }else{s[k]=s[b];s[k+1]=s[b+1];s[k+2]=s[b+2];}
+        packedSurface[i]=packed(sums[i*3],sums[i*3+1],sums[i*3+2],s[i*4+3]);
+      }else packedSurface[i]=packedSurface[r];
     }
     return s;
   }
@@ -80,6 +84,10 @@
       let x=n*w-k*v,y=k*u-m*w,z=m*v-n*u;
       if(hint&&x*hint[0]+y*hint[1]+z*hint[2]<0){x=-x;y=-y;z=-z;}
       const rgb=color(col),tag=rgb[3]?13:this.kind;
+      if(this.sink.flat){
+        this.sink.flat(a,b,c,d,rgb,tag,x,y,z);
+        return;
+      }
       this.sink.add(a,b,c,rgb,rgb,rgb,tag,x,y,z);
       if(d)this.sink.add(a,c,d,rgb,rgb,rgb,tag,x,y,z);
     }
@@ -150,41 +158,75 @@
       this.sides(a,b,lo,hi,r,s,c,caps);
     }
   }
+  // Pack one face normal for all its corners. In memory it remains the
+  // same signed-byte attribute as the static geometry.
+  const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
+  function packed(x,y,z,tag){
+    const f=127/(Math.sqrt(x*x+y*y+z*z)||1);
+    const a=(((x*f+128.5)|0)-128)&255;
+    const b=(((y*f+128.5)|0)-128)&255;
+    const c=(((z*f+128.5)|0)-128)&255;
+    return littleEndian?a|b<<8|c<<16|tag<<24:a<<24|b<<16|c<<8|tag;
+  }
+  function reserve(part){
+    const items=new Float32Array(part.items.length*2);
+    items.set(part.items);part.items=items;
+    const surf=new Int8Array(part.surface.length*2);
+    surf.set(part.surface);part.surface=surf;part.ints=new Int32Array(surf.buffer);
+  }
+  function vertex(data,i,p,c){
+    data[i]=p[0];data[i+1]=p[1];data[i+2]=p[2];
+    data[i+3]=c[0];data[i+4]=c[1];data[i+5]=c[2];
+  }
   window.artist=function(staticMesh=false){
     const chunks=new Map(),lights=[];
     function batch(){
-      return {surface:new Int8Array(staticMesh?1536:120000),items:new Float32Array(staticMesh?2304:180000),count:0,minX:1e9,maxX:-1e9,minY:1e9,maxY:-1e9,minZ:1e9,maxZ:-1e9};
+      const surface=new Int8Array(staticMesh?1536:120000);
+      return {surface,ints:new Int32Array(surface.buffer),items:new Float32Array(staticMesh?2304:180000),
+        count:0,minX:1e9,maxX:-1e9,minY:1e9,maxY:-1e9,minZ:1e9,maxZ:-1e9};
     }
     const live=staticMesh?null:batch();
-    const sink={lights,add(a,b,c,v,v1=v,v2=v,tag=14,x,y,z){
+    function chunk(a,b,c){
+      const key=Math.floor((a[0]+b[0]+c[0])/45)*1024+Math.floor((a[2]+b[2]+c[2])/45);
+      let part=chunks.get(key);
+      if(!part){part=batch();chunks.set(key,part);}
+      part.minX=min(part.minX,a[0],b[0],c[0]);part.maxX=max(part.maxX,a[0],b[0],c[0]);
+      part.minY=min(part.minY,a[1],b[1],c[1]);part.maxY=max(part.maxY,a[1],b[1],c[1]);
+      part.minZ=min(part.minZ,a[2],b[2],c[2]);part.maxZ=max(part.maxZ,a[2],b[2],c[2]);
+      return part;
+    }
+    const sink={lights};
+    function emit(part,a,b,c,v,v1,v2,tag,x,y,z){
       if(x===undefined){
         const m=b[0]-a[0],n=b[1]-a[1],k=b[2]-a[2],u=c[0]-a[0],j=c[1]-a[1],w=c[2]-a[2];
         x=n*w-k*j;y=k*u-m*w;z=m*j-n*u;
       }
-      const f=127/(Math.sqrt(x*x+y*y+z*z)||1);
-      x=Math.round(x*f);y=Math.round(y*f);z=Math.round(z*f);
-      let part=live;
-      if(staticMesh){
-        const key=Math.floor((a[0]+b[0]+c[0])/45)*1024+Math.floor((a[2]+b[2]+c[2])/45);
-        part=chunks.get(key);
-        if(!part){part=batch();chunks.set(key,part);}
-        part.minX=min(part.minX,a[0],b[0],c[0]);part.maxX=max(part.maxX,a[0],b[0],c[0]);
-        part.minY=min(part.minY,a[1],b[1],c[1]);part.maxY=max(part.maxY,a[1],b[1],c[1]);
-        part.minZ=min(part.minZ,a[2],b[2],c[2]);part.maxZ=max(part.maxZ,a[2],b[2],c[2]);
-      }
-      let data=part.items,i=part.count;
-      if(i+18>data.length){part.items=new Float32Array(data.length*2);part.items.set(data);data=part.items;
-        const old=part.surface;part.surface=new Int8Array(old.length*2);part.surface.set(old);
-      }
-      const s=part.surface;let k=i/6*4;
-      for(let p=0;p<3;p++){
-        s[k++]=x;s[k++]=y;s[k++]=z;s[k++]=tag;
-        const point=p===0?a:p===1?b:c;
-        data[i++]=point[0];data[i++]=point[1];data[i++]=point[2];const rgb=p===0?v:p===1?v1:v2;
-        data[i++]=rgb[0];data[i++]=rgb[1];data[i++]=rgb[2];
-      }
-      part.count=i;
-    }};
+      const i=part.count,j=i/6;
+      if(i+18>part.items.length)reserve(part);
+      const surface=part.ints,data=part.items;
+      surface[j]=surface[j+1]=surface[j+2]=packed(x,y,z,tag);
+      vertex(data,i,a,v);vertex(data,i+6,b,v1);vertex(data,i+12,c,v2);
+      part.count=i+18;
+    }
+    if(!live){
+      sink.add=(a,b,c,v,v1=v,v2=v,tag=14,x,y,z)=>emit(chunk(a,b,c),a,b,c,v,v1,v2,tag,x,y,z);
+    }else{
+      sink.add=(a,b,c,v,v1=v,v2=v,tag=14,x,y,z)=>emit(live,a,b,c,v,v1,v2,tag,x,y,z);
+      // Animated uniform-colour quads share a normal. Reserve both
+      // triangles at once, bypassing the static world chunk lookup.
+      sink.flat=(a,b,c,d,v,tag,x,y,z)=>{
+        const i=live.count,j=i/6,n=i+(d?36:18);
+        if(n>live.items.length)reserve(live);
+        const surface=live.ints,data=live.items,k=packed(x,y,z,tag);
+        surface[j]=surface[j+1]=surface[j+2]=k;
+        vertex(data,i,a,v);vertex(data,i+6,b,v);vertex(data,i+12,c,v);
+        if(d){
+          surface[j+3]=surface[j+4]=surface[j+5]=k;
+          vertex(data,i+18,a,v);vertex(data,i+24,c,v);vertex(data,i+30,d,v);
+        }
+        live.count=n;
+      };
+    }
     const g=new Mesh(sink);
     g.lights=lights;
     g.reset=()=>{live.count=0;lights.length=0;};

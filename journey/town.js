@@ -44,6 +44,10 @@ window.buildTown = function buildTown(g,env) {
     for(let i=0;i<9;i++){
       const X=x+(i-4)*w*.103,Y=y+.206+.034*sin(7*i+x);
       const s=i%2?1:-1;
+      if(i%2===0) {
+        spray(fir,X,Y-.042,z+.198,i%4?.992:.816,i<4?-1:1);
+        if(i%4)for(const u of signs)fir.ell(X+.04*u,Y-.063+.016*u,z+.28,.041,.043,.038,red,5,2);
+      }
       fir.tri([X-.15,Y-.043,z+.12],[X,Y+.185,z-.027],[X+.157,Y-.054,z+.18],pine);
       fir.tri([X-.11,Y+.008,z+.06],[X+s*.218,Y+.154,z+.16],[X+.043,Y-.078,z+.215],'#288261');
       if(i%2) {
@@ -62,7 +66,7 @@ window.buildTown = function buildTown(g,env) {
   const snowCap=b=>material(b,'snow'),gilt=b=>material(b,'gold');
   // Outline a two-sided arched opening. Separate lips keep the timber sash
   // recessed, with the strongest candle glow near the base of the pane.
-  function windowpane(b,x,y,z,c,width=1.35,h=1.56,flowers=false,hero=false) {
+  function windowpane(b,x,y,z,c,width=1.35,h=1.56,flowers=false,hero=false,bakes=false) {
     const a=b.local(x,y,z),r=width*.5,d=-h/2,rise=width*.43,jamb=h*.5-rise+.14,
       n=hero?12:7, sill=jamb-.015;
     const face=(x0,y0,x1,y1,f,col)=>a.quad([x0,y0,f],[x1,y0,f],[x1,y1,f],[x0,y1,f],col);
@@ -84,14 +88,14 @@ window.buildTown = function buildTown(g,env) {
       }
     }
     // Curtains, honey-coloured highlights and a hand-cut central mullion.
-    face(-r,d,r,sill,.167,'!ffac47');
-    face(-r,d+.03,r,sill*.5-.07,.173,'!ffe99b');
+    face(-r,d,r,sill,.133,'!ffac47');
+    face(-r,d+.03,r,sill*.5-.07,.148,'!ffe99b');
     face(-r-.122,sill-.051,r+.122,jamb+.046,.205,stave);
     face(-.033,d,.033,sill,.192,stave);
     for(const s of signs) {
       const edge=s*r,u=s*r*.64;
-      a.tri([edge,d,.176],[u,d,.176],[edge,sill*.49,.176],'#dc693d');
-      a.tri([edge,sill,.176],[s*r*.48,sill,.176],[edge,d+.20,.176],'#b23937');
+      a.tri([edge,d,.164],[u,d,.164],[edge,sill*.49,.164],'#dc693d');
+      a.tri([edge,sill,.18],[s*r*.48,sill,.18],[edge,d+.20,.18],'#b23937');
       const X=s*(r+.068),shutter=s*(r+.313),l=shutter-.142,F=shutter+.142;
       wood.box(X,(jamb+d)*.5,.123,.141,jamb-d+.07,.145,stave);
       face(l,d,F,jamb-.091,.085,c);
@@ -103,12 +107,13 @@ window.buildTown = function buildTown(g,env) {
         face(X-.012,d,X+.012,jamb,.202,'#ed9e52');
       }
     }
-    if(flowers)flowerBox(a,0,d-.18,.21,width+.25);
+    if(bakes)pastryCounter(a,d);
+    else if(flowers)flowerBox(a,0,d-.18,.21,width+.25);
     else wood.box(0,d-.087,.16,width+.36,.145,.365,bronze);
     if(hero){
       star(a,0,jamb,.228,.116,light,4);
       const f=flowers?1:.5;
-      for(const s of signs)powder.ell(s*r*.77,d-.018,.287,.243,.082*f,.161,snow,6,3);
+      if(!bakes)for(const s of signs)powder.ell(s*r*.77,d-.018,.287,.243,.082*f,.161,snow,6,3);
     }
     a.glow(0,.026,.24,'#ffae47',hero?1.92:1.55);
   }
@@ -139,18 +144,19 @@ window.buildTown = function buildTown(g,env) {
     }
     a.ell(0,0,.11,.136,.135,.11,'#fc3545',6,3);
   }
-  function swag(b,x1,x2,y,z,sag,n){
+  function swag(b,x1,x2,y,z,sag,n,firstBow=true){
     b=material(b,'pine');
     const at=(i,j=0,k=0)=>[x1+i*(x2-x1)/n,y-sag*sin(i*PI/n)+j,z+.055*sin(i*PI/n)+k];
     for(let i=0;i<n;i++){
       b.beam(at(i),at(i+1),.121,.121,i%2?pine:'#174740',4,false);
       b.tri(at(i,0,.035),at(i+.56,-.213,.06),at(i+1,-.02,.11),'#236854');
+      spray(b,...at(i+.62,-.02,.063),.887+.174*cos(7*i),i<n/2?-1:1);
       b.beam(at(i,-.02,.126),at(i+1,-.02,.126),.017,.017,'#ffae51',3,false);
       const p=at(i,-.086,.135);
       b.ell(...p,.057,.082,.057,i%3?'!ffdf69':'!fffbe1',4,2);
       if(i%2===1)b.glow(...p,'#ff9737',.39);
     }
-    bow(b,...at(0,0,.15),.76);
+    if(firstBow)bow(b,...at(0,0,.15),.76);
     bow(b,...at(n,0,.15),.76);
   }
   function wreath(b,x,y,z,r) {
@@ -268,6 +274,12 @@ window.buildTown = function buildTown(g,env) {
     const a=b.local(-w-1.47,3.518,1.08,.18),gold=gilt(a);
     b.box(-w-1.26,4.423,1.08,2.66,.111,.121,stave);
     b.beam([-w,3.64,1.08],[-w-1.19,4.39,1.08],.083,.092,stave,5,false);
+    snowCap(b).ell(-w-1.31,4.482,1.08,1.379,.093,.118,snow,11,4);
+    for(const k of signs) {
+      scroll(b,-w-2.24,4.711,1.08,.236,k,-1);
+      scroll(b,-w-.645,4.765,1.08,.31,k,-1);
+    }
+    gold.ell(-w-2.612,4.44,1.08,.112,.144,.112,yellow,8,4);
     for(const s of signs)gold.beam([s*.44,.91,0],[s*.44,.43,0],.029,.029,bronze,5,false);
     for(const s of signs){
       const f=a.local(0,0,0,s>0?0:PI);
@@ -302,6 +314,114 @@ window.buildTown = function buildTown(g,env) {
     bow(a,0,.56,.15,.82);
     a.glow(0,0,.16,'#ffb44a',.8);
   }
+  // A curling strip with a copper glint along its inner edge. Its tangent
+  // meets the rail at t=0, then turns back on itself like a fiddlehead.
+  function scroll(b,x,y,z,r,s,h,col=dark) {
+    const pt=(i,f)=>{
+      const t=i/16,angle=PI*t*1.78,d=r*(1-.81*t+f);
+      return [x+s*d*sin(angle),y+h*d*cos(angle),z+f*.021];
+    };
+    for(let i=0;i<16;i++){
+      b.quad(pt(i,0),pt(i+1,0),pt(i+1,-.18),pt(i,-.18),col);
+      gilt(b).quad(pt(i,-.18),pt(i+1,-.18),pt(i+1,-.23),pt(i,-.23),bronze);
+    }
+  }
+  // The cake sits on a brass-footed porcelain stand. The baked loaves
+  // have raised, scored crusts, so the details show from either side.
+  function cake(a,x,z) {
+    a=material(a,'plain');
+    const gold=gilt(a),cream='#fff1cf',berry='#f23543';
+    gold.tube(x,0,z,.108,.036,.042,bronze,10,0,false);
+    gold.tube(x,.042,z,.034,.038,.082,yellow,8,0,false);
+    gold.tube(x,.124,z,.042,.202,.039,yellow,14,0,false);
+    a.tube(x,.159,z,.19,.212,.028,cream,16);
+    a.tube(x,.187,z,.168,.16,.158,'#a54336',16,0,false);
+    a.tube(x,.235,z,.168,.166,.041,'#ffbc91',16,0,false);
+    a.tube(x,.344,z,.165,.146,.022,cream,16);
+    for(let i=0;i<32;i++){
+      const at=(j,f)=>[x+.166*sin(j*PI/16),.345-f*(.027+.022*sin(j*1.77)+.005*cos(j)),z+.166*cos(j*PI/16)];
+      a.quad(at(i,0),at(i+1,0),at(i+1,1),at(i,1),cream);
+      if(i%4===0) {
+        const u=sin(i*PI/16),v=cos(i*PI/16);
+        a.ell(x+u*.108,.38,z+v*.108,.036,.041,.036,i%8?cream:berry,6,3);
+      }
+    }
+    gold.beam([x,.356,z],[x,.474,z],.007,.009,yellow,4,false);
+    star(a,x,.496,z,.072);
+  }
+  function loaf(a,x,z,yaw) {
+    const b=material(a,'plain').local(x,0,z,yaw);
+    b.ell(0,.067,0,.192,.079,.086,'#df792c',12,6);
+    for(let j=-1;j<=1;j++){
+      const pt=(u,k)=>{
+        const x=.077*j+.03*u+.017*k*(1-u*u),th=.46+.92*u,scale=Math.sqrt(1-(x/.192)**2);
+        return [x,.067+.081*scale*cos(th),.089*scale*sin(th)];
+      };
+      for(let i=-3;i<3;i++){
+        const u=i/3,v=(i+1)/3;
+        if(i===-3)b.tri(pt(u,0),pt(v,1),pt(v,-1),'#ffe4a6');
+        else if(i===2)b.tri(pt(u,-1),pt(u,1),pt(v,0),'#ffd08a');
+        else b.quad(pt(u,-1),pt(u,1),pt(v,1),pt(v,-1),'#ffdf98');
+      }
+    }
+  }
+  function pastryCounter(b,y) {
+    const a=material(b,'wood').local(0,y,0),cloth=material(a,'fabric'),gold=gilt(a);
+    a.box(0,-.24,.204,1.85,.44,.396,oak);
+    a.box(0,-.39,.222,1.92,.070,.42,stave);
+    a.box(0,-.06,.245,1.98,.095,.532,bronze);
+    const pt=(i,y,z)=>[.092*(i-8),y,z+.007*cos(i*PI)];
+    for(let i=0;i<16;i++) {
+      const strip=(y,z,h,d,c)=>cloth.quad(pt(i,y,z),pt(i+1,y,z),pt(i+1,h,d),pt(i,h,d),c);
+      strip(-.01,.122,0,.52,i%2?'#fff2db':'#e74d46');
+      strip(0,.52,-.228,.53,i%2?'#fff2db':'#b91f39');
+      strip(-.228,.53,-.254,.53,yellow);
+      cloth.tri(pt(i,-.254,.53),pt(i+1,-.254,.53),pt(i+.5,-.315,.534),i%2?'#fff2db':red);
+    }
+    for(const s of signs) {
+      const x=s*.825;
+      gold.tube(x,-.39,.428,.036,.036,.34,bronze,6);
+      gold.ell(x,.01,.426,.062,.064,.062,yellow,8,4);
+      scroll(gold,x,-.221,.462,.155,-s,1,bronze);
+    }
+    cake(a,-.466,.338);
+    a.box(.235,.015,.35,.821,.04,.323,stave);
+    a.box(.235,.035,.35,.802,.018,.301,'#ffddb5');
+    const tray=a.local(0,.045,0);
+    loaf(tray,.044,.37,-.236);
+    loaf(tray,.41,.35,.36);
+    loaf(tray.local(0,.082,0),.263,.307,.09);
+    a.glow(-.37,.26,.58,'#ffaf68',.65);
+  }
+  // Tapered, creased holly leaves hang out over the sill or garland.
+  function spray(b,x,y,z,k,side) {
+    const a=material(b,'pine').local(x,y,z,0,k);
+    for(let j=0;j<4;j++){
+      const th=1.46*j-.49,u=side*Math.cos(th),v=Math.sin(th);
+      const base=[0,0,0],tip=[.191*u,-.052+.165*v,.056+.036*sin(5*j)],rib=[.097*u,-.036+.081*v,.098];
+      for(const s of signs){
+        const edge=[rib[0]-.062*s*v,rib[1]+.06*s*u,.035];
+        a.tri(base,edge,rib,s<0?'#165044':'#277563');
+        a.tri(rib,edge,tip,s<0?'#23725e':'#459b7b');
+      }
+    }
+  }
+  function balcony(b,eave,d) {
+    const y=eave+.565,z=d+1.111;
+    for(let i=-5;i<5;i++){
+      const x=(i+.5)*.45;
+      for(const s of signs)scroll(b,x,y+.209*s,z,.21,s,s);
+      gilt(b).ell(x,y,z,.04,.064,.051,yellow,4,2);
+    }
+    for(const s of signs) {
+      b.box(s*2.26,eave+1.04,d+.54,.15,.13,1,stave);
+      snowCap(b).box(s*2.26,eave+1.15,d+.54,.18,.09,1,snow);
+      b.box(s*2.26,eave+.56,d+.56,.1,1,.1,bronze);
+      swag(b,0,s*2.32,eave+.26,d+1.202,.21,7,s>0);
+      const edge=b.local(s*2.25,eave-.05,d,-s*q);
+      woodCarving(edge,0,0,.01,-s,.91);
+    }
+  }
   // Warm pastry shop. A bay high in the western slope looks onto the lake path.
   function pastryHouse(b,w,d,peak) {
     bakeryDormer(b.local(-w,0,.26,q));
@@ -319,9 +439,22 @@ window.buildTown = function buildTown(g,env) {
         side.beam([0,3.1,.06],[i*.97,3.85,.06],.093,.099,stave,4,false);
         side.beam([i*(d-.11),3.16,.06],[i*(d-.92),3.85,.06],.093,.099,stave,4,false);
       }
+      b.box(1.47*s,2.935,d+.27,.075,.094,.62,stave);
+      gilt(b).tube(1.47*s,2.805,d+.42,.025,.027,.132,bronze,5,false);
       lantern(b,1.47*s,2.41,d+.42,.82);
+      for(const j of signs)scroll(b,s*2.86+j*.284,3.538,d+.14,.271,-j,1,stave);
+      gilt(b).beam([s*2.86,3.79,d+.18],[s*2.86,3.509,d+.18],.014,.014,bronze,4,false);
+      star(b,s*2.86,3.46,d+.184,.146,yellow,4);
     }
     bladeSign(b,w);
+    const shop=b.local(-w,0,d*.47,q);
+    awning(shop,.033,3.55,2.66,'#d52642');
+    for(const s of signs){
+      const a=shop.local(s*1.224,3.1,0,-s*q);
+      a.box(-s*.543,0,.034,1.11,.062,.055,stave);
+      scroll(a,-s*.5,-.20,.04,.205,-s,1,stave);
+      bow(shop,s*1.313,2.979,1.203,.45);
+    }
     // A hanging rosette above the entrance, flanked by frosted shutters.
     for(const k of signs) {
       b.beam([k*1.48,3.90,d+.05],[k*.52,5.29,d+.05],.09,.09,stave,4,false);
@@ -534,7 +667,7 @@ window.buildTown = function buildTown(g,env) {
       b.box(s*w,eave-.23,0,.27,.35,2*d+.3,dark);
       b.box(s*(w-.08),eave+.085,0,.258,.349,2*d+.036,oak);
       const side=b.local(s*w,0,0,-s*q);
-      for (const i of signs) windowpane(side,d*.47*i,k,0,door,1.25,1.55,featured,featured);
+      for (const i of signs) windowpane(side,d*.47*i,k,0,door,1.25,1.55,featured,featured,bakery&&s<0&&i>0);
       side.box(0,eave*.5,.04,.18,eave,.18,stave);
       stonework(side,d,0,featured&&s<0,palette+1);
       stonework(b.local(0,0,z,s>0?0:PI),w,s>0?(open?2.24:1.13):0,featured&&s>0,palette+3);
@@ -544,7 +677,7 @@ window.buildTown = function buildTown(g,env) {
       }
       if(high)side.box(0,3.9,.07,d*2,.23,.18,stave);
       const wx=w*.645;
-      windowpane(b,s*wx,k,d,door,high?1.44:1.22,high?1.85:1.55,trim,trim);
+      windowpane(b,s*wx,k,d,door,high?1.44:1.22,high?1.85:1.55,trim,trim,bakery&&s>0);
       if(!open)b.box(s*1.47,eave*.5,d+.02,.16,eave,.16,stave);
       b.beam([s*(w-.15),eave-1.17,d+.15],[s*(w-1.15),eave-.05,d+.15],.10,.10,stave,4,false);
     }
@@ -554,6 +687,11 @@ window.buildTown = function buildTown(g,env) {
       const back=b.local(0,0,-d,PI);
       for(const s of signs)windowpane(back,s*w*.54,k,0,door);
       frontDoor(b,d,door,featured);
+      if(!trim){
+        star(b,0,peak-.95,d+.195,.36,light,6);
+        wreath(b,0,2.04,d+.35,.337);
+        for(const s of signs)woodCarving(b,s*(w-.094),eave-.09,d+.201,-s,.833);
+      }
       if(trim)awning(b,d+.04,bakery?3.79:3.45,3.16,bakery?red:door);
     } else awning(b,d+.04,5.24,4.92,door);
     if(trim){
@@ -563,6 +701,7 @@ window.buildTown = function buildTown(g,env) {
       star(b,0,peak-.92,d+.19,.37,yellow,6);
     }
     if(style==='inn'||style==='post'){
+      balcony(b,eave,d);
       b.box(0,eave+.06,d+.54,4.84,.25,1.20,stave);
       for(let i=-5;i<=5;i++)b.box(.45*i,eave+.56,d+1.06,.10,1,.11,bronze);
       b.box(0,eave+1.04,d+1.06,4.84,.13,.16,stave);
@@ -599,34 +738,84 @@ window.buildTown = function buildTown(g,env) {
   chalet( -9,74,PI,4.75,4.14,4.64,8.94,3,'cottage');
   chalet(  9,74,PI,4.22,3.89,4.45,8.30,2,'cottage');
 
+  function fruitCrate(b,i) {
+    const a=b.local(i*1.17,1.03,.19),col=['#ff9f37','#f23654','#97cb55'][i+1];
+    a.box(0,.109,0,1.106,.228,1.044,dark);
+    for(const s of signs){
+      for(const h of [.074,.195])a.box(0,h,s*.54,1.092,.094,.047,oak);
+      a.box(.52*s,.139,0,.057,.28,1.15,bronze);
+      goldStud(a,.503*s,.185,.59);
+    }
+    for(let j=0;j<10;j++){
+      const x=j===9?0:(j%3-1)*.338,z=j===9?.115:(Math.floor(j/3)-1)*.335;
+      const y=j===9?.608:.335+.016*sin(i*4+j*1.5),pear=i===1,k=j%2?-1:1;
+      const f=material(a,'plain').local(x,y,z,.56*sin(2*j));
+      f.ell(0,0,0,.169,pear?.167:.159,.165,col,8,4);
+      if(pear)f.tube(0,.058,0,.159,.068,.163,col,8);
+      const h=pear?.219:.131;
+      f.beam([0,h,0],[.026*k,h+.087,.012],.017,.013,stave,3,false);
+      f.tri([.013*k,h+.048,0],[k*.101,h+.031,.06],[.165*k,h+.088,0],pine);
+      f.tri([.013*k,h+.048,0],[k*.084,h+.109,-.044],[.165*k,h+.088,0],'#359456');
+    }
+  }
+  function goldStud(a,x,y,z) {
+    gilt(a).ell(x,y,z,.033,.036,.022,yellow,4,2);
+  }
+  function sweets(b) {
+    const a=b.local(0,1.011,.398,0,1.896);
+    cake(a,0,0);
+    for(const s of signs){
+      const tray=a.local(.539*s,0,0,.12*s);
+      tray.box(0,.014,0,.503,.029,.477,stave);
+      tray.box(0,.032,0,.485,.018,.456,'#ffedd3');
+      tray.box(0,.025,.242,.503,.016,.015,bronze);
+      loaf(tray.local(0,.041,0),0,.099,.032);
+      loaf(tray.local(0,.041,0),0,-.09,-.037);
+      loaf(tray.local(0,.161,0),.024,.008,.36*s);
+    }
+    a.glow(0,.33,.2,'#ff9754',.78);
+  }
   function stall(s) {
-    const c=s>0?'#df5366':'#20928c', b=material(g,'wood').local(9.7*s,0,49,s*q);
+    const c=s>0?'#df3e54':'#168172',b=material(g,'wood').local(9.7*s,0,49,s*q);
+    const cloth=material(b,'fabric');
     b.box(0,.44,0,4.1,.88,1.9,oak);
     b.box(0,.94,0,4.32,.14,2.04,bronze);
-    b.box(0,.59,1,4,.55,.08,c);
     env.wall(s*9.7,49,1.94,4.2);
     for(const k of signs) {
-      for(const i of signs)b.tube(i*1.9,0,k*.85,.105,.084,2.75,stave,6);
+      for(const i of signs){
+        b.tube(i*1.9,0,k*.85,.105,.084,2.75,stave,6);
+        gilt(b).tube(i*1.9,1.05,k*.85,.128,.102,.22,bronze,6);
+      }
+      const f=b.local(0,0,0,k===1?0:PI);
       for(let i=0;i<9;i++) {
-        const a=(i/9-.5)*4.8,bx=a+4.8/9,paint=i%2?c:'#fff2cb';
-        b.quad([a,3.45,0],[bx,3.45,0],[bx,2.63,k*1.29],[a,2.63,k*1.29],paint);
-        b.quad([a,2.63,k*1.29],[bx,2.63,k*1.29],[bx,2.43,k*1.29],[a,2.43,k*1.29],paint);
-        b.tri([a,2.43,k*1.29],[bx,2.43,k*1.29],[(a+bx)*.5,2.25,k*1.29],paint);
+        const stripe=(i/9-.5)*4.8,paint=i%2?c:'#fff2cb';
+        const at=(u,t)=>[stripe+u*4.8/9,3.45-.82*t-.113*sin(PI*t),1.29*t];
+        const hem=(u,h)=>[stripe+u*4.8/9,2.432-.17*sin(u*PI)+h,1.31];
+        for(let j=0;j<4;j++){
+          const u=j/4,v=u+.25;
+          f.quad(at(0,u),at(1,u),at(1,v),at(0,v),paint);
+          f.quad(at(u,1),at(v,1),hem(v,0),hem(u,0),paint);
+          gilt(f).quad(hem(u,0),hem(v,0),hem(v,-.031),hem(u,-.031),yellow);
+        }
+      }
+      cloth.box(0,.557,k,3.99,.617,.071,c);
+      for(const h of [.271,.824])gilt(f).box(0,h,1.044,4,.036,.031,yellow);
+      for(const j of signs){
+        f.box(1.938*j,.504,1.047,.108,.82,.057,stave);
+        for(let i=0;i<4;i++){
+          const x=j*(.624+.37*i);
+          star(f,x,.553,1.049,i%2?.081:.129,yellow,4);
+        }
       }
       lantern(b,k*1.88,2.19,1,.67);
+      b.beam([k*1.88,2.49,1],[k*1.88,2.752,1],.018,.023,bronze,5,false);
     }
     b.box(0,3.42,0,4.96,.14,.14,bronze);
     snowCap(b).ell(0,3.51,0,2.71,.154,.342,snow,12,5);
     swag(b,-2.28,2.28,2.66,1.36,.18,12);
     wreath(b,0,.56,1.10,.36);
-    for(let i=-1;i<=1;i++) {
-      b.box(i*1.2,1.13,.18,1.1,.26,1.14,dark);
-      for(const u of signs)for(const v of signs){
-        const x=i*1.2+u*.23,z=.18+v*.23;
-        b.ell(x,1.37,z,.23,.23,.23,[yellow,'#ed4556','#9bcc52'][i+1],7,4);
-        b.tri([x,1.54,z],[x+.07,1.72,z+.1],[x+.22,1.68,z],pine);
-      }
-    }
+    if(s>0)sweets(b);
+    else for(let i=-1;i<=1;i++)fruitCrate(b,i);
   }
   // The two carved sentries hold up lanterns on striped peppermint crooks.
   function candy(a,x,y,z,k=1){
@@ -680,7 +869,22 @@ window.buildTown = function buildTown(g,env) {
     }
     p.ell(0,2.319,.346,.054,.061,.056,'#fc9865',5,3);
     p.quad([-.074,2.205,.324],[.074,2.205,.324],[.08,2.119,.329],[-.08,2.119,.329],light);
-    p.tube(0,1.77,.353,0,.126,.344,snow,6);
+    for(const u of signs) {
+      const curl=p.local(.228*u,2.246,.311,-u*.49);
+      scroll(curl,0,.058,.002,.061,u,-1);
+      p.ell(.334*u,2.034,.081,.108,.145,.102,snow,7,4);
+      p.ell(.341*u,2.14,.154,.102,.152,.091,snow,7,4);
+      p.beam([.109*u,2.089,.351],[.029*u,1.876,.454],.061,.03,snow,7);
+      p.beam([.059*u,2.078,.388],[0,1.75,.42],.071,.007,frost,7);
+      p.beam([.078*u,2.092,.43],[0,1.832,.48],.046,.011,snow,6);
+      p.beam([.069*u,2.502,.314],[.212*u,2.525,.23],.023,.017,dark,5);
+      p.beam([.138*u,2.862,.407],[.362*u,2.99,.188],.016,.012,gold,5);
+      for(let j=0;j<5;j++){
+        const x=.465*u+.074*cos(j*PI/4),z=.127+.026*sin(j*PI/4);
+        p.beam([x,1.817,z],[x+.016*u,1.73+.025*cos(j*2),z+.011],.018,.013,gold,4,false);
+      }
+    }
+    p.ell(0,2.031,.356,.14,.106,.086,snow,9,5);
     const cane=p.local(-.56*s,0,.164,s===1?PI:0);
     candy(cane,0,0,0,1.12);
     lantern(cane,.875,2.41,0,.81);
@@ -700,6 +904,8 @@ window.buildTown = function buildTown(g,env) {
       p.tube(0,3.92,0,.19,0,.62,yellow,6);
       p.box(.35*s,3.81,0,1.3,.10,.11,stave);
       p.beam([0,3.25,0],[.65*s,3.8,0],.049,.049,bronze,5,false);
+      scroll(p,.302*s,3.595,0,.185,s,1);
+      scroll(p,.244*s,3.99,0,.179,s,-1,bronze);
       lantern(p,.83*s,3.22,0,1.1);
       env.block(x,z,.30);
     }

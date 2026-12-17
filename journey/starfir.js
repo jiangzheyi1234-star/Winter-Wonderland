@@ -8,6 +8,21 @@ window.buildStarFir=function(g,env){
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   const pick=a=>a[floor(random()*a.length)];
   const at=(a,r,y)=>[sin(a)*r,y,cos(a)*r];
+  // A separate sequence for needle and ornament detail leaves the tree's
+  // silhouette, gifts and garland positions independent of mesh density.
+  let detailSeed=642;
+  const detail=()=>((detailSeed=Math.imul(detailSeed,1664525)+1013904223>>>0)/4294967296);
+  const colors=new Map();
+  function rgb(hex){
+    if(!colors.has(hex)){
+      const c=parseInt(hex.slice(1),16);
+      colors.set(hex,[c>>16,(c>>8)&255,c&255]);
+    }
+    return colors.get(hex);
+  }
+  function gradient(m,a,b,c,first,second,third){
+    m.sink.add(m.p(...a),m.p(...b),m.p(...c),rgb(first),rgb(second),rgb(third),m.kind);
+  }
   function shine(m,x,y,z,color,size){
     m.glow(x,y,z,color,size);
     const l=g.sink.lights.at(-1);
@@ -32,42 +47,46 @@ window.buildStarFir=function(g,env){
   // Fold a strip of satin around the two lobes of the bow. Each loop
   // returns to the knot, open inside, with a narrow strand of piping.
   function bow(m,wrap,fabric,edge){
-    const strips=wrap?8:12;
+    const strips=wrap?13:16;
     for(const side of [-1,1]){
       const P=(x,y,z)=>[side*x,y,z];
       let last;
       for(let i=0;i<=strips;i++){
         const t=i*T/strips,b=.5-.5*cos(t),u=sin(t);
         const x=.042+b*.447;
-        const y=wrap?.082+.111*b+.136*u:.083*b+.053*u;
+        const y=wrap?.082+.111*b+.136*u:.102*b+.053*u+.045*side*b;
         const z=wrap?.019+.12*b+.037*u:.068*b+.197*u;
         const w=wrap?.048+.063*b:.053+.158*b;
-        const dy=wrap?w*(.15+.34*u):w,dz=wrap?w:-.19*w;
+        const dy=wrap?w*(.15+.34*u):w*(.91+.14*u),dz=wrap?w:w*(-.24+.37*u);
         const lo=P(x,y-dy,z-dz),mid=P(x,y+.027*b,z+.025*u);
         const hi=P(x,y+dy,z+dz),hem=P(x,y+.88*dy,z+.88*dz);
         if(last){
           const [a,d,c,e]=last;
           m.quad(lo,a,d,mid,fabric);
           m.quad(mid,d,e,hem,fabric);
-          m.quad(hem,e,c,hi,edge);
+          m.quad(hem,e,c,hi,wrap?edge:'!ffd579');
         }
         last=[lo,mid,hi,hem];
       }
       last=null;
-      for(let i=0;i<=5;i++){
-        const t=i/5,w=.056+.064*t;
-        const x=.04+.21*t+.051*sin(5*t);
-        const y=wrap?.049-.02*t+.055*sin(PI*t):-.61*t;
-        const z=wrap?.39*t:.084+.104*sin(5*t)+.175*t;
-        const a=P(x-w,y,z),b=P(x+w,y+.067*t,z+.038*t);
+      const steps=wrap?6:10;
+      for(let i=0;i<=steps;i++){
+        const t=i/steps,w=.056+.081*t;
+        const x=.04+.23*t+.043*sin(5*t)+.091*t*t*side;
+        const y=wrap?.049-.02*t+.055*sin(PI*t):-(.61+.059*side)*t;
+        const z=wrap?.39*t:.084+.086*sin(6*t)+.205*t;
+        const curl=.092*sin(5*t+side*.6);
+        const a=P(x-w,y,z-curl),b=P(x+w,y+.067*t,z+curl);
+        const edgePoint=P(x+w*.81,y+.061*t,z+.81*curl);
         if(last){
-          const [c,d]=last;
-          if(i===5){
+          const [c,d,l]=last;
+          m.quad(l,edgePoint,b,d,wrap?edge:'!ffd579');
+          if(i===steps){
             const e=P(x,wrap?y:y+.13,wrap?z-.075:z);
-            m.tri(c,d,e,fabric);m.tri(a,c,e,fabric);m.tri(e,d,b,fabric);
-          }else m.quad(c,a,b,d,fabric);
+            m.tri(c,l,e,fabric);m.tri(a,c,e,fabric);m.tri(e,l,edgePoint,fabric);
+          }else m.quad(c,a,edgePoint,l,fabric);
         }
-        last=[a,b];
+        last=[a,b,edgePoint];
       }
     }
     m.ell(0,wrap?.116:0,wrap?.028:.078,.113,.102,.125,wrap?fabric:edge,7,4);
@@ -94,7 +113,28 @@ window.buildStarFir=function(g,env){
   silk.disc(0,.123,0,3.36,3.36,'#91304a',48);
   gold.disc(0,.126,0,3.16,3.16,'#ffc478',48);
   silk.disc(0,.129,0,3.11,3.11,'#6c2439',48);
-  f.tube(0,.13,0,.54,.061,11.45,'#4b251f',16);
+  const bark=as(f,'wood');
+  bark.tube(0,.13,0,.54,.061,11.45,'#573024',16);
+  // Scored bark and a hammered copper foot, visible from beneath the canopy.
+  for(let i=0;i<32;i++){
+    const a=i*T/32;
+    const root=at(a,.53,.88),side=at(a+.12,.513,1.06);
+    const seam=at(a+.06*sin(7*a),.485,1.57);
+    bark.tri(root,side,seam,i%2?'#82402c':'#392326');
+    bark.tri(side,seam,at(a+.093,.442,2.57),i%3?'#683728':'#45212b');
+  }
+  for(const y of [.19,.78,.86]){
+    const r=.98-.295*(y-.13);
+    gold.tube(0,y,0,r,r+.034,.031,'#ffcc55',20,0,false);
+    gold.tube(0,y+.031,0,r+.034,r-.024,.034,'#f1a041',20,0,false);
+  }
+  for(let i=0;i<16;i++){
+    const a=T*i/16;
+    const base=gold.local(...at(a,.899,.452),-a);
+    base.tri([0,.216,-.064],[.087,0,0],[0,-.21,.069],'#ffba55');
+    base.tri([0,.216,-.064],[-.087,0,0],[0,-.21,.069],'#ffd574');
+    spark(base,0,0,.047,.083,'!ffe796');
+  }
   gold.tube(0,.13,0,.98,.75,.78,'#ad6431',16);
   function gift(x,z,s,yaw,n,h){
     const m=silk.local(x,hypot(x,z)>3.6?.041:.13,z,yaw,s);
@@ -111,11 +151,34 @@ window.buildStarFir=function(g,env){
     for(const d of [-1,1]){
       tie.box(0,(h-.122)*.5,d*.452,.154,h-.122,.013,satin);
       tie.box(d*.502,(h-.122)*.5,0,.013,h-.122,.126,satin);
+      for(const side of [-1,1]){
+        const x=side*.06,z=d*.46;
+        tie.quad([x,0,z],[x+.01,0,z],[x+.01,h-.122,z],[x,h-.122,z],trim);
+        tie.quad([x,h-.122,d*.487],[x+.01,h-.122,d*.487],
+          [x+.01,h+.034,d*.487],[x,h+.034,d*.487],trim);
+      }
     }
     tie.box(0,h-.038,0,.167,.154,.97,satin);
     tie.box(0,h-.034,0,1.079,.156,.133,satin);
     tie.box(-.06,h+.042,0,.012,.005,.95,trim);
     bow(tie.local(0,h+.037,0,.075,.96),true,satin,trim);
+    // Gilt double rules on all four faces, and a tiny wax-sealed tag.
+    for(let j=0;j<4;j++){
+      const face=m.local(0,0,0,j*PI*.5),z=j%2?.504:.454,w=j%2?.414:.46;
+      for(const y of [.044,h-.17])
+        face.quad([-w,y,z],[w,y,z],[w,y+.012,z],[-w,y+.012,z],trim);
+      for(const d of [-1,1]){
+        const x=d*(w-.05);
+        spark(face,x,.48*(h-.122),z,.056,trim);
+      }
+    }
+    if(n!==2){
+      const tag=m.local(0,h-.064,.5);
+      tag.beam([0,0,0],[.118,-.101,.036],.009,.009,'#ffe48d',4,false);
+      tag.quad([.083,-.093,.036],[.181,-.052,.036],[.264,-.224,.042],[.153,-.261,.042],'#ffe7b7');
+      tag.ell(.175,-.154,.043,.044,.044,.015,'#de1339',6,3);
+      spark(tag,.175,-.154,.06,.03,'!fff192');
+    }
     if(s>1.1){
       // Two embossed snow crystals identify the special gift from the road.
       for(const side of [-1,1]){
@@ -138,39 +201,54 @@ window.buildStarFir=function(g,env){
   gift(.53,3.71,.51,.33,1,.68);
   gift(1.65,3.02,1.24,-.36,0,.86);
   gift(2.67,2.7,.67,.2,3,.96);
+  // A matching pair of parcels facing the lane behind the tree.
+  gift(-.92,-3.51,.88,3.39,1,.84);
+  gift(-1.82,-3.18,.73,2.9,0,.56);
   shine(f,1.68,1.55,3.05,'#ffbf49',1.09);
   const shade=['#134939','#195449','#0d5143','#11544b'];
   const evergreen=['#1c7355','#21825d','#187a55','#177761','#14705b'];
-  const shoot=['#209065','#299074','#389572','#198565','#34916b','#3b9668'];
+  const shoot=['#2baa76','#2ba583','#43ab81','#219977','#3fa977','#4aaa78'];
   const buds=['#78be88','#5aaf78','#56b289','#8bc88c'];
   const sat=x=>max(0,min(x,1));
   const mix=(a,b,t)=>a+(b-a)*t;
   // A shoot has a rounded spine and two ranks of needles, brought to
   // individual points. The outer ranks curl up in the gaps between branches.
+  const anchors=[];
   function spray(m,start,end,w,bright){
+    if(bright)anchors.push(m.p(...end));
     const [x,y,z]=start,[X,Y,Z]=end;
     const dx=X-x,dz=Z-z,len=hypot(dx,dz);
     const px=dz/len*w,pz=-dx/len*w;
-    const lift=w*(.26+random()*.61);
+    const lift=w*(.16+random()*.32);
     const col=pick(evergreen),top=pick(shoot),low=pick(shade);
     const point=(t,u,v)=>[x+t*dx+u*px,mix(y,Y,t)-lift*sin(PI*t)+v*w,z+t*dz+u*pz];
-    const axial=point(.56,0,.54);
+    const axial=point(.56,0,.39);
     for(const s of [-1,1]){
-      const a=point(.35,s*.69,0),b=point(.76,s*.5,.015);
-      const bottom=point(.55,0,-.48);
-      m.tri(start,a,axial,col);
-      m.tri(a,b,axial,bright?top:col);
-      m.tri(axial,b,end,top);
-      m.tri(start,bottom,a,low);
-      m.tri(a,bottom,b,low);
-      m.tri(b,bottom,end,col);
+      const a=point(.35,s*.57,0),b=point(.76,s*.34,.015);
+      const bottom=point(.55,0,-.33);
+      gradient(m,start,a,axial,low,col,col);
+      gradient(m,a,b,axial,col,top,col);
+      gradient(m,axial,b,end,col,top,top);
+      gradient(m,start,bottom,a,low,low,col);
+      gradient(m,a,bottom,b,col,low,col);
+      gradient(m,b,bottom,end,col,low,top);
       const turns=bright?7:6;
       for(let j=0;j<turns;j++){
         const t=.084+.739*(j+random()*.4)/turns,k=1-.64*t;
         const far=point(t+.23+random()*.13,s*(.9+random()*.66)*k,(random()*.82-.4)*k);
-        const base=point(t,s*.16,.22);
-        const edge=point(t+.125,s*.54,.12+random()*.11);
-        m.tri(base,edge,far,j%3?col:top);
+        const base=point(t,s*.11,.14);
+        const edge=point(t+.125,s*.41,.09+random()*.09);
+        const tint=bright&&detail()<.15?buds[floor(detail()*buds.length)]:top;
+        if(bright||j%2)gradient(m,base,edge,far,low,col,tint);
+        // A narrow second rank curls down from the spine. Each needle
+        // emerges from the previous blade so that no bright shards detach.
+        const underside=point(t+.088,s*.39,-.25);
+        const barb=point(t+.17+detail()*.18,s*(1.23+.64*detail())*k,-(.48+detail()*.33)*k);
+        if(bright)gradient(m,edge,underside,barb,col,low,tint);
+        if(bright&&(j===1||j===5)){
+          const spike=point(t+.27+detail()*.11,s*(1.11+.71*detail())*k,(.32+detail()*.7)*k);
+          gradient(m,base,edge,spike,col,top,tint);
+        }
         if(bright&&j%2===1){
           m.tri(point(t,0,.29),point(t+.13,s*.19,.34),
             point(t+.19+random()*.19,s*(.32+random()*.56)*k,.55+random()*.5),
@@ -186,14 +264,14 @@ window.buildStarFir=function(g,env){
     const A=[],B=[],C=[];
     for(let j=0;j<n;j++){
       const a=j*T/n,k=.88+random()*.23;
-      const u=width*cos(a)*k,v=r*sin(a)*k,h=thick*random()*.28-v*.18;
-      A.push([x+u*.82,y+h-thick*.25,z+v*.86]);
-      B.push([x+u,y+h+thick*.18,z+v]);
-      C.push([x+u*.68,y+h+thick*.72,z+v*.73]);
+      const u=width*cos(a)*k,v=r*sin(a)*k,h=thick*random()*.43-v*.18;
+      A.push([x+u*.68,y+h-thick*.18,z+v*.74]);
+      B.push([x+u,y+h+thick*.14,z+v]);
+      C.push([x+u*.74,y+h+thick*.57,z+v*.76]);
     }
     for(let j=0;j<n;j++){
       const i=(j+1)%n;
-      m.tri(base,A[j],A[i],'#9bbad7');
+      gradient(m,base,A[j],A[i],'#819ccc','#cbdaf8','#cbdaf8');
       m.quad(A[j],B[j],B[i],A[i],'#bed7f2');
       m.quad(B[j],C[j],C[i],B[i],'#dfedff');
       m.tri(C[j],peak,C[i],'#e5f9ff');
@@ -218,7 +296,7 @@ window.buildStarFir=function(g,env){
     let last=null;
     // Elliptical spine embedded in the sprays. Dark inner leaf pads
     // carry the ambient occlusion into the hollows between the shoots.
-    for(const [v,w,d] of [[0,.24,.21],[.34,.64,.31],[.65,.61,.28],[.87,.32,.14],[1,0,0]]){
+    for(const [v,w,d] of [[0,.22,.18],[.34,.51,.24],[.65,.39,.183],[.87,.18,.1],[1,0,0]]){
       const [x,h,z]=core(v);
       const edge=[[x,h+d*size,z],[x+w*size,h,z],[x,h-d*size,z],[x-w*size,h,z]];
       if(last)for(let j=0;j<4;j++){
@@ -231,13 +309,38 @@ window.buildStarFir=function(g,env){
     // Overlap the dark underside of the central branch with hanging
     // featherlets. These are seen most often from the path below.
     for(let j=0;j<10;j++){
-      const v=.385+j*.045;
-      const [x,h,z]=core(v),w=(1.18-v)*size;
+      const v=.425+j*.05;
+      const [x,h,z]=core(v),w=(1.21-v)*size;
       for(const s of [-1,1]){
-        const start=[x,h-(.32-.16*v)*size,z];
-        const elbow=[x+s*.41*w,h-.17*size,z+.075*size];
-        const tip=[x+s*(.5+.22*sin(i+j))*w,h-(.24+.095*cos(i*4+j))*size,z+.4*size];
-        m.tri(start,elbow,tip,j%3?dark:green);
+        const start=[x,h-(.247-.18*v)*size,z];
+        const elbow=[x+s*.17*w,h-.171*size,z+.121*size];
+        const tip=[x+s*(.77+.22*sin(i+j))*w,h-(.25+.114*cos(i*4+j))*size,z+.575*size];
+        gradient(m,start,elbow,tip,dark,dark,green);
+        const spur=[tip[0]-s*.34*w,tip[1]-.082*size,tip[2]+.104*size];
+        gradient(m,start,elbow,spur,dark,green,shoot[(i+j)%shoot.length]);
+        if(y<3.8){
+          // Fine trailing growth under the widest bottom branches.
+          const joint=[x+s*.21*w,h-.185*size,z+.275*size];
+          for(let k=0;k<2;k++){
+            const tooth=[x+s*(.45+.38*k)*w,h-(.42+.079*sin(j+i))*size,z+(.46-.11*k)*size];
+            gradient(m,elbow,joint,tooth,dark,green,shoot[(i+j+k)%shoot.length]);
+          }
+        }
+      }
+    }
+    if(y<2.47){
+      // Short, down-turned sprays obscure the join with the trunk at eye level.
+      for(let j=0;j<6;j++){
+        const v=.23+j*.047;
+        const [x,h,z]=core(v);
+        for(const side of [-1,1]){
+          const leaf=(u,t,b)=>[x+u*side*size,h-b*size,z+t*size];
+          const base=leaf(.145,0,.124),fold=leaf(.297,.19,.29);
+          const edge=leaf(.68+.17*sin(i+j),.47,.399+.123*cos(j+2*i));
+          gradient(m,base,fold,edge,dark,green,shoot[j]);
+          gradient(m,base,fold,leaf(.48,.63,.51+.063*sin(j)),dark,green,green);
+          gradient(m,leaf(.02,.113,.2),fold,leaf(.293,.595,.445),dark,dark,green);
+        }
       }
     }
     for(let j=0;j<8;j++){
@@ -254,21 +357,114 @@ window.buildStarFir=function(g,env){
       const sm=snow.local(0,y,0,-a);
       const [x,h,z]=core(.792),k=(.79+random()*.41)*size;
       const sx=x+(random()-.5)*.29*size;
-      drift(sm,[sx,h+.21*size,z],.51*k,.49*k,.222*k);
+      drift(sm,[sx,h+.146*size,z],.53*k,.45*k,.221*k);
       const side=random()>.5?1:-1;
-      drift(sm,[sx+side*.36*k,h+.19*size,z+.13*k],.29*k,.251*k,.162*k);
+      drift(sm,[sx+side*.29*k,h+.122*size,z+.168*k],.335*k,.268*k,.167*k);
     }
   }
-  // Smooth glass blown in five colours and capped with folded brass.
-  const lacquer=['#ff2435','#ffc049','#18b9be','#e72349','#ffe8b0'];
+  // Five colours of blown glass with shaded lacquer beneath the gold leaf.
+  // A vertical bail is supported by a slender offshoot of a real branch.
+  const lacquer=[
+    ['#b40839','#fc143b','#ff7376'],['#c9571e','#ffb035','#ffdf7a'],
+    ['#10498f','#0dc7ce','#79faf1'],['#a30b4a','#eb2158','#ff6881'],
+    ['#bd8393','#ffdfac','#fff2dd']
+  ];
+  function suspend(m,r){
+    let best=Infinity,anchor;
+    for(const [x,y,z] of anchors){
+      const h=(y-m.y)/r;
+      if(h<1.86||h>4.65)continue;
+      const u=(x-m.x)/r,v=(z-m.z)/r;
+      const score=u*u+v*v+.37*(h-2.69)**2;
+      if(score<best){
+        best=score;
+        anchor=[(u*m.a+v*m.b)/r,h,(v*m.a-u*m.b)/r];
+      }
+    }
+    // Fallback to a central limb if a future silhouette omits an entire tier.
+    const [x,y,z]=anchor||[0,2.7,-hypot(m.x-X,m.z-Z)/r];
+    const leaf=as(m,'pine');
+    const len=hypot(x,z)||1,tx=z/len,tz=-x/len;
+    const stem=(t,d,l)=>[x*(1-t)+d*tx,y-.11*t-.21*sin(PI*t)+l,z*(1-t)+d*tz];
+    const tip=stem(1,0,0);
+    leaf.beam(anchor,stem(.54,0,0),.101,.069,'#195a37',5,false);
+    leaf.beam(stem(.54,0,0),tip,.069,.039,'#288364',5,false);
+    for(const side of [-1,1])for(let j=0;j<6;j++){
+      const t=j*.142,w=side*(.82-.44*t)*(.66+detail()*.51);
+      const a=stem(t,0,0),b=stem(t+.18,.28*w,.023),c=stem(t+.34,w,detail()*.72-.32);
+      gradient(leaf,a,b,c,'#144437','#247453','#5aad73');
+      gradient(leaf,a,b,stem(t+.26,w*.48,.34),'#184538','#287856','#379868');
+    }
+    m.beam(tip,[0,1.39,0],.031,.03,'!ffcf67',4,false);
+    // Scalloped crimp, rolled top edge and a real open wire loop.
+    m.tube(0,.933,0,.296,.203,.183,'#ffc244',10,0,false);
+    m.tube(0,1.099,0,.242,.218,.066,'#ffdb72',10,0,false);
+    m.disc(0,1.165,0,.218,.218,'#ffcd65',10);
+    for(let j=0;j<10;j++){
+      const a=j*T/10;
+      m.tri(at(a,.297,.965),at(a+.56,.297,.965),at(a+.28,.442,.911),'#ffa832');
+    }
+    let old;
+    for(let i=0;i<=8;i++){
+      const a=i*T/8,x=cos(a),y=sin(a);
+      const p=[x*.164,1.283+y*.164,0],q=[x*.113,1.283+y*.113,0];
+      if(old)m.quad(...old,q,p,'!ffdb82');
+      old=[p,q];
+    }
+  }
   function ornament(a,y,r,n){
-    const m=f.local(...at(a,surfaceRadius(y)+r*.79,y),-a,r);
+    const m=f.local(...at(a,surfaceRadius(y)+r*.73,y),-a,r);
     const paint=as(m,'glass'),metal=as(m,'gold');
-    paint.ell(0,0,0,1,1.018,1,lacquer[n],12,8);
-    metal.tube(0,.953,0,.229,.196,.204,'#ffc057',7,0,false);
-    metal.beam([0,1.12,0],[0,2.54,-2.42],.043,.041,'!ffd67b',4,false);
-    spark(m,-.327,.43,.875,.339,'!fffce6');
-    m.ell(-.154,.586,.82,.056,.058,.04,'!fffacc',4,2);
+    const tones=lacquer[n],segments=16;
+    let prev;
+    for(let j=0;j<=10;j++){
+      const lat=PI*(j/10-.5),h=sin(lat);
+      const row=Array.from({length:segments},(_,i)=>at(T*i/segments,cos(lat),1.018*h));
+      const tone=j<=2?tones[0]:j>=7?tones[2]:tones[1];
+      if(prev)for(let i=0;i<segments;i++){
+        const k=(i+1)%segments,[lower,t]=prev;
+        if(j>1)gradient(paint,lower[i],lower[k],row[k],t,t,tone);
+        if(j<10)gradient(paint,lower[i],row[k],row[i],t,tone,tone);
+      }
+      prev=[row,tone];
+    }
+    suspend(metal,r);
+    // Foil follows spherical coordinates, including on the hidden side.
+    // Alternate enamel scallops, snow crystals and a chain of diamonds.
+    const foil=(u,v)=>at(u,1.027*cos(v),1.042*sin(v));
+    const trim=n===4?'#ffaf3e':'!ffe193';
+    const scallop=n===1||n===3;
+    for(const side of [-1,1]){
+      let old;
+      for(let i=0;i<=24;i++){
+        const u=i*T/24;
+        const y=scallop?.29+.15*cos(6*u)+.09*side:.525+.046*cos(8*u);
+        const p=foil(u,side*y),q=foil(u,side*(y+.065));
+        if(old)metal.quad(...old,q,p,side<0?trim:'#ffb33d');
+        old=[p,q];
+      }
+    }
+    for(let j=0;j<8;j++){
+      const u=T*j/8;
+      if(!scallop&&j%4===0){
+        for(let i=0;i<6;i++){
+          const a=i*PI/3;
+          const P=(x,y)=>foil(u+x*cos(a)+y*sin(a),y*cos(a)-x*sin(a));
+          metal.quad(P(-.027,0),P(.027,0),P(.023,.35),P(-.023,.35),trim);
+          for(const d of [-1,1])metal.quad(P(0,.197),P(.113*d,.28),P(.113*d,.227),P(0,.147),trim);
+          metal.tri(P(-.064,.313),P(.064,.313),P(0,.41),'!fff5ca');
+        }
+      }else{
+        const h=scallop?.085:0;
+        const v=scallop&&j%2?.068:.142;
+        for(const d of [-1,1]){
+          metal.tri(foil(u,h),foil(u+d*.1,h),foil(u,h+v*1.51),'!ffefa1');
+          metal.tri(foil(u,h),foil(u+d*.1,h),foil(u,h-v*1.51),'#ffbf50');
+        }
+      }
+    }
+    spark(m.local(-.384,.48,.831,.412),0,0,0,.229,'!fffce6');
+    m.ell(-.184,.598,.803,.057,.065,.05,'!fffacc',5,2);
   }
   // Festoon strands are tied into the limbs at uneven intervals.
   // A heavier cord and a longer, more deeply draped chain of lanterns
@@ -291,7 +487,9 @@ window.buildStarFir=function(g,env){
     if(j!==1&&(j%3||cos(A)>.37)){
       const sb=silk.local(...at(A,R+.123,Y),-A,.986-.04*Y);
       bow(sb,false,'#ef1e37','#ffc14f');
-      spark(sb,-.025,.025,.194,.077,'!ffe66d');
+      const stone=as(sb,'glass');
+      stone.ell(0,0,.19,.066,.085,.051,'#1ebfb0',7,4);
+      spark(sb,-.025,.025,.241,.062,'!fffadb');
     }
     let previous;
     for(let i=0;i<=samples;i++){
@@ -312,9 +510,9 @@ window.buildStarFir=function(g,env){
       }
       previous=[band,p,q];
       if(i%2===0)continue;
-      const m=gold.local(...at(a2,R+.028,Y-.049),-a2);
+      const m=gold.local(...at(a2,R+.019,Y-.049),-a2);
       const size=(.061+random()*.027)*(1.12-.032*y);
-      m.ell(0,0,0,size,size*1.25,size,'!fff9bf',6,3);
+      m.ell(0,0,0,size*.86,size*1.13,size*.86,'!fff9bf',7,3);
       m.tube(0,.58*size,0,.63*size,.27*size,.61*size,'#ffcb56',4,0,false);
       if(i%6===1)spark(m,0,0,.065,size*2.35,'!fffde1');
       if((i===3||i===samples-3)&&j%2===0&&j>2){
@@ -330,11 +528,13 @@ window.buildStarFir=function(g,env){
     }
     const count=max(1,Math.round(span/1.34));
     for(let k=0;k<count;k++){
-      const t=(k+.29+random()*.43)/count;
+      const t=(k+.36+random()*.29)/count;
       const [a1,y]=locus(t,outer);
       const r=(.172+random()*.107)*(1.1-.026*y);
-      const pos=y+.625+random()*.456+sin(5.6*a1+.37*y)*.143;
-      if(pos<10.67)ornament(a1,pos,r,[0,1,3,2,1,0,4,2][counter++%8]);
+      // Leave breathing room above the rosettes at either end.
+      const clearance=max(0,.753-min(t,1-t)*span);
+      const pos=y+.69+random()*.416+sin(5.6*a1+.37*y)*.166+clearance*.68;
+      if(pos<10.74)ornament(a1,pos,r,[0,1,3,2,1,0,4,2][counter++%8]);
     }
   }
   // Scatter smaller fairy lights across the branches in addition to
@@ -352,6 +552,16 @@ window.buildStarFir=function(g,env){
     m.ell(0,0,0,.036,.04,.036,'!fff6b7',4,2);
     spark(m,0,0,.037,.095,'!fff69d');
     shine(m,0,0,0,'#ffc950',.37);
+  }
+  // The smallest glints float just clear of the boughs, distinct from
+  // the wired lights and the much heavier crystal pendants.
+  for(let i=0;i<29;i++){
+    const a=i*2.4+.82,y=1.74+i*.351+.26*detail();
+    const m=gold.local(...at(a,surfaceRadius(y)+.33+.52*detail(),y),-a);
+    const radius=.042+.049*detail();
+    spark(m,0,0,0,radius,'!fff9bb');
+    spark(m.local(0,0,0,PI*.5),0,0,0,radius,'!ffe986');
+    shine(m,0,0,0,'#ffb737',.27+.22*detail());
   }
   // Pierced brass frame, raised luminous crystal and small satellite glints.
   gold.tube(0,11.37,0,.134,.081,.67,'#ffb632',10);
@@ -375,7 +585,24 @@ window.buildStarFir=function(g,env){
       if(i%2===0)crown.beam(A,vertex(i,.84,0),.023,.019,'#fff276',5,false);
     }
   }
-  crown.ell(0,0,0,.256,.256,.326,'!ffffcf',12,8);
+  // The same five-leaf rosette is inlaid on both sides of the topper.
+  for(const side of [-1,1]){
+    const face=crown.local(0,0,0,side<0?PI:0);
+    for(let i=0;i<5;i++){
+      const a=T*i/5;
+      const ray=(x,y,z)=>[x*cos(a)+y*sin(a),y*cos(a)-x*sin(a),z];
+      const tip=ray(0,.674,.109),base=ray(0,.131,.316);
+      for(const d of [-1,1]){
+        const flank=ray(d*.088,.322,.268);
+        face.tri(base,flank,tip,d===1?'#f69319':'!fff8ad');
+        face.tri(base,ray(d*.046,.335,.281),ray(0,.51,.195),'!fffde9');
+      }
+      face.ell(...ray(0,.94,.02),.04,.04,.04,'!ffffcc',5,3);
+    }
+    face.ell(0,0,.269,.219,.219,.093,'#f49122',12,5);
+    face.ell(0,0,.319,.168,.168,.105,'!ffffcd',12,5);
+    spark(face,0,0,.426,.246,'!ffffff');
+  }
   shine(crown,0,0,0,'#ffab24',2.97);
   shine(crown,0,0,0,'#ffde4a',1.53);
   for(let i=0;i<8;i++){

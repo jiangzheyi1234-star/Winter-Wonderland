@@ -47,7 +47,7 @@ window.createField=function(env,ctrl,notify) {
   function save(){
     try{localStorage.setItem(key,JSON.stringify({ally:state.ally,fruit:state.fruit,friends:[...friends],bells:[...bells],
       presents:[...presents],starlit:state.starlit,picked:fruit.map(expiry),resting:wildlife.map(expiry),
-      x:p.x,z:p.z,yaw:ctrl.rig.yaw}));}
+      x:p.x,z:p.z,yaw:ctrl.rig.explorationYaw??ctrl.rig.yaw}));}
     catch{
       if(!state.unsaved)notify('浏览器禁止存档，进度仅在本页有效');
       state.unsaved=true;
@@ -183,23 +183,24 @@ window.createField=function(env,ctrl,notify) {
     const ahead=a=>((a.x-cam.x)*sy-(a.z-cam.z)*cy)*cp+(a.y-cam.y)*sp>-.45;
     if(hypot(cam.x-p.x,cam.z-p.z,cam.y-p.y-1)>.94){
       if(!cam.focus)shadow(g,p.x,p.z,p.y,.42);
-      const hero=g.local(p.x,p.y+.044,p.z,p.yaw);
+      const hero=g.local(p.x,p.y+.014,p.z,p.yaw);
       drawTraveler(hero,p.phase,p.grounded?p.move:p.flying?.15:.56,t,0,p.flying);
       if(p.flying)drawGlider(hero,t);
     }
     const b=buddy;
-    if(ahead(b)){
+    const cut=a=>cam.macro>.15&&hypot(cam.x-a.x,cam.y-a.y-1,cam.z-a.z)<1.13;
+    if(ahead(b)&&!cut(b)){
       if(!cam.focus)shadow(g,b.x,b.z,b.y,.48);
       drawSpirit(g.local(b.x,b.y+.046,b.z,b.angle),state.ally,t,b.move,true);
     }
     for(const a of wildlife){
       const d=dist(a);
-      if(d>42||!ahead(a)||a.sleep>0||!unlocked(a.id))continue;
+      if(d>42||!ahead(a)||cut(a)||a.sleep>0||!unlocked(a.id))continue;
       if(!cam.focus)shadow(g,a.x,a.z,a.y,.43);
       drawSpirit(g.local(a.x,a.y+.05,a.z,a.angle,a.id===7?1.5:1.02),a.id,t+a.time,a.move,d<13);
     }
     for(const a of fixed) {
-      if(!ahead(a)||dist(a)>52)continue;
+      if(!ahead(a)||cut(a)||dist(a)>52)continue;
       const d=dist(a);
       if(a.type==='gift'&&a.id>0){
         holidayParcel(g.local(a.x,a.y+.042,a.z,.14*sin(a.x),.91),a.id);
@@ -242,5 +243,5 @@ window.createField=function(env,ctrl,notify) {
   function lakeArea(){return env.lake(p.x,p.z);}
   const visible=()=>wildlife.filter(a=>a.sleep<=0&&unlocked(a.id));
   function find(id){return visible().filter(a=>a.id===id).sort((a,b)=>dist(a)-dist(b))[0];}
-  return {state,sites,species,fixed,visible,find,recruit,unwrap,save,draw,tick,region,dist,unlocked,buddy};
+  return {bloom:()=>trails.bloom(p),state,sites,species,fixed,visible,find,recruit,unwrap,save,draw,tick,region,dist,unlocked,buddy};
 };

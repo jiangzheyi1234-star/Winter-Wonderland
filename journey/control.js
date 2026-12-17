@@ -89,7 +89,7 @@ window.createTravelerControl = function createTravelerControl(env) {
     if (Number.isFinite(dy)) rig.tilt=clamp(rig.tilt+dy,-.36,1.23);
   }
   function zoom(delta) {
-    if (Number.isFinite(delta)) rig.distance=clamp(rig.distance+delta,1.55,14);
+    if (Number.isFinite(delta)) rig.distance=clamp(rig.distance+delta,1.14,14);
   }
   function fly() {
     p.flying=!p.flying;
@@ -206,7 +206,9 @@ window.createTravelerControl = function createTravelerControl(env) {
     // Zoom deliberately towards the face, independent of wall avoidance.
     const close=clamp((4.45-rig.distance)/2.9,0,1);
     const portrait=close*close*(3-2*close);
-    const pivot=p.y+1.08+.29*portrait;
+    const t=clamp((1.91-rig.distance)/.77,0,1);
+    const macro=t*t*(3-2*t);
+    const pivot=p.y+1.08+.29*portrait+.322*macro;
     const nominal=sweep(pivot,dx,dy,dz,rig.distance);
     // Raise the pivot smoothly above the hood if backed right up to a wall.
     // Base the lift on the original sweep so lifting cannot trigger a loop.
@@ -226,7 +228,7 @@ window.createTravelerControl = function createTravelerControl(env) {
     if (limit-arm<.0001) arm=limit;
     elapsed=0;
     return {x:p.x+arm*dx,y:base+arm*dy,z:p.z+arm*dz,
-      yaw,pitch:-tilt+.22-.15*lift-.182*portrait,focal};
+      yaw,pitch:-tilt+.22-.15*lift-.182*portrait-.02*macro,focal:focal*(1+.74*macro),macro};
   }
   home();
   return {p,rig,step,camera,turn,zoom,home,place,fly};

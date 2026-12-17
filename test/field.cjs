@@ -35,7 +35,7 @@ function mesh({data,surface}) {
   assert.equal(surface.length, data.length/6*4);
   for(let i=3;i<surface.length;i+=4) {
     const m=surface[i];
-    assert.ok(m>=0&&m<=14, 'undeclared material');
+    assert.ok(m>=0&&m<=16, 'undeclared material');
     materials.add(m);
   }
   assert.ok(data.length > 0 && data.length % 18 === 0, 'expected whole XYZ/RGB triangles');
@@ -79,7 +79,7 @@ tick();
 assert.ok(ctrl.camera(540).z > initial.z, 'orbit arm did not extend');
 ctrl.home();
 checkActors();
-for(const m of [1,2,3,4,5,6,7,8,9,10,11,12,13])
+for(const m of [1,2,3,4,5,6,7,8,9,10,11,12,13,15,16])
   assert.ok(materials.has(m), 'missing material '+m);
 const ball=artist();
 ball.mat('glass').local(1,3,-1).ell(0,0,0,1,1,1,'#ff1155',24,16);
@@ -94,8 +94,32 @@ ctrl.zoom(-20);
 ctrl.turn(Math.PI,0);
 const portrait=ctrl.camera(540);
 assert.ok(portrait.z < p.z && portrait.z > p.z-2 && portrait.y>1.35);
+assert.ok(portrait.macro>.99 && portrait.focal>900);
+checkActors();
 ctrl.home();
 console.log('Verified material attributes, smooth normals and close orbit.');
+
+for(const [x,z,plane] of [[0,37,null],[8,-17,-.39],[0,-63,.093]]){
+  const rig={...ctrl.camera(540),x,z};
+  env.mirrors(rig,960,600);
+  if(plane==null)assert.equal(rig.mirrorWeight,0);
+  else {
+    assert.equal(rig.mirrorLevel,plane);
+    assert.ok(rig.mirrorParts.length>0 && rig.mirrorWeight>0);
+  }
+  const trail=createTrails(env),walker={x,z,y:env.height(x,z),yaw:.71,grounded:true};
+  assert.ok(trail.bloom(walker));
+  assert.equal(trail.bloom(walker),false);
+  const ice=artist();
+  for(const step of [.37,.9,3.7]){
+    trail.tick(walker,step);
+    ice.reset();trail.draw(ice);mesh(ice.build());
+  }
+  trail.tick(walker,1);
+  ice.reset();trail.draw(ice);
+  assert.equal(ice.build().data.length,0);
+}
+console.log('Verified mirror frusta and ice flower growth and expiry.');
 
 // Verify a live ecosystem without moving the player, including turns and idle animation.
 const wild = field.visible().map(a => ({a, x: a.x, z: a.z}));

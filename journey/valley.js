@@ -255,9 +255,21 @@ window.buildValley=function() {
       if(d+r<0||d-r>near||abs(X*cy+Z*sy)>d*a+r*ra||abs(Y*cp-t*sp)>d*b+r*rb)return;
       ch.depth=d;out.push(ch);
     };
-    for(const ch of chunks)take(ch,225);
+    for(const ch of chunks)take(ch,max(abs(ch.x),abs(ch.z))>136?440:225);
     for(const ch of details)take(ch,38);
     return out.sort((a,b)=>a.depth-b.depth);
   }
-  return Object.assign(env,{visible,lights,shadowCasters:chunks});
+  // Query the reflected frustum separately. A low angle can reveal the
+  // underside of the bridge and chandeliers invisible in the main view.
+  function mirrors(cam,w,h) {
+    const lake=cam.z> -42,level=lake?-.39:.093;
+    const range=lake?min(63-abs(cam.x),16-cam.z,cam.z+42):min(37-abs(cam.x),-42-cam.z,cam.z+97);
+    const strength=clamp(range/6)*clamp((cam.y-level)*4)*clamp((26-cam.y)/6);
+    cam.mirrorWeight=strength;
+    if(!strength)return;
+    cam.mirrorLevel=level;
+    cam.mirrorParts=visible({...cam,y:2*level-cam.y,pitch:-cam.pitch},w,h)
+      .filter(ch=>ch.y+ch.r>level+.01&&ch.depth-ch.r<(lake?78:42));
+  }
+  return Object.assign(env,{visible,mirrors,lights,shadowCasters:chunks});
 };

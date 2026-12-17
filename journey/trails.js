@@ -12,11 +12,97 @@ window.createTrails=function(env){
   const palace=(x,z)=>abs(x)<31&&z< -46&&z> -86;
   const office=(x,z)=>abs(x-20)<5.25&&abs(z-58)<5.72;
   let px,pz,stride=0,foot=-1,planted=false,serial=0;
+  // The rime spreads along six dendrites, then the seeds at their tips
+  // unfold into clusters of faceted petals. All points live in world space.
+  const rime=[];
+  const smooth=t=>clamp(t)**2*(3-2*clamp(t));
+  function bloom(p){
+    if(rime.some(a=>a.big&&a.age<.46))return false;
+    for(let i=rime.length-1;i>=0;i--)if(rime[i].big)rime.splice(i,1);
+    rime.push({x:p.x,z:p.z,y:p.y,high:!p.grounded,angle:p.yaw+.29,big:true,age:0});
+    return true;
+  }
+  function iceFlower(g,r){
+    const {x,z,y,age:t,big,high,angle}=r;
+    const fade=big?smooth((5.6-t)/1.45):smooth((2.55-t)/.92);
+    const scale=big?2.16:.36;
+    const length=scale*smooth(t*(big?1.5:4.5))*(.72+.28*fade);
+    if(length<.02||fade<.016)return;
+    const spark='!f0ffff',edge='!8ffaff',blue='!4bafff';
+    // Split long strokes where the ground slopes. Never bridge a cliff
+    // or draw huge triangles between an elevated step and the water.
+    const floor=(X,Z)=>high?y-.1:env.height(X,Z)+.033;
+    const gem=g.mat('ice');
+    for(let i=0;i<6;i++){
+      const a=angle+i*PI/3,u=cos(a),v=sin(a);
+      const at=(s,k,h=0)=>{
+        const X=x+s*u-v*k,Z=z+s*v+u*k;
+        return [X,floor(X,Z)+h,Z];
+      };
+      function ray(s,d,u,v,w,ink){
+        const dx=u-s,dz=v-d,h=hypot(dx,dz);
+        if(h<.001)return;
+        const k=scale*fade*w/h;
+        const count=big?Math.ceil(h/.31):1;
+        let l=at(s-dz*k,d+dx*k),r=at(s+dz*k,d-dx*k);
+        for(let j=1;j<=count;j++){
+          const p=j/count,f=k*(1-.76*p),X=s+p*dx,Z=d+p*dz;
+          const a=at(X-dz*f,Z+dx*f),b=at(X+dz*f,Z-dx*f);
+          if(abs(a[1]-l[1])<.35&&abs(b[1]-r[1])<.35)g.quad(l,a,b,r,ink);
+          l=a;r=b;
+        }
+      }
+      ray(.01,0,length,0,.012,spark);
+      for(const sign of [-1,1]){
+        ray(.28*length,0,.5*length,.218*length*sign,.009,edge);
+        ray(.50*length,0,.75*length,.24*length*sign,.009,spark);
+        ray(.69*length,0,.82*length,.115*length*sign,.007,edge);
+        if(big){
+          ray(.52*length,.021*sign,.93*length,.021*sign,.004,blue);
+          ray(.08*length,0,.216*length,.127*length*sign,.009,blue);
+        }
+      }
+      if(!big)continue;
+      const lift=smooth((t-.38-.12*(i%2))*1.71)*fade;
+      if(lift<.01)continue;
+      const root=at(length,0);
+      if(abs(root[1]-y)>.84)continue;
+      const flower=gem.local(...root,a,lift);
+      // Small pentagonal prisms, cut to a long point at each end.
+      for(let k=0;k<13;k++){
+        const ring=k<6?0:k<12?1:2;
+        const axis=k*PI/3+ring*.49;
+        const h=[.24,.54,.86][ring]*(.86+.14*cos(k*2.1));
+        const radius=[.45,.27,0][ring]*(.47+.53*lift);
+        const petal=flower.local(0,0,0,axis);
+        const tip=[radius,h,0],foot=[0,0,0];
+        const cross=j=>[radius*.59+.069*cos(j*1.256637),h*.52-.069*cos(j*1.256637),.093*sin(j*1.256637)];
+        for(let j=0;j<5;j++){
+          const b=cross(j),c=cross(j+1);
+          petal.tri(foot,c,b,['#4f80ce','#225bca','#669deb','#9669d8','#6accff'][j]);
+          petal.tri(b,c,tip,['#86dcff',edge,'#a7d1ff','#a390f0','#4feafc'][j]);
+        }
+        if(ring>0)petal.ell(...tip,.014,.022,.014,spark,4,2);
+      }
+      flower.glow(0,.42,0,'#53ecff',1.33);
+      for(let k=0;k<9;k++){
+        const f=(t*.46+i*.383+k*.107)%1,az=k*6.93+f*4.16;
+        const w=.024*(1-f*f),d=.58-.23*f;
+        const X=d*cos(az),Z=d*sin(az),Y=.13+f*2.32;
+        flower.ell(X,Y,Z,w,2*w,w,k%3?edge:spark,4,2);
+        if(k%3===0)flower.glow(X,Y,Z,'#7aeaff',.19);
+      }
+    }
+  }
   function print(x,z,yaw,speed){
     const c=cos(yaw),s=sin(yaw);
     x+=foot*.123*c;z+=foot*.123*s;
     const y=env.height(x,z);
-    if(env.lake(x,z)||bridge(x,z)||palace(x,z)||office(x,z)||env.snow(x,z)<.63||
+    if((env.lake(x,z)&&!bridge(x,z))||palace(x,z)){
+      if(rime.length<15)rime.push({x,z,y,angle:yaw,age:0});
+      return;
+    }
+    if(bridge(x,z)||office(x,z)||env.snow(x,z)<.63||
        abs(y-env.terrain(x,z))>.015||hypot(x-62,z-75)<6||
        hypot(x-74,z+2)<5.45||hypot(x,z-60)<3.1)return;
     if(marks.length>=16)marks.shift();
@@ -32,6 +118,7 @@ window.createTrails=function(env){
     }
   }
   function tick(p,dt){
+    for(let i=rime.length-1;i>=0;i--)if((rime[i].age+=dt)>(rime[i].big?5.6:2.55))rime.splice(i,1);
     for(let i=marks.length-1;i>=0;i--)if((marks[i].age+=dt)>6)marks.splice(i,1);
     for(let i=dust.length-1;i>=0;i--)if((dust[i].age+=dt)>dust[i].vy/5.3)dust.splice(i,1);
     const grounded=p.grounded&&!p.flying&&abs(p.y-env.height(p.x,p.z))<.06;
@@ -53,6 +140,7 @@ window.createTrails=function(env){
   const sole=[[-.041,.135],[-.055,.042],[-.071,-.079],[-.052,-.148],[.016,-.165],
     [.067,-.124],[.067,-.045],[.049,.017],[.044,.127]];
   function draw(g){
+    for(const r of rime)iceFlower(g,r);
     for(const m of marks){
       const fade=clamp((6-m.age)*.5),size=.58+.42*fade;
       const at=(u,v,h)=>{
@@ -113,5 +201,5 @@ window.createTrails=function(env){
       outer=p;last=b;
     }
   }
-  return {tick,draw,shadow};
+  return {tick,draw,shadow,bloom};
 };

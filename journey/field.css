@@ -42,6 +42,8 @@ nav{right:var(--right);top:var(--top);gap:11px}
 #buddy b{font-size:17px;margin-top:4px}
 #buddy svg{color:#ffe5ae;width:17px;margin-left:6px;opacity:.8}
 #moves{bottom:var(--bot);right:var(--right);gap:14px}
+#frost{position:relative;width:51px;height:51px;border:2px solid #c5f7ff;background:radial-gradient(ellipse at 44% 80%,#367cb0,#1a3965);box-shadow:0 0 0 3px #142f5699,inset 0 0 10px #7eedff66}
+#frost svg{width:28px;height:28px;color:#dcffff;filter:drop-shadow(0 0 3px #58d9ff)}
 #flight{width:62px;height:62px;box-shadow:inset 0 0 0 4px #eefaff12,0 3px 8px #04184255}
 #flight svg{width:33px;height:33px;color:#c8f6ff}
 #flight[aria-pressed=true] svg{color:#193555}
@@ -111,6 +113,7 @@ input{width:100%;padding:12px;border:1px solid #b3c1c1;border-radius:10px;backgr
  #moves button{width:48px;height:48px;background-color:#284869e6}
  #moves #flight{width:55px;height:55px}
  #down svg{rotate:180deg}
+ body.flying #frost{position:absolute;right:64px;bottom:67px}
  #up{position:absolute;right:4px;bottom:67px}
  #callout{bottom:calc(var(--bot) + 146px)}
 }

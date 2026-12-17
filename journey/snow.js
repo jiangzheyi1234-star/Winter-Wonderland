@@ -304,62 +304,99 @@ window.snowValley=function(g,env,chunks,path,lakeD,lamps){
   for(let z=-152;z<140;z+=2)rim.push([144,z]);
   for(let x=144;x> -144;x-=2)rim.push([x,140]);
   for(let z=140;z> -152;z-=2)rim.push([-144,z]);
+  // A separate palette keeps the contrast of the distant icefields through
+  // the valley fog. Shared positions, split colours along the ridges: ridges
+  // can catch a thin, warm rim of light while the clefts stay in shadow.
+  const ALPINE=15;
   function alpine(far){
-    const n=rim.length/(far?2:1),ridges=[];
-    for(let i=0;i<n;i++){
-      const [x,z]=rim[far?i*2:i],u=i*2*PI/n+(far?1.96:0);
-      const notch=soft(max(0,.50-abs(x)/155)*2.6)*soft((-z-86)/52);
+    const count=rim.length*(far?2:1),ridges=[];
+    for(let i=0;i<count;i++){
+      const k=far?floor(i/2):i,[x0,z0]=rim[k],[x1,z1]=rim[(k+1)%rim.length];
+      const x=far&&i%2?(x0+x1)*.5:x0,z=far&&i%2?(z0+z1)*.5:z0;
+      const u=i*2*PI/count+(far?1.96:0);
+      const notch=soft((.53-abs(x)/155)*2.55)*soft((-z-86)/52);
       const a=1-abs(sin(10*u+.72*sin(5*u)+.43*cos(21*u)));
       const b=1-abs(cos(25*u+.69*sin(14*u)+.4*cos(35*u)));
+      const c=1-abs(sin(57*u+sin(29*u)));
       const pulse=.24*sin(3*u)+.23*sin(8*u+1.5);
-      const peak=.53*a+.32*b+.15*rand()+pulse*.52;
-      const h=(far?40+43*peak:28+29*peak)*(1-.42*notch);
-      const drift=(far?43:15)+5.2*cos(13*u)+3.8*sin(32*u)+2.2*rand();
-      const tone=far?[132,144,203]:[74,91,148];
-      const snow=far?[223,212,238]:[187,201,240];
-      const p=(distance,y,color)=>vertex(x+x*distance/150,y,z+z*distance/150,color);
-      const light=sin(46*u+2*cos(12*u)),shade=light*19+rand()*7;
-      const rock=tint(tone,shade),ice=tint(snow,shade*.7+10);
-      const bottom=far?p(-1,-15,tone):point(x,z);
-      const side=far?p(drift*.43,h*.48,rock):p(drift*.36,h*(.31+.17*rand()),rock);
-      const breakline=h*(.49+.17*abs(sin(27*u))+.16*rand());
-      const ridge=p(drift*.7,breakline,rock);
-      const crest=p(drift*.74,breakline+1.3,mix(rock,ice,.75+.19*rand()));
-      const crown=p(drift*.91,h*(.835+.089*rand()),ice);
-      const tip=p(drift,h,tint(ice,8+12*rand()));
-      ridges.push(far?[bottom,side,ridge,crest,tip]:[bottom,side,ridge,crest,crown,tip]);
+      const peak=.55*a+.27*b+.106*c+.068*rand()+pulse*.48;
+      const h=far?(41+42*peak)*(1-.46*notch):max(env.terrain(x,z)+.7,(26+26*peak)*(1-.29*notch));
+      const drift=(far?42:14)+4.7*cos(13*u)+2.4*sin(32*u)+1.2*rand();
+      const shear=sin(10*u)+.49*cos(21*u);
+      const p=(f,y,offset=0)=>{
+        const d=1+(drift*f+offset)/150;
+        const slip=shear*(1-f)*(far?17:9)+(rand()-.5)*(far?2.3:1.6);
+        return [x*d-z*slip/150,y,z*d+x*slip/150];
+      };
+      const bottom=far?[x,-10,z]:point(x,z)[0];
+      const flank=far?24:bottom[1],range=h-flank;
+      const ledge=.20+.069*b+.117*sin(35*u)+.147*rand();
+      const lip=.41+.13*b+.156*sin(57*u)+.18*rand();
+      const step=(f,t,q)=>p(f,flank+range*t,q);
+      const spur=cos(39*u)+sin(16*u+.63)+.49*cos(83*u);
+      const side=[bottom,step(.26,.165,spur),step(.39,ledge,spur),step(.45,ledge+.04,spur),
+        step(.65,lip,spur),step(.68,lip+.034,spur),step(.85,.84+.072*rand(),spur*.7),p(1,h)];
+      if(far)side.splice(6,0,step(.74,lip+.058+.053*rand(),spur),step(.78,.78+.045*rand(),spur));
+      ridges.push({side,h,u,spur});
     }
-    for(let i=0;i<n;i++){
-      const a=ridges[i],b=ridges[(i+1)%n];
+    const valley=far?[138,143,205]:[101,120,188],ice=far?[153,170,222]:[127,157,216];
+    const rock=far?[82,92,161]:[59,82,146],sun=far?[255,209,198]:[215,211,239];
+    for(let i=0;i<count;i++){
+      const {side:a,h,u,spur}=ridges[i],{side:b,h:next}=ridges[(i+1)%count];
+      const da=ridges[(i+count-2)%count].h-ridges[(i+3)%count].h;
+      const slope=.074*da+.149*(h-next)-spur*.123;
+      const lit=soft(.44+slope),rimLight=lit*soft((h-34)/29);
+      const frost=soft(.26+.48*lit+.55*sin(58*u)+.14*rand());
+      const tip=mix(tint(ice,29),sun,.09+.82*rimLight);
+      const cap=mix(tint(ice,-12+17*lit),sun,rimLight*.79);
+      const shade=tint(rock,10*rand()+lit*19);
+      const wall=mix(shade,ice,frost*.71);
+      const base=mix(valley,shade,.3+.2*sin(33*u));
+      const crest=mix(cap,tip,.39+.43*frost);
+      // Jagged breaks in the snowline expose facets of indigo rock.
+      // Staggered diagonals break long vertical streaks up into ledges.
       for(let j=1;j<a.length;j++){
-        const id=j>2?SNOW:STONE;
-        if(rand()>.4)quad(a[j-1],b[j-1],b[j],a[j],id);
-        else quad(b[j-1],b[j],a[j],a[j-1],id);
+        const top=j===a.length-1;
+        const tooth=rand(),cut=clamp(.67-.57*frost+.17*cos(u*96+j)+.42*(tooth-.52));
+        const streak=j===3||j===5;
+        const shadow=mix(wall,shade,cut);
+        const low=j===1?(far?valley:[82,109,177]):j===2?base:streak?wall:shadow;
+        const high=j===1?base:j===2?wall:top?tip:streak?crest:cap;
+        const glow=top?.8:streak?.68:(far&&j>=6?.52:.38);
+        const d=rand()>.5;
+        const A=d?a:b,B=d?b:a;
+        const t=j<3?.18:.44;
+        const cold=mix(low,high,glow*(1-cut));
+        const dark=mix(cold,shade,cut*(streak?.24:.71));
+        const pale=mix(high,cold,cut*(top?.32:.87));
+        tri([A[j-1],cold],[B[j-1],mix(low,cold,.49)],[B[j],mix(pale,cold,t)],ALPINE);
+        tri([A[j-1],dark],[B[j],pale],[A[j],mix(high,dark,(1-frost)*t)],ALPINE);
       }
     }
   }
   alpine(true);alpine(false);
-  // Sparse groups of blue spruce soften the bare treeline on the far slopes.
+  // Compact layered spruce silhouettes. Each fan faces inwards so the little
+  // saw-tooth skirts remain legible against the snow even at valley scale.
   function spruce(x,z,h){
-    const y=env.terrain(x,z)-.76,phase=rand()*PI;
-    const ink=tint([48,77,118],rand()*24),mist=tint([92,130,172],rand()*28);
-    for(const tier of [0,1]){
-      const r=h*(tier?.158:.246),top=vertex(x,y+h*(tier?1:.73),z,tier?mist:ink);
-      const ring=[];
-      for(let i=0;i<5;i++){
-        const a=i*2*PI/5+phase;
-        ring.push(vertex(x+r*cos(a),y+(tier?.42*h:0)+.26*rand(),z+r*sin(a),ink));
-      }
-      for(let i=0;i<5;i++)tri(top,ring[(i+1)%5],ring[i],8);
+    const y=env.terrain(x,z)-.62,d=h/hypot(x,z);
+    const ink=tint([43,68,123],rand()*15),mist=tint([88,123,174],rand()*25);
+    const fuzz=(x+z)*.19;
+    for(let j=0;j<3;j++){
+      const Y=y+j*.241*h,w=.197-j*.042,a=sin(fuzz+j)*.37;
+      const top=vertex(x,y+h*(.48+.26*j),z,mist);
+      const left=vertex(x+(z+x*a)*d*w,Y,z+(z*a-x)*d*w,ink);
+      const right=vertex(x-(z+x*a)*d*w,Y,z-(z*a-x)*d*w,ink);
+      const mid=vertex(x-x*d*w*.44,Y+.07*h,z-z*d*w*.44,ink);
+      tri(top,left,mid,ALPINE);tri(top,mid,right,ALPINE);
     }
   }
-  for(let group=0;group<83;group++){
-    const side=group%4,u=rand()*262-131,n=3+floor(rand()*5);
+  for(let group=0;group<111;group++){
+    const side=group%4,u=rand()*264-132,n=6+floor(rand()*10);
     for(let i=0;i<n;i++){
-      const a=u+rand()*16-8,b=rand()*6;
-      const x=side===0?137+b:side===1?-137-b:a;
-      const z=side===2?-144-b:side===3?132+b:a;
-      spruce(x,z,3.6+rand()*4.1);
+      const a=u+rand()*24-12,b=rand()*12;
+      const x=side===0?131+b:side===1?-131-b:a;
+      const z=side===2?-139-b:side===3?127+b:a;
+      spruce(x,z,2.7+rand()*4.25);
     }
   }
 };

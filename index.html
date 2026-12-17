@@ -37,6 +37,7 @@
 <symbol id="music" viewBox="0 0 24 24"><path d="M9 17V6l11-3v12m0-9L9 9"/><ellipse cx="6" cy="17.5" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/></symbol>
 <symbol id="settings" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
 <symbol id="berry" viewBox="0 0 24 24"><path fill="#fb6478" stroke="#ffd8ac" d="M12 9c-10-6-13 9-2 12 2 1 8 0 10-5 2-5-2-10-8-7Z"/><path stroke="#89e095" fill="#65c892" d="M12 8Q13 1 20 3q-2 5-8 5zm0 0Q11 1 5 2q2 6 7 6z"/><path d="m6.5 14 1-1"/></symbol>
+<symbol id="rime" viewBox="0 0 24 24"><path d="M12 1v22M2.47 6.5l19.06 11m0-11-19.06 11M9 3.5l3 3 3-3m-6 17 3-3 3 3M3 10.4l4.2-1.2L6 5m12 14-1.2-4.2 4.2-1.2M18 5l-1.2 4.2 4.2 1.2M3 13.6l4.2 1.2L6 19"/></symbol>
 <symbol id="wing" viewBox="0 0 24 24"><path d="M10 19C4 17 3 14 1 5c4 4 9 2 11 11 2-9 7-7 11-11-2 9-3 12-9 14M4 11l4 2m8 0 4-2M12 2l1 3 2 1-2 1-1 3-1-3-2-1 2-1z"/></symbol>
 <symbol id="jump" viewBox="0 0 24 24"><path d="M4 12l8-8 8 8m-8-8v16"/></symbol>
 <symbol id="exit" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
@@ -64,6 +65,7 @@
   <div id="hint"></div>
   <div id="stick"><i></i></div>
   <div id="moves">
+    <button id="frost" aria-label="绽放冰花" title="绽放冰花 Q" class="circle"><svg><use href="#rime"/></svg><kbd>Q</kbd></button>
     <button id="down" aria-label="下降" class="circle"><svg><use href="#jump"/></svg></button>
     <button id="up" aria-label="跳跃或上升" class="circle"><svg><use href="#jump"/></svg></button>
     <button id="flight" title="飞行 F" aria-label="切换飞行" aria-pressed="false" class="circle"><svg><use href="#wing"/></svg><kbd>F</kbd></button>
@@ -100,13 +102,13 @@
   <p>走近圣诞树下的红礼盒，唤醒一颗会陪你旅行的小星星。过桥可以直达星霜城，沿途遇到精灵时，跟它合奏或分享星莓就能结伴。</p>
   <div class="desktop">
     <p><b>WASD</b> 移动　<b>Shift</b> 疾跑　<b>空格</b> 跳跃</p>
-    <p><b>拖动或方向键</b> 环视　<b>滚轮</b> 拉近拉远</p>
-    <p><b>E</b> 互动　<b>F</b> 展翼　<b>空格 / C</b> 升降</p>
+    <p><b>拖动或方向键</b> 环视　<b>滚轮</b> 缩放　<b>V</b> 人物近景</p>
+    <p><b>E</b> 互动　<b>Q</b> 冰花　<b>F</b> 展翼　<b>空格 / C</b> 升降</p>
     <p><b>M</b> 地图　<b>B</b> 图鉴　<b>N</b> 音乐　<b>R</b> 回村</p>
   </div>
-  <p class="mobile">用左摇杆移动，向外拉疾跑。滑动画面转动镜头，双指捏合拉近拉远。点羽翼飞行，用箭头升降。点左上角地图可以标记地点。</p>
+  <p class="mobile">用左摇杆移动，向外拉疾跑。滑动画面转动镜头，双指捏合拉近拉远。点雪花施放魔法，点羽翼飞行，用箭头升降。点左上角地图可以标记地点。</p>
   <p class="small" id="storage">位置、伙伴和星铃进度自动保存在当前浏览器。按 P 切换无界面视角，仍可转动镜头和缩放。轻点画面即可恢复。</p>
-  <div class="actions"><button id="home">回到村口</button><button id="full">全屏</button><button id="clean">隐藏界面</button></div>
+  <div class="actions"><button id="closeup">人物近景</button><button id="home">回到村口</button><button id="full">全屏</button><button id="clean">隐藏界面</button></div>
  </section>
  <section id="present" hidden>
   <div class="giftstar">✦</div><p id="parcelText"></p>

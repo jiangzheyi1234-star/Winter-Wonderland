@@ -47,8 +47,16 @@ async function verify(browser, mode) {
     assert.equal(await el('total').innerText(),'1/8');
     assert.match(await el('festive').innerText(),/点亮圣诞树/);
     if(!mobile&&!software){
+      await page.keyboard.press('v');
+      assert.equal(await el('closeup').textContent(),'恢复视角');
       await page.keyboard.press('p');
       await el('hud').waitFor({state:'hidden'});
+      await snap('portrait');
+      await page.keyboard.press('v');
+      assert.equal(await el('closeup').textContent(),'人物近景');
+      await page.keyboard.press('q');
+      await page.waitForTimeout(1200);
+      await snap('blossom');
       await page.keyboard.press('Escape');
       await el('hud').waitFor({state:'visible'});
     }
@@ -73,6 +81,7 @@ async function verify(browser, mode) {
     } else {
       if(mobile){
         await el('stick').waitFor({state:'visible'});
+        await tap('frost');
         await el('up').waitFor({state:'visible'});
       }
       await tap('openMap');
@@ -143,6 +152,23 @@ async function verify(browser, mode) {
     assert.equal(await page.locator('#amount').innerText(),'8');
     assert.deepEqual(errors,[]);
     console.log('Verified holiday rewards, light replay and old save compatibility.');
+    for(const [x,z,name] of [[8,-17,'lake'],[0,-60,'nave']]){
+      const mirror=await browser.newPage({viewport:{width:1100,height:700}});
+      await mirror.addInitScript(([x,z])=>{
+        localStorage.setItem('aurora.pals.journey.1',JSON.stringify({x,z,yaw:0}));
+      },[x,z]);
+      mirror.on('pageerror',e=>errors.push(e.message));
+      mirror.on('console',msg=>{if(/GL_INVALID_|WebGL: INVALID_/i.test(msg.text()))errors.push(msg.text());});
+      await mirror.goto(base);
+      await mirror.waitForSelector('body[data-ready="yes"]');
+      assert.equal(await mirror.locator('body').getAttribute('data-renderer'),'webgl2');
+      await mirror.keyboard.press('q');
+      await mirror.waitForTimeout(1200);
+      await mirror.screenshot({path:join(report,name+'.png')});
+      assert.deepEqual(errors,[]);
+      await mirror.close();
+    }
+    console.log('Verified the WebGL lake and hall reflection passes.');
     await holiday.close();
     for(const path of ['storybook.html','village.html','castle/','realm/']){
       const res=await fetch(base+path);

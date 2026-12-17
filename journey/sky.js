@@ -4,7 +4,11 @@
 (() => {
   'use strict';
   const {PI,sin,cos,abs,sqrt,floor,max,min,round,exp}=Math;
-  const tau=2*PI,N=2048,R=N/4,scale=N/tau,rows=300;
+  const tau=2*PI,N=2048,R=N/4,scale=N/tau,rows=297;
+  // Give the narrow band of clouds twice the vertical resolution. Broad
+  // gradients need fewer samples, especially near the zenith.
+  const rowAngle=j=>(j<54?j:j<202?54+(j-54)*.5:128+(j-202)*1.9)/scale;
+  const angleRow=t=>t<54?t:t<128?54+(t-54)*2:202+(t-128)/1.9;
   const sky=new Uint32Array(N*(rows+1));
   const pack=(r,g,b)=>0xff000000|(min(255,b)<<16)|(min(255,g)<<8)|min(255,r);
   const stops=[
@@ -19,9 +23,19 @@
   let seed=284145;
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   function panorama(){
+    // Periodic lattice. Every octave spans an integer number of turns, so
+    // the cloud brushstrokes meet at north without a visible texture seam.
+    const paper=new Float32Array(128*128);
+    for(let j=0;j<paper.length;j++)paper[j]=2*rand()-1;
+    function wash(x,y){
+      const l=floor(x),b=floor(y),f=x-l,g=y-b;
+      const u=f*f*(3-2*f),v=g*g*(3-2*g);
+      const L=l&127,R=(l+1)&127,B=(b&127)*128,T=((b+1)&127)*128;
+      return (paper[B+L]*(1-u)+paper[B+R]*u)*(1-v)+(paper[T+L]*(1-u)+paper[T+R]*u)*v;
+    }
     const tones=new Float32Array(3*(rows+1));
     for(let y=0,s=1;y<=rows;y++){
-      const el=y/scale;
+      const el=rowAngle(y);
       while(el>stops[s][0])s++;
       const a=stops[s-1],b=stops[s],f=(el-a[0])/(b[0]-a[0]);
       for(let k=0;k<3;k++)tones[y*3+k]=a[k+1]*(1-f)+b[k+1]*f;
@@ -35,6 +49,11 @@
       const mag=.59+.34*cos(5*a+.76)+.09*cos(14*a);
       const second=ridge+.027+.02*cos(8*a-2)+.016*sin(warp*24);
       const folds=.77+.133*sin(warp*32)+.072*cos(warp*51)+.039*cos(warp*94+.4)+.021*sin(warp*161+1.3);
+      const ray=.24*sin(92*warp)+.26*cos(131*warp)+.17*sin(179*a)+.15*cos(320*a)+.12*sin(487*a);
+      const filament=ridge-.013+.008*cos(27*warp)+.002*sin(74*a);
+      const thread=second+.018+.007*cos(54*a+.4);
+      const nebula=.72+.32*sin(2*a+.49);
+      const x=128*i/N;
       const ht=.08+.081*folds+.036*sin(warp*13);
       const violet=.526+.057*sin(4*a+.72)+.042*cos(10*a);
       const ink=.53+.28*cos(4*a+.92)+.12*sin(warp*20);
@@ -50,19 +69,48 @@
       const tw=.004+.002*cos(a*28)+.006*sin(9*a+.8)+brush*.28;
       const billow=.6*sin(85*a)+.4*cos(122*twirl)+.55*sin(33*a);
       const veil=.68+.34*cos(26*a)+.29*sin(63*twirl);
+      const cloudHeight=.258+.026*sin(4*a+.71)+.019*cos(12*a+.53)+.01*cos(twirl*25);
+      const cloudDepth=1.46+.5*cos(a*13-1.44)+.37*cos(a*21);
+      const cloudWarp=1.92*sin(5*a),wispLift=.053+.008*sin(twirl*19),wisps=.26-.33*cos(28*a);
       for(let j=rows;j>=0;j--){
-        const t=j/scale,k=j*3;
+        const t=rowAngle(j),k=j*3;
         let r=tones[k],g=tones[k+1],b=tones[k+2];
+        if(t>.29&&abs(t-nebula)<.21){
+          // Soft stardust beneath the stars of the galactic band.
+          const v=(t-nebula)*19;
+          const w=.53*wash(x,v)+.33*wash(2*x,v*2)+.21*wash(x*4,v*4);
+          const haze=glow((v+w)*.52)*(.48+.41*w)*clamp(min(.91-t,t-.29,.21-abs(t-nebula))*14);
+          r+=haze*23;g+=haze*24;b+=haze*43;
+        }
         if(t<.86){
           const d=t-ridge,s=t-second;
           const fade=clamp((.86-t)*5)*(1-moon*.83);
           const light=mag*fade*(.32*glow(d/.021)+.18*glow(d/.009)+
             .57*glow(d/(d<0?.031:ht))*folds+.22*glow(s/(s<0?.013:ht))+.13*glow((d-.095)/.18));
+          // A narrow, green lower rim and the fine rays above the curtain.
+          const rayGlow=mag*fade*(.24*glow((t-filament)/.005)+.15*glow((t-thread)/.008)+
+            (.31*ray+.114*cos(53*warp+7*t))*glow((d-.06)/.097)*clamp(31*d));
           const blue=ink*glow((t-violet)/.09)*fade*(.8+.38*sin(18*a+3*t));
           const haze=glow((t-.19)/.089)*(warmth-.45);
-          r+=light*41+blue*46+haze*65;
-          g+=light*152+blue*32+haze*17;
-          b+=light*83+blue*77-haze*9;
+          r+=light*38+blue*46+haze*65+rayGlow*62;
+          g+=light*147+blue*32+haze*17+rayGlow*145;
+          b+=light*79+blue*77-haze*9+rayGlow*79;
+          if(t<.379&&t>.151){
+            const y=t*57-cloudWarp;
+            const n=wash(x,y)+.48*wash(2*x,2*y)+.27*wash(4*x,4*y)+.136*wash(8*x,8*y)+.064*wash(16*x,16*y);
+            // Peach rims on the indigo bank and thin pieces of cirrus torn
+            // away by the wind. Vertically compressed noise follows the bank.
+            const path=t-cloudHeight;
+            const edge=cloudDepth-abs(path*46)+n;
+            const envelope=clamp(54*min(.379-t,t-.151))*(1-.75*moon);
+            const cloud=clamp(edge*2.8)*clamp(.47*edge+.14)*envelope;
+            const relief=clamp(.5-9*path-.34*n);
+            const trim=clamp(.43-18*path)*glow((edge-.33)*2.72)*clamp(edge*4)*envelope;
+            const wisp=glow((path-wispLift+.011*n)*193)*clamp(wisps+n)*envelope;
+            r+=(113+130*relief-r)*cloud*.78+trim*63+31*wisp;
+            g+=(115+43*relief-g)*cloud*.78+trim*29+19*wisp;
+            b+=(192+17*relief-b)*cloud*.75+trim*26+22*wisp;
+          }
           if(t<.34){
             const arc=t-cl;
             const puff=sin(a*38+arc*261)+.5*cos(87*a-arc*380)+.27*sin(254*a+arc*180);
@@ -130,12 +178,12 @@
   }
   const atan=new Float32Array(4097),asin=new Float32Array(16385);
   for(let i=0;i<atan.length;i++)atan[i]=Math.atan(i/4096)*scale;
-  for(let i=0;i<asin.length;i++)asin[i]=min(rows,Math.asin(i/16384)*scale);
+  for(let i=0;i<asin.length;i++)asin[i]=min(rows,angleRow(Math.asin(i/16384)*scale));
   let buffer,ctx,img,pixels,norm,focus,W,H,mosaic,luna,star,photo;
   let w,h,sy,cy,cp,sp,big=[],lastTime=-1;
   function resize(width,height,focal){
     w=width;h=height;focus=focal;
-    const factor=min(1,730/max(w,h));
+    const factor=min(1,792/max(w,h));
     W=max(1,round(w*factor));H=max(1,round(h*factor));
     if(!buffer){
       panorama();luna=paintMoon();star=paintStar();

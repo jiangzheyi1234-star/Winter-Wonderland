@@ -43,6 +43,37 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     }`,`#version 300 es
     precision mediump float;
     void main(){}`);
+  // Mirrored frustum, rendered at reduced resolution. The camera can see
+  // objects above its usual field of view, including the vaulted ceiling.
+  const mirror=shaderProgram(`#version 300 es
+    layout(location=0) in vec3 position;
+    layout(location=1) in vec3 tint;
+    layout(location=2) in vec4 surface;
+    uniform mat3 view;
+    uniform vec4 projection;
+    uniform vec3 eye;
+    uniform float level;
+    out vec3 light;
+    out float height;
+    void main(){
+      vec3 v=position-eye;
+      height=position.y-level;
+      v.y-=2.*height;
+      if(level>0.)height-=.126;
+      vec3 p=view*v;
+      gl_Position=vec4(p.xy*projection.xy,p.z*projection.z+projection.w,p.z);
+      float key=abs(dot(surface.xyz/127.,vec3(.43,.72,-.54)));
+      vec3 base=surface.w==16.?vec3(1.,.81,.74):tint/255.;
+      light=base*(surface.w==13.?1.22:.54+.37*key);
+    }`,`#version 300 es
+    precision highp float;
+    in vec3 light;
+    in float height;
+    out vec4 result;
+    void main(){
+      if(height<.015)discard;
+      result=vec4(light,1.);
+    }`);
   const program=shaderProgram(`#version 300 es
     precision highp float;
     layout(location=0) in vec3 position;
@@ -72,6 +103,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     uniform bool actors;
     uniform sampler2DShadow atlas;
     uniform sampler2D grain;
+    uniform sampler2D facePaint;
     out vec4 result;
     ${lightProjection}
     float visibility(vec3 n,float facing){
@@ -92,6 +124,27 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       q+=dot(q,q.yzx+33.33);
       return fract((q.x+q.y)*q.z);
     }
+    // Successive planes inside the ice displace the same veins by
+    // different amounts. The inner pattern lags as the camera orbits.
+    vec3 crystal(vec3 c,vec3 n,vec3 v,float d,float edge,float ice){
+      vec3 p=pos-.48*refract(-v,n,.764);
+      float x=p.x+.73*p.z;
+      float u=x*.93-p.y*.39;
+      float a=sin(u*1.87+.36*sin(p.y*2.+p.z)+.4*v.y);
+      float b=cos(2.87*x+p.y*.82-.42*a);
+      float l=.5+.24*a+.21*b;
+      float foil=1.-smoothstep(.021,.095,abs(a*.76-b*.46+.16));
+      float gleam=.5+.5*sin(p.y*.754-x*1.47+v.x+sin(p.z*.7));
+      vec3 cool=mix(vec3(.244,.14,.63),vec3(.021,.69,.963),smoothstep(.14,.76,l));
+      float column=smoothstep(.44,.99,.5+.5*cos(x*6.28-.42*p.y+.27*a));
+      vec3 light=cool*(.063+.142*gleam+.062*column);
+      light+=vec3(.27,.83,1.)*(foil*.128+edge*edge*.28);
+      float bottom=1.-smoothstep(.16,3.,pos.y);
+      light+=vec3(.015,.25,.33)*bottom*(.37+.63*l);
+      float crest=smoothstep(5.,18.,pos.y);
+      light+=vec3(.046,.27,.56)*crest*(.29+.35*gleam);
+      return c*(1.-ice*.085)+light*ice*(1.-.58*smoothstep(28.,126.,d));
+    }
     vec3 water(vec3 c,vec3 v,float edge){
       vec2 t=pos.xz;
       float h=sin(7.*t.y+1.4*time+2.*sin(t.x*.9))*.24+sin(13.*t.y-.72*time+4.*sin(t.x*.4))*.16;
@@ -111,7 +164,19 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       float edge=1.-clamp(dot(n,v),0.,1.);
       float rim=edge*edge*edge;
       vec3 c=color;
-      if(m==11)c=water(c,v,edge);
+      if(m==16){
+        float tile=floor(color.b*255./64.+.5);
+        vec2 atlasUV=(color.xy+vec2(mod(tile,2.),floor(tile*.5)))*.5;
+        vec3 albedo=texture(facePaint,atlasUV).rgb;
+        // Warm softbox on the cheek, cool backscatter along the jaw.
+        float key=dot(n,vec3(-.58,.68,-.445));
+        float wrap=smoothstep(-.51,.47,key);
+        c=albedo*mix(vec3(.854,.729,.78),vec3(1.01,.931,.936),wrap);
+        c+=rim*vec3(.066,.136,.193)+vec3(.016,.01,.014);
+      }else if(m==15){
+        vec2 uv=vec2(pos.x+pos.z,pos.y-.7*abs(pos.x-pos.z));
+        c+=.054*(texture(grain,uv*.026).r-.5);
+      }else if(m==11)c=water(c,v,edge);
       else if(m<13){
         const vec3 moon=vec3(.412,.7,-.581);
         const vec3 key=vec3(-.61,.66,.439);
@@ -129,6 +194,12 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         if(pos.z<4.&&pos.z> -40.){
           vec3 lamp=vec3(sign(pos.x)*3.55,2.88,2.-12.*round((2.-pos.z)/12.));
           warm+=lightAt(lamp-pos,n,.027);
+        }
+        bool palace=abs(pos.x)<31.&&pos.z< -46.&&pos.z> -90.;
+        if(palace){
+          vec3 inward=vec3(sign(pos.x)*5.47,3.68,-52.7+round((pos.z+52.7)/6.95)*6.95);
+          warm+=.93*lightAt(inward-pos,n,.039);
+          warm+=1.35*lightAt(vec3(0.,5.8,-65.8)-pos,n,.016);
         }
         bool path=(m==9||m==10)&&pos.y<.12;
         vec3 ambient=mix(vec3(.349,.34,.526),vec3(.552,.66,.83),n.y*.5+.5);
@@ -186,6 +257,26 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
             c+=vec3(.56,.75,.84)*point*pow(flash,12.)*step(.82,seed)*(1.-smoothstep(7.,24.,d));
           }
         }
+        if(palace&&!actors){
+          if((m==7||m==0||m==6||m==10)&&pos.y>.23&&color.b>color.r+.028){
+            c=crystal(c,n,v,d,edge,m==7?1.:.64);
+          }
+          if(pos.y<.23&&abs(pos.x)<12.){
+            // Bands of warm and turquoise light from the side lancets.
+            vec2 p=pos.xz;
+            float bay=.5+.5*cos((p.y+.42*p.x+1.)*1.01);
+            float mullion=1.-smoothstep(.13,.36,abs(sin((p.y+.42*p.x)*3.04)));
+            float side=smoothstep(.48,4.55,abs(p.x));
+            vec3 hue=mix(vec3(.019,.095,.158),vec3(.252,.135,.028),bay*bay);
+            c+=hue*(.56+.44*bay)*(.42+.58*side)*(1.-.51*mullion);
+          }
+        }
+        if(actors){
+          // Cold skylight separates the travelling figure from dark pines.
+          float halo=smoothstep(.39,.98,edge)*(.31+.69*lambert);
+          c+=vec3(.14,.21,.29)*halo;
+          if(m==1)c+=color*vec3(.22,.135,.1)*(.32+.68*soft);
+        }
         if(actors)c*=1.-.152*smoothstep(.78,.99,edge);
         // Preserve detail in silver hair, snow and the white stone bridge.
         vec3 excess=max(c-vec3(.815),vec3(0.));
@@ -194,6 +285,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       }
       float mist=.88*pow(clamp((d-10.)/175.,0.,1.),1.44);
       vec3 haze=mix(vec3(.424,.511,.807),vec3(.309,.54,.794),smoothstep(2.,42.,pos.y));
+      if(m==15)mist*=.25;
       if(m==13)mist*=.37;
       c=mix(c,haze,mist);
       result=vec4(c,1.);
@@ -296,6 +388,14 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);
     if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Actor shadows unavailable');
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    gl.activeTexture(gl.TEXTURE6);
+    gl.bindTexture(target,gl.createTexture());
+    gl.useProgram(program);
+    gl.uniform1i(gl.getUniformLocation(program,'facePaint'),6);
+    gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,snowPortrait());
+    gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.generateMipmap(target);
     gl.activeTexture(gl.TEXTURE2);
   }
   // Keep the scenery in a colour/depth pair. An idle camera can reuse both
@@ -334,6 +434,36 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     uniform mat3 orientation;
     uniform vec3 fromCenter;
     uniform vec3 slope;
+    uniform vec3 eye;
+    uniform vec3 lens;
+    uniform float macro;
+    uniform sampler2D reflection;
+    // The carpet stays matte. The inlaid medallion and the surrounding
+    // polished tiles catch a soft image of the lights and passing figures.
+    vec3 frostGlass(vec3 c,vec3 ray,float d,vec2 pixel){
+      vec3 pos=eye+ray*d;
+      bool lake=lens.x<0.;
+      float dist=abs(pos.y-lens.x);
+      if(lake){
+        if(dist>.016)return c;
+      }else{
+        if(pos.z> -46.95||pos.z< -86.||abs(pos.x)>30.45||pos.y<.045||pos.y>.229)return c;
+        if(abs(pos.x)<3.11&&length(pos.xz+vec2(0.,65.8))>4.12&&pos.z> -81.)return c;
+      }
+      float ripples=sin(5.*pos.z+2.*sin(pos.x*.57)+lens.y)+.58*sin(9.*pos.z-pos.x*.5-lens.y);
+      vec2 offset=vec2(.21,ripples)*(lake?.0028:.00046);
+      vec2 at=uv+offset;
+      vec2 r=pixel*(lake?vec2(1.,2.2):vec2(1.,1.));
+      vec4 shine=.5*texture(reflection,at)+.25*(texture(reflection,at+r)+texture(reflection,at-r));
+      vec3 tint=lake?vec3(.17,.33,.69):vec3(.26,.44,.77);
+      vec3 ghost=shine.rgb+(1.-shine.a)*tint;
+      float floorAngle=1.-abs(normalize(ray).y);
+      float strength=lake?.29+.28*floorAngle:.2+.24*floorAngle;
+      if(!lake&&pos.y>.16)strength*=.52;
+      float flare=smoothstep(.625,.91,max(ghost.r,ghost.g));
+      vec3 mirrorLight=ghost*vec3(.93,.99,1.09)+flare*vec3(.23,.18,.142);
+      return mix(c,mirrorLight,strength*lens.z*(1.-smoothstep(26.,49.,d)));
+    }
     // Reconstruct the world position from the final depth after moving
     // actors have been composited over the cached opaque scenery.
     float shadowAt(float d){
@@ -345,6 +475,33 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       vec3 q=vec3(-.0006,.00122,0.);
       float shadow=.25*(texture(silhouettes,st-p)+texture(silhouettes,st+p)+texture(silhouettes,st+q)+texture(silhouettes,st-q));
       return fade*(1.-shadow)*(1.-.71*smoothstep(.18,1.34,rel.y));
+    }
+    // Closest approach of a viewing ray to a moonbeam through a bay.
+    // Clamp the integral to the opaque depth, including moving silhouettes.
+    float beam(vec3 ray,float stop,vec3 start,vec3 axis,float width){
+      vec3 r=start-eye;
+      float k=dot(axis,ray);
+      float distanceAlong=clamp((dot(r,ray)-k*dot(r,axis))/max(.001,1.-k*k),0.,stop);
+      vec3 hit=ray*distanceAlong-r;
+      float h=dot(hit,axis);
+      float crossWidth=width*(.78+.046*h);
+      vec3 side=hit-axis*h;
+      float q=dot(side,side)/max(.0001,crossWidth*crossWidth);
+      float rayLength=min(distanceAlong,stop);
+      float scatter=(1.-smoothstep(.0,1.,q))+.24*(1.-smoothstep(.08,2.85,q));
+      return scatter*smoothstep(0.,1.7,rayLength)*smoothstep(-.4,1.,h)*(1.-smoothstep(5.,13.8,h));
+    }
+    vec3 shafts(vec3 ray,float d){
+      const vec3 dir=vec3(-.68205,-.71983,.12997);
+      float light=0.;
+      for(int i=0;i<4;i++){
+        vec3 opening=vec3(6.82,7.65,-56.17-6.95*float(i));
+        light+=beam(ray,d,opening,dir,1.26);
+        light+=.64*beam(ray,d,opening+vec3(.0,.0,.99),dir,.22);
+        light+=.37*beam(ray,d,opening+vec3(.0,.0,-.51),dir,.15);
+      }
+      float altar=beam(ray,d,vec3(.0,7.91,-82.92),vec3(.0,-.68045,.73279),2.25);
+      return vec3(.075,.141,.208)*light+vec3(.061,.216,.297)*altar;
     }
     out vec4 result;
     float luma(vec4 c){return dot(c.rgb,vec3(.299,.587,.114));}
@@ -369,13 +526,42 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       vec4 aa=mix(along,(u+v+a+b)*.25,.245);
       c=mix(c,aa,.63*smoothstep(.085,.38,span));
       float d=z(uv);
+      // A depth-weighted iris filter lets bright windows bloom behind
+      // the portrait without borrowing colour from its silhouette.
+      if(macro>.01&&d>1.72){
+        float coc=macro*smoothstep(1.72,5.,d);
+        vec4 outOfFocus=c*1.2;
+        float weight=1.2;
+        vec2 aperture=vec2(.113,.225);
+        for(int j=0;j<17;++j){
+          vec2 pin=uv+aperture*sqrt(float(j)+.75)*coc*vec2(pixel.x/pixel.y,1.)*.0084;
+          vec4 sampleColor=texture(scene,pin);
+          float gain=smoothstep(1.51,2.8,z(pin))*(.86+1.72*pow(max(0.,luma(sampleColor)),4.));
+          outOfFocus+=sampleColor*gain;
+          weight+=gain;
+          aperture=mat2(-.73737,.67549,-.67549,-.73737)*aperture;
+        }
+        c=mix(c,outOfFocus/weight,min(1.,coc*2.));
+      }
+      if(lens.z>0.&&d<49.&&c.a>.75){
+        vec3 ray=(vec3(uv*2.-1.,1.)*slope)*orientation;
+        c.rgb=frostGlass(c.rgb,ray,d,pixel);
+      }
       if(d<43.&&c.a>.48){
         c.rgb*=1.-vec3(.294,.237,.125)*shadowAt(d);
+        vec3 rel=(vec3(uv*2.-1.,1.)*slope*d)*orientation+fromCenter;
+        float contactShade=max(0.,1.-dot(rel.xz,rel.xz)*5.6-abs(rel.y)*7.);
+        c.rgb*=1.-vec3(.36,.325,.24)*contactShade*contactShade;
         vec2 rad=pixel*clamp(74./d,2.,13.);
         vec2 st=rad*vec2(.884,.469),ts=rad*vec2(-.469,.884);
         float ao=contact(d,st)+contact(d,-st)+contact(d,ts)+contact(d,-ts);
         ao+=contact(d,3.*x)+contact(d,-3.*x)+contact(d,3.*y)+contact(d,-3.*y);
         c.rgb*=1.-vec3(.046,.042,.032)*ao;
+      }
+      if(lens.x>0.&&lens.z>.01&&abs(eye.x)<15.){
+        vec3 ray=(vec3(uv*2.-1.,1.)*slope)*orientation;
+        vec3 tint=shafts(normalize(ray),d*length(ray));
+        c.rgb+=tint*(1.-c.rgb*.69)*lens.z*(1.-smoothstep(8.,15.,abs(eye.x)));
       }
       vec3 light=textureLod(glow,uv,.9).rgb*.37+textureLod(glow,uv,2.4).rgb*.52+textureLod(glow,uv,3.5).rgb*.49;
       c.rgb=c.rgb*(1.+.035*c.rgb)-.011*c.a;
@@ -383,7 +569,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       result=vec4(c.rgb,max(c.a,max(c.r,max(c.g,c.b))));
     }`);
   const targets=[];
-  let lastCam,lastSample=-1,scenery,frame,light;
+  let lastCam,lastSample=-1,scenery,frame,light,reflection;
   function makeTarget(width,height,withDepth){
     const target=gl.TEXTURE_2D;
     const fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
@@ -411,6 +597,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       gl.deleteFramebuffer(target.fbo);
     }
     gl.activeTexture(gl.TEXTURE2);
+    reflection=makeTarget(Math.max(1,w>>1),Math.max(1,h>>1),true);
     scenery=makeTarget(w,h,true);frame=makeTarget(w,h,true);
     light=makeTarget(Math.max(1,w>>2),Math.max(1,h>>2),false);
     lastCam=null;
@@ -436,6 +623,11 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     gl.uniform1i(gl.getUniformLocation(grade,'glow'),4);
     gl.uniform1i(gl.getUniformLocation(grade,'silhouettes'),5);
     const cam=activeCam,p=cam.focus;
+    gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,reflection.color);
+    gl.uniform1i(gl.getUniformLocation(grade,'reflection'),7);
+    gl.uniform3f(gl.getUniformLocation(grade,'eye'),cam.x,cam.y,cam.z);
+    gl.uniform1f(gl.getUniformLocation(grade,'macro'),cam.macro||0);
+    gl.uniform3f(gl.getUniformLocation(grade,'lens'),cam.mirrorLevel||0,cam.time||0,cam.mirrorWeight||0);
     gl.uniform3f(gl.getUniformLocation(grade,'fromCenter'),cam.x-p.x,cam.y-p.y,cam.z-p.z);
     gl.uniform3f(gl.getUniformLocation(grade,'slope'),frame.width*.5/cam.focal,frame.height*.5/cam.focal,1);
     gl.uniformMatrix3fv(gl.getUniformLocation(grade,'orientation'),false,rotation);
@@ -479,6 +671,18 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       gl.uniform3f(gl.getUniformLocation(moving,'center'),focus.x,focus.y,focus.z);
       gl.viewport(0,0,side,side);gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLES,0,chunk.data.length/6);
+      if(cam.mirrorWeight){
+        gl.bindFramebuffer(gl.FRAMEBUFFER,reflection.fbo);
+        gl.viewport(0,0,reflection.width,reflection.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+        gl.useProgram(mirror);
+        gl.uniformMatrix3fv(gl.getUniformLocation(mirror,'view'),false,rotation);
+        gl.uniform3f(gl.getUniformLocation(mirror,'eye'),cam.x,cam.y,cam.z);
+        gl.uniform1f(gl.getUniformLocation(mirror,'level'),cam.mirrorLevel);
+        gl.uniform4f(gl.getUniformLocation(mirror,'projection'),2*cam.focal/w,2*cam.focal/h,
+          (far+near)/(far-near),-2*near*far/(far-near));
+        gl.drawArrays(gl.TRIANGLES,0,chunk.data.length/6);
+        for(const part of cam.mirrorParts)submit(part);
+      }
       gl.bindFramebuffer(gl.FRAMEBUFFER,frame.fbo);gl.viewport(0,0,w,h);
     }
     gl.bindVertexArray(null);
@@ -563,7 +767,15 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     }
     // Half-open spans, always walking shared edges top to bottom. This keeps
     // arbitrary adjacent triangles watertight without an extra coverage mask.
-    function raster(x0,y0,d0,x1,y1,d1,x2,y2,d2,color,c1=color,c2=color) {
+    let facePixels;
+    function portraitSample(u,v,l){
+      if(!facePixels)facePixels=snowPortrait().getContext('2d').getImageData(0,0,1024,1024).data;
+      const tile=l>>6;
+      const j=((u*2.0078|0)+512*(tile&1)+((v*2.0078|0)+512*(tile>>1))*1024)*4;
+      const k=.73+.005*(l&63);
+      return 0xff000000|min(255,(k+.07)*facePixels[j])|(min(255,k*facePixels[j+1])<<8)|(min(255,(k+.035)*facePixels[j+2])<<16);
+    }
+    function raster(x0,y0,d0,x1,y1,d1,x2,y2,d2,color,c1=color,c2=color,paint=false) {
       let tmp;
       if (y0>y1) {
         tmp=x1; x1=x0; x0=tmp;
@@ -611,7 +823,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
           if (d>depth[k]) {
             depth[k]=d;
             const u=k-y*w-x0,v=y-y0;
-            pixels[k]=0xff000000|(r0+u*rx+v*ry+.5)|((g0+u*gx+v*gy+.5)<<8)|((b0+u*bx+v*by+.5)<<16);
+            pixels[k]=paint?portraitSample(r0+u*rx+v*ry,g0+u*gx+v*gy,b0+u*bx+v*by+.5):0xff000000|(r0+u*rx+v*ry+.5)|((g0+u*gx+v*gy+.5)<<8)|((b0+u*bx+v*by+.5)<<16);
           }
         }
       }
@@ -648,6 +860,12 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     function light(t,s,i,j,x,y,z,fog,actor){
       const m=s[j+3];
       let r=t[i+3],g=t[i+4],b=t[i+5];
+      if(m===16){
+        const side=(s[j]*x+s[j+1]*y+s[j+2]*z)>0?-1:1;
+        const fill=side*(-.58*s[j]+.68*s[j+1]-.445*s[j+2])/127;
+        return (r+.5)|((g+.5)<<8)|((b+max(7,min(52,33+fill*26)))<<16);
+      }
+      if(m===15)fog*=.25;
       if(m===13)fog*=.4;
       if(m<13&&m!==11){
         const facing=s[j]*x+s[j+1]*y+s[j+2]*z;
@@ -667,6 +885,10 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         r=r*l*back+6*lit+shine+edge*33;
         g=g*(l+.03)*back+shine+edge*59;
         b=b*(l+.076)+13*(1-lit)+shine*.75+edge*67;
+        if(!actor&&(m===7||m===6)&&b>r+9){
+          const band=.5+.5*Math.cos(1.33*t[i]+.97*t[i+2]-.63*t[i+1]);
+          r+=band*8;g+=band*38+edge*34+8;b+=band*38+edge*39+14;
+        }
         if(ground||m===3||m===4){r*=.91;g*=.929;b*=.947;}
       }
       const f=1-fog;
@@ -705,7 +927,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         } else {
           raster(cx+u0*a0,cy+v0*a0,a0,cx+u1*a1,cy+v1*a1,a1,cx+u2*a2,cy+v2*a2,a2,color,
             light(t,n,i+6,j+4,x1,y1,z1,mist,actor),
-            light(t,n,i+12,j+8,x2,y2,z2,mist,actor));
+            light(t,n,i+12,j+8,x2,y2,z2,mist,actor),n[j+3]===16);
         }
       }
     }
