@@ -5,7 +5,8 @@
   const scenes = [
     ['进入城堡','轻触画面，绽放冰晶','极光冰桥'],
     ['登上星台','轻触恋人，唤来光蝶','水晶舞厅'],
-    ['许个心愿','轻触夜空，召唤流星','许愿星台']
+    ['许个心愿','轻触夜空，召唤流星','许愿星台'],
+    ['返回冰桥','轻触树下的礼物，拆开来信','圣诞雪村']
   ];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const audio = window.winterMusic;
@@ -41,6 +42,8 @@
     element.onclick = () => { $('map').close(); travel(+element.dataset.go); };
   });
   function load(img) {
+    const source=img.parentNode.querySelector('source[data-srcset]');
+    if (source && !source.srcset) source.srcset=source.dataset.srcset;
     if (img.complete && img.naturalWidth) return Promise.resolve();
     if (img.dataset.src && (img.complete || !img.getAttribute('src'))) img.src = img.dataset.src;
     return img.decode ? img.decode() : new Promise((resolve,reject) => {
@@ -64,8 +67,10 @@
     palace.src='./assets/'+alt+'.webp';
   };
   if (palace.complete && !palace.naturalWidth) palace.onerror();
-  if (palace.complete) ahead(1);
-  else palace.addEventListener('load',()=>ahead(1),{once:true});
+  if (location.hash!=="#snow-village") {
+    if (palace.complete) ahead(1);
+    else palace.addEventListener('load',()=>ahead(1),{once:true});
+  }
 
   async function travel(n) {
     if (switching || snapping || n === room || !rooms[n]) return;
@@ -103,7 +108,7 @@
         if (+b.dataset.go === room) b.setAttribute('aria-current','location');
         else b.removeAttribute('aria-current');
       }
-      audio?.scene(n);
+      audio?.scene(n===3 ? 0 : n);
       magic?.setScene(n);
       if (moving) {
         $('veil').style.opacity=0;
@@ -118,7 +123,19 @@
       $('action').disabled=switching=false;
     }
   }
-  $('action').onclick=()=>room<2?travel(room+1):show('wish');
+  $('action').onclick=()=>room===2 ? show('wish') : travel(room===3 ? 0 : room+1);
+  if (location.hash==='#snow-village') {
+    // A context creation failure leads here from the three.js village.
+    const fallback=$('map').querySelector('a[href="./village.html"]');
+    if (fallback) {
+      fallback.dataset.go='3';
+      fallback.onclick=e=>{ e.preventDefault();$('map').close();travel(3); };
+    }
+    travel(3).then(()=>{
+      if(room===3) say('已切换到绘本雪村。');
+      try {history.replaceState(null,'',location.pathname+location.search);} catch {}
+    });
+  }
   $('words').oninput=()=>$('words').setCustomValidity('');
   $('wishForm').onsubmit = e => {
     e.preventDefault();
@@ -227,6 +244,13 @@
     const center=height*(portrait ? 0.52 : .554)+(innerHeight-height)*(portrait ? 0.46 : .05);
     return inside(e,.5,center/innerHeight,Math.max(30,height*.052)/innerWidth,Math.max(32,height*.069)/innerHeight);
   }
+  function presents(e) {
+    if(room!==3) return false;
+    const narrow=matchMedia('(max-aspect-ratio:4/5)').matches;
+    const height=Math.max(innerHeight,innerWidth*(narrow?1.5:941/1672));
+    const center=.5+(narrow ? .078 : .126)*height/innerHeight;
+    return inside(e,.5,center,.135*height/innerWidth,Math.max(28,height*.05)/innerHeight);
+  }
   const orb=e=>room===2&&inside(e,.5,.48,Math.max(.077,.13*innerHeight/innerWidth),.14);
   const world=$('world');
   world.onpointerdown=e=>{
@@ -237,7 +261,7 @@
   };
   world.onpointermove=e=>{
     if (switching) return;
-    world.style.cursor=gate(e)||orb(e)?'pointer':'crosshair';
+    world.style.cursor=gate(e)||orb(e)||presents(e)?'pointer':'crosshair';
     magic?.trail(e.clientX,e.clientY,!!pen);
   };
   world.onpointercancel=()=>{pen=null;};
@@ -245,6 +269,7 @@
     if (!pen || !e.isPrimary) return;
     const {x,y}=pen;pen=null;
     if (Math.hypot(x-e.clientX,y-e.clientY)>11) return;
+    if (presents(e)) {show('letter');audio?.chime(1);return;}
     if (gate(e)) return travel(1);
     if (orb(e)) return show('wish');
     magic?.cast(x,y);
@@ -252,7 +277,7 @@
   };
   window.addEventListener('keydown',e=>{
     if (document.querySelector('dialog[open]') || switching || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
-    if (e.key==='Escape' && room && !document.fullscreenElement) travel(room-1);
+    if (e.key==='Escape' && room && !document.fullscreenElement) travel(room===3 ? 0 : room-1);
     if (e.code==='KeyM') $('musicBtn').click();
     if (e.code==='KeyC') $('cameraBtn').click();
     if (e.key===' ' && e.target===document.body) { e.preventDefault();magic?.cast(innerWidth*.5,innerHeight*.45);audio?.chime(room); }

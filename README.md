@@ -11,7 +11,7 @@
 
 ## Castle implementation
 
-The castle is an illustrated journey with locally bundled artwork, procedural Canvas 2D effects and Web Audio. Its first frame is a responsive HTML picture, independent of WebGL. The dance scene uses a posed character illustration with animated butterflies and light trails. The free-roaming 3D characters still live in the original village.
+The castle is an illustrated journey with locally bundled artwork, procedural Canvas 2D effects and Web Audio. Its first frame is a responsive HTML picture, independent of WebGL. The dance scene uses a posed character illustration with animated butterflies and light trails. The free-roaming 3D characters still live in the original village. If WebGL context creation fails, the village opens in picture-book mode. The gifts beneath the tree still reveal the same letter.
 
 Preview the castle alone with `python3 -m http.server 8000 --directory castle`. The village link requires the full build. Run the existing GitHub Pages workflow for the combined site. After the pinned Vite build, `install-castle.py` places the compiled village at `dist/village.html`, preserves its assets and installs `castle/` at the site root. The old standalone root HTML in the repository is not the Pages entry point. `verify-winter-scene.cjs` exercises both routes on desktop and mobile before publication.
 

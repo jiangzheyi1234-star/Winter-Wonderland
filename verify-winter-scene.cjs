@@ -31,6 +31,24 @@ async function verifyCastle(page, profile) {
   await map.locator('[data-go="0"]').click();
   await map.waitFor({ state: "hidden" });
   await scene(0);
+  // Also exercise the no-WebGL route, after the normal 3D checks passed.
+  const fallback = await page.context().newPage();
+  await fallback.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function(kind, ...args) {
+      return kind.includes('webgl') ? null : get.call(this, kind, ...args);
+    };
+  });
+  try {
+    await fallback.goto(base + 'village.html', {waitUntil:'commit'});
+    await fallback.locator('body[data-scene="3"]').waitFor();
+    assert.ok(await fallback.locator('#village').evaluate(el => el.naturalWidth > 0));
+    await fallback.locator('#action').click();
+    await fallback.locator('body[data-scene="0"]').waitFor();
+    console.log("Verified illustrated village without WebGL on " + profile);
+  } finally {
+    await fallback.close();
+  }
 }
 
 async function verifyVillageControls(page) {

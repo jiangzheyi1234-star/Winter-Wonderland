@@ -35,10 +35,10 @@
     dpr=min(devicePixelRatio||1,1.8,max(1,Math.sqrt(2800000/(w*h))));
     canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
     c.setTransform(dpr,0,0,dpr,0,0);
-    const narrow=scene===0 && w/h<=.8;
-    const a=narrow?863/1823:1672/941;
+    const narrow=(scene===0 || scene===3) && w/h<=.8;
+    const a=narrow ? (scene===3 ? 2/3 : 863/1823) : 1672/941;
     const width=max(w,h*a),height=width/a;
-    box={x:(w-width)*.5,y:(h-height)*(narrow ? 0.46 : scene===0 ? 0.05 : .5),width,height,narrow};
+    box={x:(w-width)*.5,y:(h-height)*(scene===0 ? (narrow ? .46 : .05) : .5),width,height,narrow};
     const area=min(1.9,w*h/950000);
     flakes=sample(Math.round(72+area*158),()=>({
       x:random()*(w+60), y:random()*(h+60), z:random()**2, phase:random()*turn
@@ -91,6 +91,18 @@
         const p=mod(t*.24+i*.024,1),x=cx+sin(i*4.4+t+p*7)*p*.083*h;
         light(x,cy+h*(.085+p*.32),h*(.008+.025*p),i%3?3:2,.36*sin(PI*p),false,1.6+.9*sin(i+t));
       }
+    } else if (scene===3) {
+      const yTop=box.narrow ? .137 : .099;
+      const foot=box.narrow ? .565 : .614;
+      const [sx,sy]=anchor(.5,yTop);
+      light(sx,sy,h*.135,0,.42+.19*k,true);
+      for (let j=0;j<96;j++){
+        const p=j/96, a=p*turn*6+t*.32;
+        const x=w*.5+sin(a)*p*box.height*(box.narrow ? .133 : .18);
+        const y=box.y+(yTop+p*(foot-yTop))*box.height;
+        light(x,y,3+(1+cos(a))*4,j%2?0:2,(.47+.38*sin(t*2.3+j))*(cos(a)>0?1:.26));
+      }
+      light(w*.5,anchor(.5,foot+.018)[1],box.height*.116,2,.25+.12*k,true,box.height*.052);
     } else if (scene===1) {
       light(w*.5,anchor(.5,.13)[1],h*.23,2,.13+.06*k,true);
       light(w*.5,h*.769,w*.29,1,.19+.05*k,true,.062*h);
