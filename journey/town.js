@@ -931,38 +931,149 @@ window.buildTown = function buildTown(g,env) {
   t.tube(0,.27,0,.47,.34,2.4,stave,9);
   env.block(0,60,2.81);
   tree(t.local(0,.08,0,.27,1.18),'hero',2334);
-  const cord=t.mat('gold'),glass=t.mat('glass');
-  // Loop each festoon under its attachment points on the drooping boughs.
+  const cord=t.mat('gold');
+  // Fold the visible edges of each velvet loop back toward the knot.
+  function marketBow(a,wrap=false) {
+    const cloth=a.mat('fabric');
+    for(const d of signs){
+      let prev;
+      for(let i=0;i<=10;i++){
+        const v=i*PI/5,l=(1-cos(v))*.5;
+        const x=d*(.04+.43*l),w=.042+.129*l;
+        const y=.124*l+.065*sin(v),z=.096*l+.159*sin(v);
+        const row=h=>[x,y+h*w,z-h*w*.32];
+        const lo=row(-1),hi=row(1),hem=row(.84);
+        if(prev){
+          cloth.quad(prev[0],prev[1],hem,lo,'#ee183b');
+          cloth.quad(prev[1],prev[2],hi,hem,'!ffc458');
+        }
+        prev=[lo,hem,hi];
+      }
+      if(!wrap){
+        prev=null;
+        for(let j=0;j<=6;j++){
+          const u=j/6,w=.051+.075*u;
+          const x=.04+.255*u+.04*sin(6*u),y=-u*(.51+.036*d),z=.063+.154*u+.065*sin(5*u);
+          const left=[d*(x-w),y,z],right=[d*(x+w),y+.045*u,z+.038*u];
+          if(prev){
+            if(j===6){
+              const notch=[d*x,y+.143,z];
+              cloth.tri(...prev,notch,red);
+              cloth.tri(prev[0],left,notch,red);
+              cloth.tri(prev[1],right,notch,red);
+            }else cloth.quad(prev[0],prev[1],right,left,red);
+          }
+          prev=[left,right];
+        }
+      }
+    }
+    a.ell(0,0,.085,.111,.113,.113,yellow,6,3);
+    star(a,0,0,.203,.086,'!ffeb98',4);
+  }
+  function marketGift(a,i){
+    const paint=[['#d51c39','#ff3446'],['#067375','#19b8a4'],['#462979','#8353b9'],['#b82451','#ed4066']][i%4];
+    a.box(0,.32,0,.84,.64,.82,paint[0]);
+    a.box(0,.614,0,.89,.145,.88,paint[1]);
+    a.box(0,.541,0,.895,.018,.886,'!ffcb78');
+    const trim=a.mat('gold');
+    trim.box(0,.35,0,.119,.7,.899,yellow);
+    trim.box(0,.35,0,.91,.7,.121,yellow);
+    for(const d of signs){
+      const face=trim.local(0,.288,d*.413,d===1?0:PI);
+      for(const s of signs)star(face,s*.247,0,.003,.091,'!ffbf64',4);
+    }
+    marketBow(trim.local(0,.789,0,.135,.75),true);
+  }
+  // Gold leaf is laid along the curvature of the glass. A wire bail
+  // connects the scalloped collar of the bauble to the festoon above.
+  function marketJewel(a,i){
+    a.mat('glass').ell(0,0,0,1,1.065,1,['#f21a34','#ffb72e','#02babd','#d91a4a'][i%4],12,8);
+    a.tube(0,.943,0,.333,.206,.216,yellow,8,0,false);
+    a.tube(0,1.141,0,.231,.218,.062,'!ffda7c',8);
+    for(const d of signs){
+      let prev;
+      for(let j=0;j<=18;j++){
+        const u=2*j*PI/18;
+        const v=d*(i%2?.367+.094*cos(6*u):.447+.024*cos(3*u));
+        const arc=h=>[1.028*cos(h)*sin(u),1.084*sin(h),1.028*cos(h)*cos(u)];
+        const left=arc(v),right=arc(v+.078*d);
+        if(prev)a.quad(...prev,right,left,i%4===1?'#ae5512':'!ffdf85');
+        prev=[left,right];
+      }
+    }
+    for(let j=0;j<6;j++){
+      const angle=j*PI/3,b=a.local(sin(angle)*1.003,0,cos(angle)*1.003,-angle);
+      if(i%2||j%3)star(b,0,0,.006,j%2?.14:.241,'!ffcf65',4);
+      else{
+        for(let k=0;k<6;k++){
+          const theta=PI*k/3;
+          const point=(x,y)=>[x*cos(theta)+y*sin(theta),y*cos(theta)-x*sin(theta),.018-y*y*.5];
+          b.quad(point(-.027,0),point(.027,0),point(.018,.358),point(-.018,.358),'!ffe7ac');
+          for(const d of signs)b.tri(point(0,.228),point(.102*d,.275),point(0,.166),'!fff2be');
+        }
+      }
+    }
+    star(a,-.35,.517,.828,.208,'!fff7d7',4);
+  }
+  let ornaments=0;
   for(let i=0;i<6;i++){
-    const y=1.82+i*1.12,r=2.93-.374*i-.012*i*i;
+    const y=1.82+i*1.12,r=3.01-.374*i-.012*i*i;
     const count=48-4*i,lobes=6-(i>>1);
+    const angle=j=>2*PI*j/count+i*.29;
     const at=j=>{
-      const a=2*PI*j/count,bob=.15*cos(a*lobes);
+      const a=angle(j),bob=.189*cos((a-i*.29)*lobes);
       const radius=r-.27*bob+.034*sin(3*a+i);
-      return [radius*cos(a+i*.29),y+bob,radius*sin(a+i*.29)];
+      return [radius*cos(a),y+bob,radius*sin(a)];
     };
     for(let j=0;j<count;j++){
-      const p=at(j),col=['!fff3ae','!ffd491','!acfcff'][(i+j)%3];
-      cord.beam(p,at(j+1),.018,.018,yellow,5,false);
+      const p=at(j),col=['!ffcf64','!ffa646','!ffe59b'][(i+j)%3];
+      cord.beam(p,at(j+1),.021,.021,'#ffb438',5,false);
       if(j%2===0){
-        t.ell(...p,.051,.065,.051,col,5,3);
-        t.glow(...p,col,.58);t.sink.lights.at(-1).twinkle=true;
+        t.ell(...p,.038,.051,.038,col,5,3);
+        if(j%4===2){
+          const a=cord.local(...p,angle(j)-q);
+          star(a,0,0,.037,.09,'!ffda70',4);
+        }
+        if(j%4===0){
+          t.glow(...p,'#ffae45',.307);
+          t.sink.lights.at(-1).twinkle=true;
+        }
       }
       if(j%8===3){
-        cord.tube(p[0],p[1]-.11,p[2],.047,.02,.11,yellow,6);
-        glass.ell(p[0],p[1]-.217,p[2],.149,.161,.149,(i+j)%3?red:yellow,11,6);
+        const a=cord.local(...p,angle(j)-q);
+        const id=ornaments++,k=.236-.011*i;
+        if([2,10,13,20,22,29].includes(id)){
+          a.beam([0,0,0],[0,-.174,.055],.013,.013,yellow,4,false);
+          marketGift(a.local(0,-.174-2.01*k,.055,.175,2.55*k),id);
+        }else{
+          const h=.192+1.202*k+.046*sin(id*5);
+          a.beam([0,0,0],[0,-h+1.2*k,.069],.012,.012,'!ffcc70',4,false);
+          marketJewel(a.local(0,-h,.068,0,k),id);
+        }
       }
+    }
+    // Tie to the boughs between pendants, including the final shorter span.
+    for(let j=3;j<count;j+=8){
+      const u=j+8<count?j+4:(j+count+3)*.5;
+      const a=cord.local(...at(u),angle(u)-q);
+      a.beam([0,.004,0],[0,.25,-.66],.034,.084,pine,4,false);
+      marketBow(a.local(0,.035,.115,0,.904-.063*i));
     }
   }
   cord.tube(0,9.03,0,.087,.072,1.11,yellow,6);
-  for(const k of [0,q,PI,-q])star(t.local(0,10.13,0,k),0,0,.025,.93,'!ffd879',5);
-  t.glow(0,10.18,0,'#ffdd96',2.08);
+  // A pierced brass frame surrounds the smaller luminous star.
+  for(const k of [0,q,PI,-q]){
+    const crown=cord.local(0,10.13,0,k);
+    star(crown,0,0,.04,.737,'!ffc048',5);
+    const point=(i,r)=>[r*(i%2?.49:1)*sin(i*PI/5),r*(i%2?.49:1)*cos(i*PI/5),.05];
+    for(let j=0;j<10;j++){
+      crown.quad(point(j,.835),point(j+1,.835),point(j+1,.95),point(j,.95),j%2?yellow:'!ffde8b');
+      if(j%2===0)crown.beam(point(j,.723),point(j,.866),.027,.022,yellow,4,false);
+    }
+  }
+  t.glow(0,10.18,0,'#ffbc4f',1.49);
   for(let i=0;i<8;i++){
-    const a=i*PI/4,b=t.local(2.16*cos(a),.27,2.16*sin(a),a+.28,.9+.17*sin(14*i));
-    b.box(0,.34,0,.84,.68,.82,i%3===0?red:i%3===1?'#4280c8':'#b25384');
-    b.box(0,.55,0,.89,.16,.88,bronze);
-    b.box(0,.35,0,.095,.7,.90,yellow);
-    b.box(0,.345,0,.90,.7,.1,yellow);
-    bow(b,0,.755,0,.59);
+    const a=i*PI/4,b=t.local(2.16*cos(a),.27,2.16*sin(a),a-q+.21,.9+.17*sin(14*i));
+    marketGift(b,i);
   }
 };
