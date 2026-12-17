@@ -702,11 +702,15 @@ window.buildCitadel = function buildCitadel(g, env) {
       const a=g.local(s*x,0,-d,0,h);
       env.block(s*x,-d,.73);
       a.disc(0,.025,0,.3,.3,'#7690b8',8);
-      a.tube(0,0,0,.047,.033,.25,'#6b4973',6);
-      for(let i=0;i<3;i++){
-        const r=.26-.049*i;
-        a.tube(0,.19+i*.206,0,r,0,.4,i===0?'#246286':'#249caf',7);
-        a.tube(0,.256+i*.206,0,r*.93,0,.375,snow,7);
+      tree(a.local(0,.036,0,d,.13),'fir',Math.round(x*2309+d));
+      const trim=a.mat('gold');
+      trim.tube(0,.031,0,.133,.154,.086,'#87554e',10);
+      trim.tube(0,.113,0,.161,.162,.013,gold,10);
+      for(let j=0;j<16;j++){
+        const yaw=2.38*j,H=.243+.036*j,len=.272*(1.12-H);
+        const b=trim.local(len*cos(yaw),H,len*sin(yaw),yaw);
+        b.ell(0,0,0,.014,.019,.014,j%3?cream:petals,5,3);
+        if(j%4===0)b.glow(0,0,0,j%3?cream:petals,.13);
       }
     }
     // A pair of benches facing each other across the path.

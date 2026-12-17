@@ -674,47 +674,63 @@
     hairdo(h,t,wind,stride);
   }
 
-  // Faceted, independently flexing crystal vanes below two gilded spars.
+  // Two overlapping fans. Each vane has an arched spine, folded edges
+  // and an illuminated thread running from its root towards the tip.
   window.drawGlider=function drawGlider(g,t){
+    const frost=g.mat('ice'),frame=g.mat('gold');
+    const spars=[[.12,0],[.32,.187],[.61,.374],[.907,.48],[1.27,.524],[1.65,.59],[2.10,.784]];
+    const tips=[[.368,-.466],[.56,-.519],[.783,-.512],[1.024,-.417],
+      [1.28,-.324],[1.558,-.209],[1.81,-.047],[2.028,.162],[2.18,.374],[2.27,.621],[2.293,.914]];
     for(const s of both){
-      const beat=.145*sin(3.8*t);
-      const mount=(x,y,z)=>[s*x,1.352+y+x*beat,.128+z+.169*x];
-      const spars=[[.119,0],[.32,.187],[.61,.394],[.911,.493],[1.261,.516],[1.648,.588],[2.026,.734]];
-      for(let i=0;i<6;i++){
-        const a=spars[i],b=spars[i+1];
-        g.beam(mount(...a,0),mount(...b,0),.049,i===5 ? .012 : .044,'#215579',5,false);
-        g.quad(mount(...a,0),mount(...b,0),mount(b[0],b[1]-(i===5 ? .053 : .22),.021),
-          mount(a[0],a[1]-.22,.021),i%2?'!7be9ff':'!d4fbff');
-        g.beam(mount(...a,.041),mount(...b,.041),.02,i===5?0:.02,flax,4,false);
+      const mount=(x,y,z)=>[s*x,1.352+y+x*.129*sin(3.65*t-.32*x),.119+z+.169*x];
+      const rail=(u,h,z)=>{const [x,y]=curve(spars,u*6);return mount(x,y+h,z);};
+      let top,bead,base;
+      for(let i=0;i<=24;i++){
+        const f=i/24,a=rail(f,0,.079),b=rail(f,-.094*(1-f)-.034,.102),c=rail(f,-.197*(1-f)-.036,.077);
+        if(i){
+          frost.quad(top,a,b,bead,'#7beff4');frost.quad(bead,b,c,base,'#287db6');
+          frame.beam(top,a,.029-.012*f,i===24?.004:.028-.012*f,gilt,6,false);
+          frame.beam(base,c,.011,.011,flax,4,false);
+        }
+        if(i%4===2){
+          const P=rail(f,-.055,.126);
+          badge(frame,...P,.066,glint,gilt,4);
+          diamond(g,P[0],P[1],P[2]+.018,.017,.035,teal);
+        }
+        top=a;bead=b;base=c;
       }
-      // The outer vanes curl upwards and meet at the spar tips.
-      const tips=[[.39,-.448],[.584,-.456],[.812,-.407],[1.075,-.323],[1.33,-.238],
-        [1.593,-.117],[1.858,.072],[2.049,.284],[2.165,.543],[2.246,.875]];
-      for(let i=0;i<tips.length;i++){
-        const k=i/9,j=Math.min(4,Math.floor(k*5));
-        const [x,h]=between(spars[j],spars[j+1],k*5-j);
-        const [X,H]=tips[i];
-        const tip=mount(X,H+.026*sin(3.8*t-i*.26),.25-.184*k);
-        const left=mount(x-.066,h-.159,.048),right=mount(x+.333,h-.018,.023);
-        const ridge=mount(x+.098,h-.092,.103);
-        const a=mount((x+X)*.5-.032,(h+H)*.5-.142,.176-.102*k);
-        const b=mount((x+X)*.5+.17,(h+H)*.5-.029,.17-.116*k);
-        const spine=mount((x+X)*.5+.038,(h+H)*.5-.102,.215-.122*k);
-        const seed=mount(x,h,.01);
-        g.tri(seed,left,ridge,'!70bdec');
-        g.tri(seed,right,ridge,'!d3fcff');
-        g.quad(left,a,spine,ridge,'!81ceff');
-        g.quad(ridge,spine,b,right,'!b4f7ff');
-        g.tri(tip,a,spine,i%2?'!82e2ff':'!60c4f9');
-        g.tri(tip,b,spine,i%2?'!e0ffff':'!f7faff');
-        if(i%3===0)g.glow(...tip,'#5fffff',.19);
-      }
-      for(let i=1;i<7;i++){
-        const p=mount(...spars[i],i===6 ? .02 : .076);
-        badge(g,...p,i===2 ? .103 : .056,glint,gold,4);
-        diamond(g,p[0],p[1],p[2]+.016,.018,.034,ice);
+      for(let layer=0;layer<2;layer++){
+        for(let i=0;i<tips.length-layer;i++){
+          const k=i/10,root=curve(spars,k*5.02+.24*layer);
+          const x=root[0],h=root[1]-.052;
+          const [X,H]=tips[i],dx=X-x,dy=H-h;
+          const scale=layer?.577:1;
+          const len=Math.hypot(dx,dy)||1;
+          const n=layer?5:8;
+          let old;
+          for(let j=0;j<=n;j++){
+            const v=j/n,u=v*scale,bend=sin(PI*v),feather=sin(3.65*t-.42*i+v*.5);
+            const cx=x+u*dx-.038*bend,cy=h+u*dy-.076*bend+u*u*.033*feather;
+            const width=(layer?.104:.159)*(.71+.48*bend)*(1-v*v)+.001;
+            const at=(r,d)=>mount(cx-dy/len*width*r,cy+dx/len*width*r,
+              .04+.129*layer+.103*u+.045*bend+width*d-.04*r);
+            const row=[at(-1,-.174),at(-.21,.256),at(.21,.287),at(1,-.133)];
+            if(j){
+              const colors=layer?['#2767a5','#88dff6','#3c98c5']:['#4b9ddc','#b3faff','#8ce0ff'];
+              for(let k=0;k<3;k++)frost.quad(old[k],old[k+1],row[k+1],row[k],colors[k]);
+              g.quad(old[1],atRibbon(old),atRibbon(row),row[1],j===n?'!fbffff':layer?'!93e8f9':'!ecffff');
+            }
+            if(j===n){
+              const point=row[2];
+              if(!layer&&i%2===0)g.glow(...point,'#9affff',.192);
+              if(layer&&i%2===1)badge(frame,point[0],point[1],point[2]+.009,.039,flax,glint,4);
+            }
+            old=row;
+          }
+        }
       }
     }
+    function atRibbon(r){const p=between(r[1],r[2],.18);p[2]+=.003;return p;}
   };
 
   window.drawTraveler=function drawTraveler(g,phase,move,time,variant=0,soaring=false){
