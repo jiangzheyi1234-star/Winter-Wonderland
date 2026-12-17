@@ -152,14 +152,19 @@ async function verify(browser, mode) {
     assert.equal(await page.locator('#amount').innerText(),'8');
     assert.deepEqual(errors,[]);
     console.log('Verified holiday rewards, light replay and old save compatibility.');
+    await holiday.close();
+    // The software GL runner shares its worker pool among open tabs.
+    // Isolate each capture and wait for the game to commit its first frame.
     for(const [x,z,name] of [[8,-17,'lake'],[0,-60,'nave']]){
-      const mirror=await browser.newPage({viewport:{width:1100,height:700}});
+      console.log('Loading reflection scene',name);
+      const mirror=await browser.newPage({viewport:{width:840,height:504}});
+      mirror.setDefaultTimeout(60000);
       await mirror.addInitScript(([x,z])=>{
         localStorage.setItem('aurora.pals.journey.1',JSON.stringify({x,z,yaw:0}));
       },[x,z]);
       mirror.on('pageerror',e=>errors.push(e.message));
       mirror.on('console',msg=>{if(/GL_INVALID_|WebGL: INVALID_/i.test(msg.text()))errors.push(msg.text());});
-      await mirror.goto(base);
+      await mirror.goto(base,{waitUntil:'commit'});
       await mirror.waitForSelector('body[data-ready="yes"]');
       assert.equal(await mirror.locator('body').getAttribute('data-renderer'),'webgl2');
       await mirror.keyboard.press('q');
@@ -167,9 +172,9 @@ async function verify(browser, mode) {
       await mirror.screenshot({path:join(report,name+'.png')});
       assert.deepEqual(errors,[]);
       await mirror.close();
+      console.log('Verified reflection scene',name);
     }
     console.log('Verified the WebGL lake and hall reflection passes.');
-    await holiday.close();
     for(const path of ['storybook.html','village.html','castle/','realm/']){
       const res=await fetch(base+path);
       assert.equal(res.status,200);
