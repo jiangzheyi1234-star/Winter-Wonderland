@@ -23,4 +23,9 @@ assert(v.change(px,py,pz,'lamp'));assert.equal(createRealm().get(px,py,pz),'lamp
 assert(v.change(px,py,pz,'air'));assert.equal(v.changes.size,0);
 v.undo(m.intersects);assert.equal(v.get(px,py,pz),'lamp');
 v.undo(m.intersects);assert.equal(v.changes.size,0);
+// The grotto is outside the palace. Make sure the approach across the lake
+// stays passable without having to fly, jump, dig or place blocks.
+m.goHome();
+run(48,1);run(40);run(126,0,-1);run(40);run(142,1);run(40);run(214,0,-1);run(40);run(15,1);run(40);run(311,0,-1);run(50);
+at('cave');
 console.log('Walking, reachability, visibility, saved edits and undo passed.');

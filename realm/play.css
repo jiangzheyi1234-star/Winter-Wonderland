@@ -99,3 +99,10 @@ body.clean #game>:is(header,#compass,#waypoint,#notices,#aim,footer,#hand,#touch
   #notices{bottom:53%}#tips{min-height:14px;font-size:12px}footer{gap:6px}
 }
 @media(max-height:520px){header{top:8px}#compass{display:none}#waypoint{top:8px}#tips{display:none}#bar button{width:34px}#bar{gap:3px;padding:4px}#hand{width:31vh;bottom:-3vh}#notices{bottom:73px}#stick,#touch{transform:scale(.84);transform-origin:bottom left}#touch{transform:none}#stick,#touch button{bottom:24px}#touch #up{bottom:90px}#touch #down{bottom:140px}#touch #undo{bottom:124px}}
+@media(pointer:coarse) and (max-height:520px){
+  #hand{right:clamp(75px,14vw,140px);bottom:-5vh;width:min(24vw,39vh)}
+  #notices{bottom:57%}
+}
+@media(pointer:coarse) and (min-height:521px) and (max-width:680px){
+  #hand{right:5vw;bottom:calc(var(--safe) + 64px);width:min(35vw,27vh)}
+}

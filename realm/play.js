@@ -128,7 +128,7 @@
   }
   function tips(){
     const lines=mobile?['左侧移动','滑动环视',p.fly?'箭头升降':'羽翼飞行',selected?'点星星搭建':'点星星施法']:
-     [...(p.fly?['WASD 移动','空格/C 升降','F 步行']:['WASD 移动','拖动 环视','空格 跳跃','F 飞行']),
+     [...(p.fly?['WASD 移动','空格/C 升降','F 步行']:['WASD 移动','拖动 环视','L 锁定','空格 跳跃','F 飞行']),
       selected?'左键 拆除':'左键 施法','右键 搭建'];
     $('tips').innerHTML=lines.map(s=>'<span>'+(mobile?s:s.replace(/^(\S+) /,'<kbd>$1</kbd>'))+'</span>').join('');
   }
@@ -156,6 +156,16 @@
       b.onclick=()=>i===8?materials():select(i);bar.append(b);
     }
     select(selected,true);
+  }
+  function pick(){
+    const target=castRay();
+    if(!target){toast('请先瞄准附近的方块');return;}
+    const material=world.get(target.x,target.y,target.z);
+    const existing=slots.indexOf(material);
+    if(existing>0){select(existing);return;}
+    selected=selected||1;
+    slots[selected]=material;
+    buildBar();toast(names[material]);
   }
   function materials(){
     const replace=selected||1;
@@ -242,6 +252,19 @@
     if(document.pointerLockElement){document.exitPointerLock();return;}
     try{await game.requestPointerLock();}catch{toast('当前环境不支持锁定，可直接拖动环视');}
   }
+  async function fullscreen(){
+    if(panel.open)panel.close();
+    try {
+      if(document.fullscreenElement)await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    }catch{toast('当前浏览器不支持全屏，可试试隐藏界面');}
+  }
+  $('full').hidden=!document.fullscreenEnabled;
+  $('full').onclick=fullscreen;
+  document.addEventListener('fullscreenchange',()=>{
+    $('full').textContent=document.fullscreenElement?'退出全屏':'全屏';
+    size();
+  });
   const guide=()=>open('guide','探索指南');
   $('menu').onclick=guide;$('flight').onclick=fly;$('mapButton').onclick=map;
   $('music').onclick=music;$('undo').onclick=undo;$('engage').onclick=interact;
@@ -265,7 +288,7 @@
   function clearInput(){keys.clear();look.id=null;resetPad();actions.up=actions.down=false;stamp=performance.now();}
   function turn(x,y){p.yaw+=x;p.pitch=clamp(p.pitch-y,-1.54,1.54);}
   const commands={KeyF:fly,KeyH:guide,KeyM:map,KeyB:materials,KeyZ:undo,KeyN:music,
-    KeyR:home,KeyL:lock,KeyE:interact,KeyQ:()=>action('remove'),KeyG:()=>action('place')};
+    KeyP:fullscreen,KeyR:home,KeyL:lock,KeyE:interact,KeyQ:()=>action('remove'),KeyG:()=>action('place')};
   window.addEventListener('keydown',e=>{
     if(panel.open){
       if((e.code==='KeyM'&&!$('map').hidden)||(e.code==='KeyB'&&!$('materials').hidden)||(e.code==='KeyH'&&!$('guide').hidden))panel.close();
@@ -273,7 +296,7 @@
     }
     if(e.metaKey||e.altKey||e.ctrlKey)return;
     if(e.code==='Escape'){body.classList.remove('clean');clearInput();return;}
-    if(e.code==='Space'&&document.activeElement?.matches('button:focus-visible')&&!keys.size)return;
+    // Enter activates focused controls. Space is always reserved for jumping or flying.
     if(!/^(Key[WASDC]|Arrow|Shift|Control|Space|Digit[1-8])/.test(e.code)&&!commands[e.code])return;
     e.preventDefault();
     if(e.repeat)return;
@@ -296,6 +319,7 @@
     if(body.classList.contains('clean')){body.classList.remove('clean');return;}
     if(e.target.closest('button,#bar,#stick'))return;
     e.preventDefault();document.activeElement?.blur();
+    if(e.button===1){pick();return;}
     if(e.button===2){action('place');return;}
     if(e.button!==0)return;
     if(document.pointerLockElement){action(selected?'remove':'cast');return;}
