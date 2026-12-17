@@ -4,34 +4,49 @@ window.createTravelerControl = function createTravelerControl(env) {
   const {min,max,hypot,sin,cos,abs,atan2,exp,PI}=Math;
   const clamp=(x,a,b)=>max(a,min(b,x));
   const p={x:0,y:0,z:37,yaw:0,phase:0,move:0,speed:0,flying:false,grounded:true};
-  const rig={yaw:0,tilt:.286,distance:6.65};
+  const rig={yaw:0,tilt:.251,distance:5.82};
   const radius=.34, height=1.82;
   let vx=0,vy=0,vz=0,jumpHeld=false,grace=0,buffered=0;
   let arm=rig.distance,elapsed=0,lift=0;
   // The field's wall footprints handle the ground. These raised solids let
   // us walk under open roofs and land on them from above without tunneling.
-  const spires=[
-    [0,90.95,6.5,27.7,41.5],[7.75,84.7,2.62,21.62,31.8],
-    [15.9,80.3,3.86,20.1,32.4],[24.3,90,4.18,13.6,24.4],
-    [28.76,76.1,3.28,12.4,21.95],[8.02,52.45,2.93,16.17,25.17],
-    [16.45,52.33,3.80,12.47,21.93],[28.85,54.94,3.34,10.36,18.76]
-  ];
+  const spires=env.citadelSpires||[],arcs=env.citadelArcs||[];
   function overhead(x,z,r,lo,hi) {
     if (hi<3.7) return false;
     const a=abs(x),d=-z;
     if (a<34+r&&d>46-r&&d<99+r) {
-      if (a<8.66+r && d>47.62-r && d<85+r) {
-        const roof=d<51+r?18.66:16.48;
-        if (lo<roof && hi>(d<51+r?8.3:10.73)) return true;
+      if (a<8.66+r && d>47.34-r && d<85+r) {
+        const front=d<51.25+r,u=max(0,a-r);
+        const vault=16.31-4.99*(u/8.47)**2.07;
+        const roof=front?max(vault,23.49-11.68*(u/9.06)**.6135):vault;
+        const lintel=front?6.30+4.16*Math.sqrt(max(0,1-(a+r)/5.16)):10.73;
+        if (lo<roof && hi>lintel) return true;
         if (lo<11.6 && hi>5.93 && a<3.65+r && abs(d-65.8)<3.65+r) return true;
       }
-      if (lo<9.4&&hi>4.62&&abs(a-23.28)<4.77+r&&abs(d-53)<1+r) return true;
+      if (lo<8.52&&abs(a-23.28)<4.77+r&&abs(d-53)<1+r&&
+          hi>4.04+3.54*Math.sqrt(max(0,1-(abs(a-23.28)+r)/4.63))) return true;
+      if (lo<21.2&&hi>8.3) for(const arc of arcs) {
+        const dx=x-arc.x,dz=z-arc.z;
+        if (abs(dx*arc.v-dz*arc.u)>.38+r) continue;
+        const t=(dx*arc.u+dz*arc.v)/arc.len;
+        if (t<0||t>1) continue;
+        const curve=4*t*(1-t),bottom=arc.y+(arc.Y-arc.y)*t+arc.bend*curve;
+        if (hi>bottom&&lo<bottom+arc.w+.84*(1-curve)) return true;
+      }
+      // The widest section in contact with the traveller can be at the
+      // feet, the head, or at a projecting eave between them.
       if (hi>7.6) for (let i=0;i<spires.length;i++) {
-        const tower=spires[i],dx=a-tower[0],dz=d-tower[1];
-        if (abs(dx)>9 || abs(dz)>9 || lo>tower[4]) continue;
-        const t=clamp((lo-tower[3])/(tower[4]-tower[3]),0,1);
-        const reach=tower[2]*(hi>tower[3]-.8?1.22*(1-t):1.02)+r;
-        if (dx*dx+dz*dz<reach*reach) return true;
+        const tower=spires[i],dx=x-tower.x,dz=d-tower.d,dist2=dx*dx+dz*dz;
+        if (dist2>(tower.r*1.17+r)**2 || lo>=tower.tip || hi<tower.base) continue;
+        const profile=tower.profile;
+        for(let j=1;j<profile.length;j++) {
+          const p=profile[j-1],q=profile[j];
+          if (q[0]<lo) continue;
+          if (p[0]>hi) break;
+          const y=p[1]>q[1]?max(p[0],lo):min(q[0],hi);
+          const reach=p[1]+(q[1]-p[1])*(y-p[0])/(q[0]-p[0])+r;
+          if (dist2<reach*reach) return true;
+        }
       }
     }
     if (abs(x-20)<5.8+r && abs(z-58)<6.35+r && lo<10.6 && hi>(x<15.5+r?4.12:5.65)) return true;
@@ -66,7 +81,7 @@ window.createTravelerControl = function createTravelerControl(env) {
     return false;
   }
   function home() {
-    rig.yaw=0;rig.tilt=.286;rig.distance=6.65;p.yaw=0;
+    rig.yaw=0;rig.tilt=.251;rig.distance=5.82;p.yaw=0;
     return place(0,37);
   }
   function turn(dx,dy) {
@@ -74,7 +89,7 @@ window.createTravelerControl = function createTravelerControl(env) {
     if (Number.isFinite(dy)) rig.tilt=clamp(rig.tilt+dy,-.36,1.23);
   }
   function zoom(delta) {
-    if (Number.isFinite(delta)) rig.distance=clamp(rig.distance+delta,2.8,14);
+    if (Number.isFinite(delta)) rig.distance=clamp(rig.distance+delta,1.55,14);
   }
   function fly() {
     p.flying=!p.flying;
@@ -188,11 +203,14 @@ window.createTravelerControl = function createTravelerControl(env) {
   function camera(focal) {
     const yaw=rig.yaw,tilt=rig.tilt;
     const dx=-sin(yaw)*cos(tilt),dz=cos(yaw)*cos(tilt),dy=sin(tilt);
-    const pivot=p.y+1.08;
+    // Zoom deliberately towards the face, independent of wall avoidance.
+    const close=clamp((4.45-rig.distance)/2.9,0,1);
+    const portrait=close*close*(3-2*close);
+    const pivot=p.y+1.08+.29*portrait;
     const nominal=sweep(pivot,dx,dy,dz,rig.distance);
     // Raise the pivot smoothly above the hood if backed right up to a wall.
     // Base the lift on the original sweep so lifting cannot trigger a loop.
-    const target=clamp((2.55-nominal)/2.1,0,1);
+    const target=clamp((min(2.55,rig.distance)-nominal)/min(2.1,rig.distance),0,1);
     const gain=1-exp(-elapsed*10);
     lift=max(target,lift+(target-lift)*gain);
     if (abs(lift-target)<.0001) lift=target;
@@ -208,7 +226,7 @@ window.createTravelerControl = function createTravelerControl(env) {
     if (limit-arm<.0001) arm=limit;
     elapsed=0;
     return {x:p.x+arm*dx,y:base+arm*dy,z:p.z+arm*dz,
-      yaw,pitch:-tilt+.22-.15*lift,focal};
+      yaw,pitch:-tilt+.22-.15*lift-.182*portrait,focal};
   }
   home();
   return {p,rig,step,camera,turn,zoom,home,place,fly};

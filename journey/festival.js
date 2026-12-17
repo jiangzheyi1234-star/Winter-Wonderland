@@ -33,7 +33,7 @@
   };
   function snowman(g) {
     const white='#f0f8ff',ink='#251e3c';
-    g.ell(0,.46,0,.58,.54,.54,white,13,9);
+    g.mat('snow').ell(0,.46,0,.58,.54,.54,white,18,12);
     g.ell(0,1.05,0,.428,.39,.4,white,13,8);
     g.ell(0,1.52,0,.34,.33,.34,white,14,9);
     g.tube(0,1.685,0,.44,.44,.06,ink,13);
@@ -88,7 +88,7 @@
       const z=3+rand()*43,x=(i%2?1:-1)*(3.25+rand()*9);
       if(env.road(x,z)||env.lake(x,z)||hypot(x+7.55,z-18.6)<3.9)continue;
       const r=rand()*.62+.21;
-      small.ell(x,-.08,z,r,.1+r*.28,r*(1+rand()),i%2?'#e0edff':'#d7e7ff',7,4);
+      small.mat('snow').ell(x,-.08,z,r,.1+r*.28,r*(1+rand()),i%2?'#e0edff':'#d7e7ff',14,7);
     }
     for(let i=0;i<1350;i++){
       const s=rand()*.024+.012,x=(rand()-.5)*18,z=3+39*rand();

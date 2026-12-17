@@ -75,24 +75,86 @@ window.buildValley=function() {
   function lamp(x,z,h=3.1){
     const y=height(x,z),b=g.local(x,y,z);
     lanterns.push([x,z]);
-    b.tube(0,0,0,.29,.21,.48,'#303251',8);
-    b.tube(0,.45,0,.12,.076,h-.52,'#313355',8);
-    for(const y of [.43,.62,h-.67,h-.45])b.tube(0,y,0,.147,.14,.056,'#db9a42',8);
-    b.tube(0,.49,0,.24,.16,.09,'#eefaff',8);
-    b.tube(0,h-.35,0,.134,.33,.24,'#b6753a',8);
-    b.tube(0,h-.115,0,.24,.325,.63,'!ffdd74',6);
-    b.tube(0,h+.515,0,.45,.075,.35,'#283b60',6);
-    b.tube(0,h+.59,0,.404,.056,.33,'#f9feff',6);
-    b.ell(0,h+.954,0,.08,.14,.08,'#ffce70',6,4);
+    const metal=b.mat('gold'),snow=b.mat('snow'),fine=small.local(x,y+h,z).mat('gold');
+    const iron='#282741',blue='#424760',bronze='#af6333',gold='#ffbf56',rim='#ffdf90';
+    // Turn the foot, stem and flared crown from continuous profiles. The
+    // outside lip of each molding meets the next without hidden end caps.
+    function turn(mesh,offset,rings,n=6){
+      for(let i=1;i<rings.length;i++){
+        const [y0,r0]=rings[i-1],[y1,r1,c]=rings[i];
+        mesh.tube(0,offset+y0,0,r0,r1,y1-y0,c,n,0,false);
+      }
+    }
+    turn(metal,0,[
+      [0,.294],[.1,.29,iron],[.14,.266,gold],[.18,.223,blue],[.37,.178,iron],
+      [.435,.221,bronze],[.478,.22,gold],[.55,.133,blue],[.68,.1,iron],
+      [.72,.126,gold],[.753,.098,bronze],[h-.76,.069,iron],[h-.68,.132,blue],
+      [h-.64,.13,gold],[h-.54,.089,bronze],[h-.38,.118,iron]
+    ]);
+    turn(snow,0,[[.474,.217],[.504,.226,'#bdd7f7'],[.571,.132,'#f2fbff']]);
+    turn(metal,h,[
+      [-.38,.118],[-.306,.164,gold],[-.225,.276,iron],[-.167,.315,blue],
+      [-.135,.315,gold],[-.105,.212,bronze]
+    ],12);
+    // Amber rims frame a white-hot centre. Interpolating across bowed
+    // panes leaves a single continuous glow even at arm's length.
+    const panes=[[-.11,.211,[255,139,30]],[.032,.293,[255,205,78]],
+      [.276,.346,[255,248,174]],[.473,.314,[255,166,41]]];
+    const glass=b.mat('glow');
+    let last;
+    for(const [dy,r,c] of panes){
+      const ring=Array.from({length:12},(_,j)=>glass.p(r*cos(j*PI/6),h+dy,r*sin(j*PI/6)));
+      if(last)for(let j=0;j<12;j++){
+        const k=(j+1)%12,[low,v]=last;
+        glass.sink.add(low[j],ring[j],ring[k],v,c,c,glass.kind);
+        glass.sink.add(low[j],ring[k],low[k],v,c,v,glass.kind);
+      }
+      last=[ring,c];
+    }
     for(let j=0;j<6;j++){
-      const a=PI*j/3,u=cos(a),v=sin(a);
-      b.beam([u*.24,h-.13,v*.24],[u*.345,h+.55,v*.345],.027,.035,'#633e46',4,false);
+      const side=metal.local(0,h,0,j*PI/3);
+      for(let i=1;i<panes.length;i++){
+        const [a,u]=panes[i-1],[b,v]=panes[i];
+        side.beam([u,a,0],[v,b,0],i===1?.042:.021,i===3?.045:.021,iron,3,false);
+      }
+      const filigree=fine.local(0,0,0,j*PI/3);
+      for(const s of [-1,1]){
+        filigree.tri([.326,.306,0],[.337,.478,0],[.285,.478,s*.155],bronze);
+        filigree.tri([.304,.065,0],[.266,-.1,0],[.212,-.1,s*.102],gold);
+      }
+    }
+    turn(metal,h,[[.47,.302],[.496,.41,iron],[.533,.448,gold],[.573,.449,iron],[.624,.311,blue]],12);
+    turn(snow,h,[[.562,.44],[.602,.459,'#b9d5f7'],[.655,.415,'#effaff'],
+      [.722,.234,'#fcffff'],[.786,.145,'#edf8ff'],[.886,.082,'#e1f4ff']],12);
+    turn(metal,h,[[.874,.081],[.907,.09,bronze],[.942,.052,rim],[.995,.076,gold],[1.123,0,rim]]);
+    // Small curls and hanging crystal drops only draw in nearby chunks.
+    const curl=[[.086,-.658],[.184,-.612],[.308,-.46],[.408,-.387],
+      [.496,-.396],[.545,-.466],[.518,-.538],[.453,-.55],[.429,-.505],[.454,-.48]];
+    for(const s of [-1,1]){
+      for(let i=1;i<curl.length;i++){
+        const [a,u]=curl[i-1],[b,v]=curl[i];
+        fine.beam([s*a,u,0],[s*b,v,0],.042-i*.002,.04-i*.002,i<4?bronze:gold,3,false);
+      }
+      fine.beam([s*.49,-.54,0],[s*.49,-.634,0],.012,.009,gold,3,false);
+      fine.tube(s*.49,-.794,0,0,.057,.159,'#f14145',5,0,false);
+      fine.tube(s*.49,-.635,0,.057,0,.048,rim,5,0,false);
     }
     b.glow(0,h+.22,0,'#ff8d26',2.15);
     b.glow(0,h+.22,0,'#ffe476',.98);
     b.sink.lights.at(-1).twinkle=true;
     block(x,z,.18);walls.at(-1).h=h+1;
-    if(z>2&&z<60)holidayBow(b,0,h-.39,.13,1.12);
+    if(z>2&&z<60){
+      holidayBow(b.mat('fabric'),0,h-.4,.176,1.22);
+      const ribbon=fine.mat('fabric');
+      for(const s of [-1,1]){
+        const p=[.148*s,-.746,.195],q=[.268*s,-.776,.195];
+        const a=[.101*s,-.947,.228],b=[.207*s,-.947,.25],tip=[.188*s,-1.038,.239];
+        ribbon.quad(p,q,b,a,'#dc203d');
+        ribbon.tri(a,tip,[.117*s,-1.122,.219],'#b61930');
+        ribbon.tri(a,b,tip,'#ed2e46');
+        ribbon.tri(b,tip,[.23*s,-1.086,.252],'#f44943');
+      }
+    }
   }
   g.box(0,-.135,-18,7.7,.42,42,'#9cb6d3');
   for(let i=0;i<21;i++){
@@ -197,5 +259,5 @@ window.buildValley=function() {
     for(const ch of details)take(ch,38);
     return out.sort((a,b)=>a.depth-b.depth);
   }
-  return Object.assign(env,{visible,lights});
+  return Object.assign(env,{visible,lights,shadowCasters:chunks});
 };

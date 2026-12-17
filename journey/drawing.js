@@ -7,12 +7,52 @@
     const rgb=parseInt(c.slice(1),16), v=[rgb>>16,(rgb>>8)&255,rgb&255,c[0]==='!'];
     raw.set(c,v);return v;
   };
-  function colorize(c,dx,dy,dz){
-    const v=color(c);if(v[3])return v;
-    const f=1/(hypot(dx,dy,dz)||1),x=dx*f,y=dy*f,z=dz*f;
-    const light=max(0,-.61*x+.69*y+.39*z);
-    const l=.655+.094*y+.31*light;
-    return [v[0]*l+9*light,v[1]*(l+.032),v[2]*(l+.115)+21*(1-light)];
+  // A separate compact normal stream keeps positions usable for terrain baking.
+  const materials={plain:0,fabric:1,skin:2,hair:3,fur:4,gold:5,glass:6,ice:7,
+    pine:8,snow:9,stone:10,lake:11,wood:12,glow:13,paint:14};
+  // Weld coincident corners but retain creases. Two-sided ribbons can have
+  // opposite winding at a seam, so align each contribution to the first face.
+  const bins=new Int32Array(65536);
+  let owners=new Uint32Array(0),next,sums;
+  function smooth(d,s){
+    const n=d.length/6;
+    if(n>owners.length){
+      const size=Math.ceil(n/8192)*8192;
+      owners=new Uint32Array(size);next=new Int32Array(size);sums=new Float32Array(3*size);
+    }
+    bins.fill(0);
+    for(let i=0,j=0,k=0;i<n;i++,j+=6,k+=4){
+      const kind=s[k+3];if(kind>=13||kind===11)continue;
+      const x=d[j],y=d[j+1],z=d[j+2],nx=s[k],ny=s[k+1],nz=s[k+2];
+      const h=(Math.imul(Math.round(x*5000),73856093)^Math.imul(Math.round(y*5000),19349663)^Math.imul(Math.round(z*5000),83492791))&65535;
+      let r=bins[h]-1;
+      while(r>=0){
+        const b=r*4,a=r*6;
+        if(s[b+3]===kind&&abs(d[a]-x)<.00011&&abs(d[a+1]-y)<.00011&&abs(d[a+2]-z)<.00011){
+          const dot=nx*s[b]+ny*s[b+1]+nz*s[b+2];
+          if(abs(dot)>(kind===3||kind===4||kind===2?4850:8100)){
+            const sign=dot<0?-1:1;
+            sums[3*r]+=nx*sign;sums[3*r+1]+=ny*sign;sums[3*r+2]+=nz*sign;
+            break;
+          }
+        }
+        r=next[r];
+      }
+      if(r===-1){
+        r=i;next[i]=bins[h]-1;bins[h]=i+1;
+        sums[3*i]=nx;sums[3*i+1]=ny;sums[3*i+2]=nz;
+      }
+      owners[i]=r;
+    }
+    for(let i=0,k=0;i<n;i++,k+=4){
+      if(s[k+3]>=13||s[k+3]===11)continue;
+      const r=owners[i],b=r*4;
+      if(r===i){
+        const x=sums[i*3],y=sums[i*3+1],z=sums[i*3+2],f=127/(Math.sqrt(x*x+y*y+z*z)||1);
+        s[b]=Math.round(x*f);s[b+1]=Math.round(y*f);s[b+2]=Math.round(z*f);
+      }else{s[k]=s[b];s[k+1]=s[b+1];s[k+2]=s[b+2];}
+    }
+    return s;
   }
   const table=new Map();
   function circle(n,yaw) {
@@ -23,22 +63,25 @@
     return pts;
   }
   class Mesh {
-    constructor(sink,x=0,y=0,z=0,yaw=0,scale=1){
-      this.sink=sink;this.x=x;this.y=y;this.z=z;this.yaw=yaw;this.s=scale;
+    constructor(sink,x=0,y=0,z=0,yaw=0,scale=1,kind=0){
+      this.kind=kind;this.sink=sink;this.x=x;this.y=y;this.z=z;this.yaw=yaw;this.s=scale;
       this.a=cos(yaw)*scale;this.b=sin(yaw)*scale;
     }
     local(x,y,z,yaw=0,scale=1){
-      return new Mesh(this.sink,this.x+x*this.a-z*this.b,this.y+y*this.s,this.z+x*this.b+z*this.a,this.yaw+yaw,this.s*scale);
+      return new Mesh(this.sink,this.x+x*this.a-z*this.b,this.y+y*this.s,this.z+x*this.b+z*this.a,this.yaw+yaw,this.s*scale,this.kind);
+    }
+    mat(name){
+      return new Mesh(this.sink,this.x,this.y,this.z,this.yaw,this.s,materials[name]??0);
     }
     p(x,y,z){return [this.x+x*this.a-z*this.b,this.y+y*this.s,this.z+x*this.b+z*this.a];}
     glow(x,y,z,c,r){const p=this.p(x,y,z);this.sink.lights.push({x:p[0],y:p[1],z:p[2],c:'#'+c.slice(1),r:r*this.s});}
     face(a,b,c,d,col,hint){
       const m=b[0]-a[0],n=b[1]-a[1],k=b[2]-a[2],u=c[0]-a[0],v=c[1]-a[1],w=c[2]-a[2];
       let x=n*w-k*v,y=k*u-m*w,z=m*v-n*u;
-      if(hint?x*hint[0]+y*hint[1]+z*hint[2]<0:(y<-.00001||abs(y)<.00001&&z<0)){x=-x;y=-y;z=-z;}
-      const rgb=colorize(col,x,y,z);
-      this.sink.add(a,b,c,rgb);
-      if(d)this.sink.add(a,c,d,rgb);
+      if(hint&&x*hint[0]+y*hint[1]+z*hint[2]<0){x=-x;y=-y;z=-z;}
+      const rgb=color(col),tag=rgb[3]?13:this.kind;
+      this.sink.add(a,b,c,rgb,rgb,rgb,tag,x,y,z);
+      if(d)this.sink.add(a,c,d,rgb,rgb,rgb,tag,x,y,z);
     }
     tri(a,b,c,col){this.face(this.p(...a),this.p(...b),this.p(...c),null,col);}
     quad(a,b,c,d,col){this.face(this.p(...a),this.p(...b),this.p(...c),this.p(...d),col);}
@@ -110,10 +153,16 @@
   window.artist=function(staticMesh=false){
     const chunks=new Map(),lights=[];
     function batch(){
-      return {items:new Float32Array(staticMesh?2304:180000),count:0,minX:1e9,maxX:-1e9,minY:1e9,maxY:-1e9,minZ:1e9,maxZ:-1e9};
+      return {surface:new Int8Array(staticMesh?1536:120000),items:new Float32Array(staticMesh?2304:180000),count:0,minX:1e9,maxX:-1e9,minY:1e9,maxY:-1e9,minZ:1e9,maxZ:-1e9};
     }
     const live=staticMesh?null:batch();
-    const sink={lights,add(a,b,c,v,v1=v,v2=v){
+    const sink={lights,add(a,b,c,v,v1=v,v2=v,tag=14,x,y,z){
+      if(x===undefined){
+        const m=b[0]-a[0],n=b[1]-a[1],k=b[2]-a[2],u=c[0]-a[0],j=c[1]-a[1],w=c[2]-a[2];
+        x=n*w-k*j;y=k*u-m*w;z=m*j-n*u;
+      }
+      const f=127/(Math.sqrt(x*x+y*y+z*z)||1);
+      x=Math.round(x*f);y=Math.round(y*f);z=Math.round(z*f);
       let part=live;
       if(staticMesh){
         const key=Math.floor((a[0]+b[0]+c[0])/45)*1024+Math.floor((a[2]+b[2]+c[2])/45);
@@ -124,8 +173,12 @@
         part.minZ=min(part.minZ,a[2],b[2],c[2]);part.maxZ=max(part.maxZ,a[2],b[2],c[2]);
       }
       let data=part.items,i=part.count;
-      if(i+18>data.length){part.items=new Float32Array(data.length*2);part.items.set(data);data=part.items;}
+      if(i+18>data.length){part.items=new Float32Array(data.length*2);part.items.set(data);data=part.items;
+        const old=part.surface;part.surface=new Int8Array(old.length*2);part.surface.set(old);
+      }
+      const s=part.surface;let k=i/6*4;
       for(let p=0;p<3;p++){
+        s[k++]=x;s[k++]=y;s[k++]=z;s[k++]=tag;
         const point=p===0?a:p===1?b:c;
         data[i++]=point[0];data[i++]=point[1];data[i++]=point[2];const rgb=p===0?v:p===1?v1:v2;
         data[i++]=rgb[0];data[i++]=rgb[1];data[i++]=rgb[2];
@@ -137,8 +190,8 @@
     g.reset=()=>{live.count=0;lights.length=0;};
     g.build=()=>staticMesh?[...chunks.values()].map(p=>({
       x:(p.minX+p.maxX)/2,y:(p.minY+p.maxY)/2,z:(p.minZ+p.maxZ)/2,
-      r:hypot(p.minX-p.maxX,p.minY-p.maxY,p.minZ-p.maxZ)*.5,data:p.items.slice(0,p.count)
-    })):{data:live.items.subarray(0,live.count),dynamic:true};
+      r:hypot(p.minX-p.maxX,p.minY-p.maxY,p.minZ-p.maxZ)*.5,data:p.items.slice(0,p.count),surface:smooth(p.items.subarray(0,p.count),p.surface.slice(0,p.count/6*4))
+    })):{data:live.items.subarray(0,live.count),dynamic:true,surface:smooth(live.items.subarray(0,live.count),live.surface.subarray(0,live.count/6*4))};
     return g;
   };
 })();

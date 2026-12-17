@@ -39,7 +39,7 @@
       const violet=.526+.057*sin(4*a+.72)+.042*cos(10*a);
       const ink=.53+.28*cos(4*a+.92)+.12*sin(warp*20);
       const warmth=.52+.4*cos(3*a+.9)+.08*sin(11*a);
-      const moon=glow(min(abs(a-.209),tau+.209-a)*5.75);
+      const moon=glow(min(abs(a-.252),tau+.252-a)*5.75);
       // Cloud banks: irregular nested contours, a cool shadow, and thin
       // peach-coloured undersides catching the last light below the horizon.
       const twirl=a+.018*sin(18*a)+.006*sin(48*a);
@@ -83,7 +83,7 @@
     }
   }
   const sphere=(az,el)=>[sin(az)*cos(el),sin(el),cos(az)*cos(el)];
-  const moon=sphere(.192,.321),stars=[];
+  const moon=sphere(.252,.35),stars=[];
   for(let i=0;i<4200;i++){
     const a=rand()*tau;
     const t=i<3000?Math.asin(rand()):.72+.32*sin(2*a+.49)+.23*(rand()+rand()-1);

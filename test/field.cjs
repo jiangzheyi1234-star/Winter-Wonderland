@@ -29,7 +29,15 @@ function tick(input = {}) {
   field.tick(dt, time += dt);
   finite(p.x, p.y, p.z, p.yaw, buddy.x, buddy.y, buddy.z, buddy.angle);
 }
-function mesh(data) {
+const materials = new Set();
+function mesh({data,surface}) {
+  assert.ok(surface instanceof Int8Array);
+  assert.equal(surface.length, data.length/6*4);
+  for(let i=3;i<surface.length;i+=4) {
+    const m=surface[i];
+    assert.ok(m>=0&&m<=14, 'undeclared material');
+    materials.add(m);
+  }
   assert.ok(data.length > 0 && data.length % 18 === 0, 'expected whole XYZ/RGB triangles');
   assert.ok(data.every(Number.isFinite), 'model produced a non-finite vertex');
 }
@@ -37,7 +45,7 @@ function checkActors() {
   const a = artist(), cam = ctrl.camera(540);
   finite(cam.x, cam.y, cam.z, cam.pitch, cam.yaw, cam.focal);
   field.draw(a, cam, time);
-  mesh(a.build().data);
+  mesh(a.build());
   for (const l of a.lights) finite(l.x, l.y, l.z, l.r);
 }
 
@@ -58,7 +66,7 @@ for (let i = 0; i < 8; i++) {
   for (const chunk of env.visible(cam, 960, 540)) {
     if (seen.has(chunk.data)) continue;
     seen.add(chunk.data);
-    mesh(chunk.data);
+    mesh(chunk);
     finite(chunk.x, chunk.y, chunk.z, chunk.r);
   }
   ctrl.turn(Math.PI / 4, 0);
@@ -71,6 +79,23 @@ tick();
 assert.ok(ctrl.camera(540).z > initial.z, 'orbit arm did not extend');
 ctrl.home();
 checkActors();
+for(const m of [1,2,3,4,5,6,7,8,9,10,11,12,13])
+  assert.ok(materials.has(m), 'missing material '+m);
+const ball=artist();
+ball.mat('glass').local(1,3,-1).ell(0,0,0,1,1,1,'#ff1155',24,16);
+const {surface:normals, data:vertices}=ball.build();
+for(let i=0,j=0;i<normals.length;i+=4,j+=6){
+  const x=normals[i],y=normals[i+1],z=normals[i+2];
+  assert.equal(normals[i+3],6);
+  assert.ok(abs(hypot(x,y,z)-127)<1);
+  assert.ok((vertices[j]-1)*x+(vertices[j+1]-3)*y+(vertices[j+2]+1)*z>124);
+}
+ctrl.zoom(-20);
+ctrl.turn(Math.PI,0);
+const portrait=ctrl.camera(540);
+assert.ok(portrait.z < p.z && portrait.z > p.z-2 && portrait.y>1.35);
+ctrl.home();
+console.log('Verified material attributes, smooth normals and close orbit.');
 
 // Verify a live ecosystem without moving the player, including turns and idle animation.
 const wild = field.visible().map(a => ({a, x: a.x, z: a.z}));

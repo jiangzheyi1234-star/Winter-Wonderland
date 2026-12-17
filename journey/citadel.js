@@ -2,7 +2,9 @@
 // All openings at street level are physical, including the side cloisters.
 window.buildCitadel = function buildCitadel(g, env) {
   'use strict';
-  const { PI, cos, sin, max, min, abs } = Math;
+  const { PI, cos, sin, min, abs } = Math;
+  const mat=(a,finish)=>a.mat(finish);
+  const emissive=g.mat('glow').kind;
   const tau = PI * 2, both = [-1,1];
   const snow='#fffdf4', ivory='#cfe3ff', pearl='#a6bfea', shade='#7592be', ice='#84d8ff',
     slate='#4865aa', ink='#182051', blue='#234489', sea='#0954a2', teal='#239ec4',
@@ -25,12 +27,20 @@ window.buildCitadel = function buildCitadel(g, env) {
     env.wall(x,-d,w,l);
   }
   function lamp(a,x,y,z,r) {
-    a.tube(x,y-r*.8,z,r*.36,r,r*.8,gold,6,0,false);
-    a.tube(x,y,z,r,r,1.55*r,cream,6,0,false);
-    a.tube(x,y+1.55*r,z,1.19*r,0,r*1.35,blue,6);
+    a=mat(a,'gold');
+    const facets=r<.3?5:8;
+    a.tube(x,y-r*.8,z,r*.36,r,r*.8,gold,facets,0,false);
+    a.tube(x,y,z,r,r,1.55*r,cream,facets,0,false);
+    a.tube(x,y+1.55*r,z,1.19*r,.098*r,r*1.35,blue,facets);
+    a.tube(x,y+1.48*r,z,1.19*r,1.17*r,.12*r,gold,facets,0,false);
+    if(r>.3)for(let k=0;k<5;k++) {
+      const X=x+r*cos(k*tau/5),Z=z+r*sin(k*tau/5);
+      a.tube(X,y,Z,.057*r,.057*r,1.51*r,gold,4,0,false);
+    }
     a.glow(x,y+r*.74,z,'#ffb548',r*5.5);
   }
   function crystal(a,x,y,z,r,h,c=frost) {
+    a=mat(a,'glass');
     const edge=i=>[x+r*cos(tau*i/6),y,z+r*sin(tau*i/6)];
     for(let i=0;i<6;i++) {
       const p=edge(i),q=edge(i+1);
@@ -47,167 +57,267 @@ window.buildCitadel = function buildCitadel(g, env) {
     for(let i=0;i<pts.length;i++)
       a.tri(pts[(i+1)%pts.length],pts[i],[x,y,z+r*.11],i%2?c:shine);
   }
-  // A glass lancet has an inset, bright rim and two facets of honeyed light.
-  function lancet(a,x,y,z,w,h,c=light) {
-    const arch = (u,b,face,width,height,col) => {
-      const e=b+height-width*.84;
-      a.quad([u-width,b,face],[u+width,b,face],[u+width,e,face],[u-width,e,face],col);
-      a.tri([u-width,e,face],[u+width,e,face],[u,b+height,face],col);
+  // Rounded stained lancets. The shoulders turn gently at the impost and
+  // tighten into a point. The gilding follows that same curve all the way.
+  function lancet(a,x,y,z,w,h,c=light,rich=false) {
+    const cold=c===frost, line=cold?'#144786':'#8b3a22';
+    // Each window is a different room. The light behind the leadwork ranges
+    // from dim blue glass to the glow of candles and a roaring hearth.
+    const tone=.5+.5*sin(a.x*63.92+a.z*41.14+y*.79+a.yaw*11.15+x*7.67);
+    const dim=tone<.12&&!rich;
+    const edge=dim?[34,55,121]:cold?[41,156+44*tone,238]:[255,119+91*tone,28+52*tone];
+    const core=dim?[74,156,209]:cold?[182,250,255]:[255,213+42*tone,130+109*tone];
+    const glass=mat(a,'glass'),rim=mat(a,'gold'),deep=mat(a,'stone');
+    const shoulder=h-min(.48*h,.97*w), detail=rich?6:3;
+    const shape=[[-.5,0],[-.5,shoulder]];
+    for(let i=1;i<detail*2;i++){
+      const t=1-abs(i/detail-1),sign=i<detail?-1:1;
+      shape.push([sign*.5*(1-t*t),shoulder+(h-shoulder)*t]);
+    }
+    shape.push([.5,shoulder],[.5,0]);
+    const point=(i,k,d)=>{
+      const [u,v]=shape[i];
+      return [x+u*w*k,y+v+(v/h-.5)*w*(k-1),z+d];
     };
-    const cold=c===frost, t=w*.024, line=cold?'#28578c':'#9a4840';
-    arch(x,y-.12*w,z,w*.67,h+.27*w,ink);
-    if(h>4 || cos(a.yaw)>.3)arch(x,y-.065*w,z+.027,w*.568,h+.135*w,cold?ice:gold);
-    const paneEdge=(u,v)=>a.p(x+u*w,y+v,z+.052);
-    const peak=h-w*.42;
-    const outline=[paneEdge(-.5,0),paneEdge(.5,0),paneEdge(.5,peak),paneEdge(0,h),paneEdge(-.5,peak)];
-    const middle=paneEdge(0,h*.45),edge=cold?[59,204,255]:[255,147,47],core=cold?[235,255,255]:[255,251,215];
-    for(let j=0;j<5;j++)a.sink.add(outline[j],outline[(j+1)%5],middle,edge,edge,core);
-    // The central pane is bright even on the flat-shaded software renderer.
-    arch(x,y+.03*w,z+.073,w*.344,h*.875,cold?'!c6fffa':'!fff8ac');
-    const pane=(u,v,l,r)=>a.quad([x+u,y+l,z+.095],[x+v,y+l,z+.095],[x+v,y+r,z+.095],[x+u,y+r,z+.095],line);
-    pane(-t,t,-.03*w,h*.68);
-    pane(-.51*w,.51*w,h*.37-t,h*.37+t);
-    if(h>3.5) for(const s of both){
-      a.quad([x,y+.68*h,z+.096],[x+.43*w*s,y+.825*h,z+.096],
-        [x+.43*w*s,y+.825*h+t*2,z+.096],[x,y+.68*h+t*2,z+.096],line);
+    const lead=glass.p(x,y+h*.47,z+.06);
+    for(let j=0;j<shape.length;j++) {
+      const k=(j+1)%shape.length;
+      const p=point(j,1,.06),q=point(k,1,.06);
+      deep.quad(point(j,1.31,0),point(k,1.31,0),point(k,1.14,.09),point(j,1.14,.09),j%2?ink:blue);
+      rim.quad(point(j,1.14,.09),point(k,1.14,.09),q,p,cold?ice:gold);
+      glass.sink.add(glass.p(...p),glass.p(...q),lead,edge,edge,core,dim?glass.kind:emissive);
+      if(rich)deep.quad(point(j,1.44,.025),point(k,1.44,.025),point(k,1.31,0),point(j,1.31,0),ivory);
     }
-    if(h>3.5 && (cos(a.yaw)>.13||h>4))a.glow(x,y+.55*h,z+.137,cold?'#47ccff':'#ff993a',min(w*1.2,h*.55));
-    if(h>4.25){
-      star(a,x,y+.37*h,z+.108,w*.268,cold?frost:light,4);
-      ringXY(a,x,y+.37*h,z+.107,w*.215,.034,gold,10);
+    const bar=(x1,y1,x2,y2,r=.021)=>{
+      const shift=abs(x1-x2)<abs(y1-y2);
+      const dx=shift?w*r:0,dy=shift?0:w*r;
+      const p=(X,Y,k)=>[x+X*w+k*dx,y+Y+k*dy,z+.089];
+      deep.quad(p(x1,y1,-1),p(x2,y2,-1),p(x2,y2,1),p(x1,y1,1),line);
+    };
+    bar(0,0,0,shoulder);bar(-.49,h*.36,.49,h*.36);
+    for(const s of both)bar(0,shoulder,.368*s,shoulder+(h-shoulder)*.49);
+    if(rich) {
+      const Y=y+shoulder+.22*(h-shoulder);
+      ringXY(rim,x,Y,z+.116,.209*w,.036*w,gold,16);
+      star(glass,x,Y,z+.13,w*.17,cold?frost:cream,4);
+      for(const s of both)bar(.26*s,0,.26*s,shoulder,.013);
+      bar(-.48,h*.145,.48,h*.145,.015);
+      deep.box(x,y-.09*w,z+.02,w*1.52,.105*w,.36,ivory);
     }
+    if(!dim&&h>3.5&&(cos(a.yaw)>.13||rich))a.glow(x,y+.5*h,z+.167,cold?'#47ccff':'#ff993a',min(w*1.3,h*.53));
   }
+  // Winter standards curl in folds; two gold threads follow the hems.
   function pennant(x,y,d,len,s) {
-    const k=len/3.6;
-    const point=(u,v,w)=>[x+s*u*k,y+v*k,-d+w*k];
-    g.tube(x,y-1.6*k,-d,.078,.048,1.96*k,gold,5,0,false);
-    g.quad(point(0,-1.18,0),point(1.55,-1.45,.42),point(1.55,-.08,.42),point(0,0,0),ruby);
-    g.quad(point(1.55,-1.45,.42),point(2.42,-1.03,-.18),point(2.42,.21,-.18),point(1.55,-.08,.42),coral);
-    g.tri(point(2.42,.21,-.18),point(3.6,-.12,-.06),point(2.42,-.65,-.18),ruby);
-    g.tri(point(2.42,-.54,-.18),point(3.32,-1.2,-.04),point(2.42,-1.03,-.18),ruby);
-    crystal(g,x,y+.39*k,-d,.14*k,.63*k,light);
+    const k=len/4.2;
+    const cloth=mat(g,'fabric'),pole=mat(g,'gold');
+    const p=(u,v)=>[x+s*u*len,y+(v-.42*sin(PI*u*1.65)-.13*u)*k,-d+.4*sin(u*2.6*PI)*k];
+    pole.tube(x,y-2*k,-d,.068,.039,2.34*k,gold,8,0,false);
+    for(let i=0;i<9;i++) {
+      const a=i/9,b=(i+1)/9;
+      const clothBand=(u,v,c)=>cloth.quad(p(a,u),p(b,u),p(b,v),p(a,v),c);
+      clothBand(-1.13,0,ruby);clothBand(-.074,0,sun);clothBand(-1.14,-1.05,gold);
+    }
+    cloth.tri(p(.98,0),p(.98,-.91),p(1.41,.25),ruby);
+    cloth.tri(p(.98,-.68),p(.98,-1.13),p(1.31,-1.14),ruby);
+    crystal(g,x,y+.39*k,-d,.16*k,.69*k,light);
   }
-  // Polygonal towers taper in three stages. Staggering the roof line leaves
-  // space between the spires from the southern approach.
-  function tower(x,d,r,eave,tip,flag=0,main=false) {
-    const n=main?12:8, yaw=PI/n, wallFace=cos(yaw);
-    const ring=(y,R,S,h,c)=>g.tube(x,y,-d,r*R,r*S,h,c,n,yaw,false);
-    const wallY=eave*.49;
+  // Turn a moulding profile about a vertical axis. Each knot specifies the
+  // end of a bevel and its material. R is the radius at the spring line.
+  function turn(a,R,n,profile,yaw=0) {
+    for(let j=1;j<profile.length;j++){
+      const [y,r]=profile[j-1],[Y,R1,col,m]=profile[j];
+      mat(a,m||'stone').tube(0,y,0,r*R,R1*R,Y-y,col,n,yaw,false);
+    }
+  }
+  const sapphire=['#173e84','#255dcc','#238fc3','#2cbbdd','#61e0f3','#acfbff'];
+  const lapis=['#29216e','#343fad','#2958b4','#2780ce','#32b8e7','#71e8fb'];
+  // Geometry and flight collisions share a curved roof profile.
+  const levels=[[0,1.06],[.025,1.125],[.054,1.045],[.098,.915],[.165,.76],
+      [.25,.611],[.35,.481],[.471,.363],[.595,.257],[.735,.166],[.863,.089],[1,.014]];
+  env.citadelSpires=[];
+  function spire(a,r,h,n,tint,royal) {
+    const cap=mat(a,'ice'),bands=mat(a,'gold'),rim=mat(a,'snow');
+    const ring=(i,j,k=0)=>{
+      const [v,w]=levels[j],ang=PI*2*i/n;
+      const radius=r*w*(i%3===0?1.03:.977)+k;
+      return [sin(ang)*radius,h*v,cos(ang)*radius];
+    };
+    for(let i=0;i<n;i++){
+      for(let j=0;j<levels.length-1;j++) {
+        const a=ring(i,j),b=ring(i+1,j),c=ring(i+1,j+1),d=ring(i,j+1);
+        const glass=tint[min(5,Math.floor((j+(i%3===1?2:0))*.46))];
+        if(j===0)bands.quad(a,b,c,d,gold);
+        else if(j===1)rim.quad(a,b,c,d,snow);
+        else cap.quad(a,b,c,d,glass);
+        if(i%3===0&&j>1&&j<9) {
+          const edge=(l,sign)=>{
+            const p=ring(i,l,.014),q=ring(i+sign,l,.014);
+            const t=min(.4,(royal?.055:.043)/(r*levels[l][1]*sin(tau/n)));
+            return p.map((v,k)=>v+(q[k]-v)*t);
+          };
+          bands.quad(edge(j,-1),edge(j,1),edge(j+1,1),edge(j+1,-1),i%2?ice:sun);
+        }
+      }
+      if(i%3===0) {
+        const u=ring(i,1),v=ring(i-1,1),w=ring(i+1,1),q=ring(i,3,.026);
+        const below=[u[0],-r*(.31+.15*sin(13*i)),u[2]];
+        rim.tri(u,v,q,snow);rim.tri(w,u,q,snow);
+        cap.tri([u[0]-.11,u[1],u[2]],below,[u[0],u[1],u[2]+.18],frost);
+        cap.tri([u[0]+.11,u[1],u[2]],below,[u[0],u[1],u[2]+.18],ice);
+      }
+    }
+    for(const [L,k] of [[6,.493],[9,.174]]){
+      const y=levels[L][0]*h;
+      bands.tube(0,y,0,r*k,r*k*.946,.133,sun,n,0,false);
+    }
+    bands.tube(0,h*.862,0,.092*r,.011,h*.146,gold,10,0,false);
+    crystal(a,0,h+.04,0,.135,.597,light);
+  }
+  function needle(x,d,r,y,h) {
+    const a=g.local(x,y,-d);
+    const profile=[[0,1],[.31*h,.79,pearl],[.37*h,.74,ivory],[.403*h,1.12,gold,'gold'],
+      [.438*h,1.15,snow,'snow'],[.504*h,.685,sea,'ice'],[.624*h,.38,teal,'ice'],
+      [.787*h,.198,ice,'ice'],[h,.001,gold,'gold']];
+    turn(a,r,8,profile);
+    env.citadelSpires.push({x,d,r,base:y,tip:y+h,profile:profile.map(([a,b])=>[y+a,r*b])});
+    for(let i=0;i<5;i++){
+      const m=a.local(0,0,0,tau*i/5);
+      m.tri([-.19*r,h*.15,r*.92],[.19*r,h*.15,r*.92],[0,h*.34,.773*r],cream);
+    }
+    crystal(g,x,y+h+.12,-d,.092*r,.41,light);
+  }
+  function tower(x,d,r,eave,tip,flag=0,royal=false) {
+    // Slender castellated shafts carry a softly flaring corbel and a smaller,
+    // recessed upper gallery. The centre lantern is visible above the nave.
+    const bays=royal?12:d>74?6:8,n=bays*3,a=g.local(x,0,-d);
+    const band=eave*(royal?.585:.474),shift=PI/n,rb=royal?.79:.896;
     env.block(x,-d,r*.98);
-    g.disc(x,.105,-d,r*1.23,r*1.23,'#8598c9',n,yaw);
-    ring(.01,1.09,1.06,.84,blue);
-    ring(.85,1.06,1,.39,ice);
-    ring(1.24,1,1,wallY-1.24,pearl);
-    ring(wallY,1,1.047,.21,slate);
-    ring(wallY+.21,1.047,1,.17,sun);
-    ring(wallY+.38,1,1,eave-wallY-1.61,ivory);
-    ring(eave-1.23,1,1.095,.71,shade);
-    ring(eave-.52,1.095,1.095,.29,ink);
-    ring(eave-.23,1.095,1.22,.23,gold);
-    for(let i=0;i<n;i++) {
-      const y0=i*tau/n;
-      const a=g.local(x,0,-d,y0);
-      const face=r*wallFace+.044;
-      const windowW=2*r*sin(yaw)*.53;
-      const high=min(eave-wallY-2.2,main?5.1:3.7);
-      lancet(a,0,eave-1.72-high,face,windowW,high,i%4===2?frost:light);
-      if(eave>17.9)lancet(a,0,wallY+.82,face,windowW*.74,min(eave-2.86-high-wallY-1.1,3.91),i%2?light:frost);
-      if(eave>12.2||i%2===0)lancet(a,0,2.03,face,windowW*.85,min(3.9,wallY-2.6),i%3?light:frost);
-      if(main||r>3.2) {
-        const xx=r*sin(yaw);
-        a.tri([-xx,wallY+.4,face],[-xx*.66,wallY+.4,face],[-xx,eave-1.16,face],shade);
-        a.tri([xx*.66,wallY+.4,face],[xx,wallY+.4,face],[xx,eave-1.16,face],shade);
-        a.tri([-xx*.5,eave-.12,face*1.19],[xx*.5,eave-.12,face*1.19],[0,eave-.98,face*1.095],sun);
+    const start=royal?eave+9.3:eave;
+    const profile=[[0,r],[band,r],[band+.78,rb*r],[eave-1.26,rb*r],[eave-.38,1.112*r]];
+    if(royal)profile.push([eave+.83,1.15*r],[eave+2.8,.616*r],[eave+8.7,.612*r]);
+    for(const [v,w] of levels)profile.push([start+v*(tip-start),w*r*1.03*(royal?.678:1)]);
+    env.citadelSpires.push({x,d,r,base:0,tip,profile});
+    a.disc(0,.067,0,1.092*r,1.092*r,'#8598c9',n,shift);
+    turn(a,r,n,[[.01,1.03],[.26,1.04,ink],[.54,1.015,blue],[.71,1,ice,'ice'],[.84,1,gold,'gold'],
+      [1.24,.973,shade],[band-.42,.973,pearl],[band-.28,1.016,blue],[band-.12,1.021,gold,'gold'],
+      [band+.21,.988,snow,'snow'],[band+.63,rb,blue],[eave-1.81,rb,ivory],[eave-1.14,rb+.035,pearl],
+      [eave-.601,1.067,shade],[eave-.36,1.098,ink],[eave-.226,1.111,gold,'gold'],
+      [eave-.115,1.098,teal,'ice'],[eave,1.12,ivory]],shift);
+    const upperH=eave-band-2.29,lowerH=band-1.96;
+    for(let i=0;i<bays;i++){
+      const bay=a.local(0,0,0,tau*i/bays);
+      const rib=mat(a.local(0,0,0,tau*(i+.5)/bays),'ice');
+      const w=2*r*sin(PI/bays)*.475;
+      const face=rb*r+.025;
+      lancet(bay,0,band+.81,face,w,upperH,(i+Math.floor(d))%3===0?frost:light,royal||d<58&&cos(bay.yaw)>.38);
+      if(!royal||i>=3&&i<=9)lancet(bay,0,1.44,r*.973+.025,w*1.19,lowerH,i%3?light:frost,d<58&&cos(bay.yaw)>.38);
+      // Faceted ice fillets and vertical gilded arrises between windows.
+      const spline=[[.18,1.02,.21],[1.7,.99,.153],[band-.38,.987,.14],[band+.28,1.03,.172],
+        [band+1.1,rb+.023,.126],[eave-1.56,rb+.027,.12],[eave,1.139,.24]];
+      for(let k=1;k<spline.length;k++){
+        const [y,z,t]=spline[k-1],[Y,Z,T]=spline[k];
+        for(const s of both)rib.quad([s*t,y,z*r-.12],[0,y,z*r+.16],[0,Y,Z*r+.16],[s*T,Y,Z*r-.12],s>0?ice:ivory);
+        rib.quad([-.032,y,z*r+.17],[.032,y,z*r+.17],[.032,Y,Z*r+.17],[-.032,Y,Z*r+.17],gold);
+      }
+      if(i%2===0||royal){
+        const y=eave-.14,z=r*1.135;
+        rib.tri([-.31,y,z],[.31,y,z],[0,y+r*.79,z-.24],ice);
+        rib.tri([-.14,y,z+.04],[.14,y,z+.04],[0,y+r*.79,z-.24],sun);
+        crystal(rib,0,y-.23,z,.107,.52,cream);
       }
     }
-    const h=tip-eave;
-    ring(eave,1.22,.88,h*.16,ink);
-    ring(eave+h*.16,.88,.69,h*.2,sea);
-    ring(eave+h*.36,.69,.54,h*.19,teal);
-    ring(eave+h*.55,.54,.51,h*.028,sun);
-    ring(eave+h*.578,.51,.165,h*.264,sea);
-    ring(eave+h*.842,.165,0,h*.158,gold);
-    ring(eave+h*.31,.751,.713,h*.036,sun);
-    ring(eave+h*.79,.239,.195,h*.036,frost);
-    for(let i=0;i<n;i++) {
-      const a=g.local(x,eave,-d,tau*i/n);
-      const b=r*sin(yaw),f=r*wallFace;
-      // Snow scallops and slim gilded ridges sit on the curved-in roof.
-      a.tri([-b*1.2,.01,1.22*f+.04],[b*1.2,.01,1.22*f+.04],[0,h*.145,.94*f+.04],snow);
-      a.tri([-b*.5,h*.605,.48*f+.04],[b*.5,h*.605,.48*f+.04],[0,h*.373,.68*f+.04],ivory);
-      a.tri([-b*.32,h*.56,.53*f+.05],[b*.32,h*.56,.53*f+.05],[0,h*.82,.213*f+.07],frost);
-      // Luminous pitched ribs and small ridgeline dormers.
-      const edge=(r,y,e=0)=>[b*r+e,h*y,f*r+.052];
-      for(const [s,u,t,v] of [[1.22,0,.88,.16],[.88,.16,.69,.36],[.69,.36,.54,.55]]) {
-        a.quad(edge(s,u),edge(t,v),edge(t,v,-.116),edge(s,u,-.116),sun);
+    if(royal) {
+      turn(a,r,36,[[eave,1.13],[eave+.6,1.15,sea,'ice'],[eave+.83,1.126,snow,'snow'],[eave+2.8,.616,blue,'ice'],
+        [eave+3.1,.58,sun,'gold'],[eave+8.7,.58,ink],[eave+9.3,.71,gold,'gold']]);
+      for(let i=0;i<12;i++){
+        const b=a.local(0,eave,0,tau*i/12);
+        lancet(b,0,3.43,.582*r,1.14,5.17,i%2?light:frost,true);
+        b.beam([.974,2.63,r*.63],[.91,9.32,r*.583],.151,.093,ivory,5,false);
+        b.beam([.939,2.63,r*.65],[.94,8.99,r*.599],.06,.041,gold,4,false);
+        if(i%2===0){
+          const [X,,Z]=b.p(0,0,r*.951);
+          needle(X,-Z,.85,eave+.67,9.7);
+        }
       }
-      for(const k of [-1,0,1]){
-        const xx=.74*b*k,L=(k===0?.92:1.44)*(.8+.2*cos(i*5+k));
-        const p=(j,y=0)=>[xx+j,y,1.22*f+.05];
-        a.tri(p(-.15),p(.15),p(0,-L),ice);
-        a.tri(p(-.15),[xx,0,1.22*f+.16],p(0,-L),shine);
-      }
-      if(main||i%2===0) {
-        const p=(k,y,z)=>[b*k,h*y,f*z+.08];
-        a.quad(p(-.38,.135,.982),p(.38,.135,.982),p(.38,.22,.963),p(-.38,.22,.963),blue);
-        a.tri(p(-.46,.22,.98),p(.46,.22,.98),p(0,.299,.859),snow);
-        a.quad(p(-.23,.141,.99),p(.23,.141,.99),p(.22,.216,.973),p(-.22,.216,.973),cream);
-        a.tri(p(-.22,.216,.973),p(.22,.216,.973),p(0,.25,.96),cream);
-      }
-    }
-    if(main) {
-      const crown=g.local(x,tip+2.1,-d);
-      ringXY(crown,0,0,0,2.01,.13,sun);
-      star(crown,0,0,.04,3.35,light);
+      spire(a.local(0,eave+9.3,0),r*.678,tip-eave-9.3,36,sapphire,true);
+      const crown=g.local(x,tip+2.47,-d);
+      ringXY(crown,0,0,0,2.19,.111,sun,52);
+      ringXY(crown,0,0,0,2.01,.075,cream,48);
+      star(crown,0,0,.04,3.77,cream);
+      star(crown,0,0,.47,2.11,shine);
+      pulse(crown,0,0,.84,3.5,'#fff6ad');
       star(crown.local(0,0,0,PI/2),0,0,0,2.69,cream);
       for(let j=0;j<8;j++){
         const a=tau*(j+.5)/8;
         crystal(crown,2.27*cos(a),2.27*sin(a),0,.145,.54,cream);
       }
-      pulse(crown,0,0,.38,6.1);
-    } else if(flag)pennant(x,tip+.84,d,3.35,flag);
-    else crystal(g,x,tip+.12,-d,.18,.81);
-  }
-  function needle(x,d,r,y,h) {
-    g.tube(x,y,-d,r,r*.76,h*.5,ivory,6,0,false);
-    g.tube(x,y+h*.5,-d,r*.76,r*1.11,h*.04,gold,6,0,false);
-    g.tube(x,y+h*.54,-d,r*1.11,r*.21,h*.39,sea,6,0,false);
-    g.tube(x,y+h*.93,-d,r*.21,0,h*.07,sun,6,0,false);
-    g.tube(x,y+h*.56,-d,r*1.123,r*.96,h*.045,snow,6,0,false);
-    g.tube(x,y+h*.76,-d,r*.657,r*.53,h*.041,sun,6,0,false);
-    crystal(g,x,y+h+.13,-d,.14,.63,light);
+      pulse(crown,0,0,.38,7.8);
+    }else{
+      spire(a.local(0,eave,0),r,tip-eave,n,(x>0)===(d<62)?sapphire:lapis,false);
+      if(flag)pennant(x,tip+1.27,d,3.58,flag);
+    }
   }
   function pier(x,d,r,h) {
     env.block(x,-d,r*1.29);
-    g.disc(x,.111,-d,r*1.71,r*1.71,slate,8);
-    const part=(base,rb,rt,l,c)=>g.tube(x,base,-d,r*rb,r*rt,l,c,8,PI/8,false);
-    part(.04,1.28,1.28,.55,ink);
-    part(.59,1.28,.88,.36,slate);
-    part(.95,.88,.88,.15,gold);
-    part(1.1,.88,.74,h-2.56,ivory);
-    part(h-1.46,.74,.86,.22,teal);
-    part(h-1.24,.86,1.29,.64,shade);
-    part(h-.6,1.29,1.31,.22,gold);
-    part(h-.38,1.31,1.52,.38,ivory);
+    g.disc(x,.111,-d,r*1.71,r*1.71,slate,16);
+    const a=g.local(x,0,-d);
+    turn(a,r,12,[[.04,1.28],[.21,1.28,slate],[.33,1.19,ink],[.51,1.14,gold,'gold'],
+      [.81,.872,blue,'ice'],[.945,.961,snow],[1.078,.926,gold,'gold'],[1.24,.887,ice,'ice'],
+      [h-1.215,.737,ivory],[h-1.08,.85,teal,'ice'],[h-.908,.79,pearl],[h-.58,1.13,ivory],
+      [h-.437,1.322,ice,'ice'],[h-.318,1.33,gold,'gold'],[h-.118,1.49,shade],[h,1.50,ivory]]);
+    a.disc(0,h,0,1.5*r,1.5*r,pearl,16);
   }
-  // Both the soffit and archivolts of each arcade are visible when passing
-  // underneath. The two ends rest on the neighbouring pillars.
+  // The underside is modelled as a real arch. Vault ribs step out toward
+  // the light, with a narrow brass fillet following each reveal.
   function arch(a,w,depth,spring,peak,top,trim=gold) {
-    const r=w/2, l=depth/2;
-    const curve=[[-1,0],[-.87,.35],[-.61,.67],[0,1],[.61,.67],[.87,.35],[1,0]]
-      .map(([k,t])=>[k*r,spring+t*(peak-spring)]);
-    for(let j=1;j<curve.length;j++) {
-      const [x,y]=curve[j-1],[u,v]=curve[j];
-      a.quad([x,y,-l],[u,v,-l],[u,v,l],[x,y,l],blue);
+    const r=w/2,l=depth/2,n=w>10?13:7;
+    const sill=mat(a,'stone'),rim=mat(a,'gold'),cold=mat(a,'ice');
+    const point=(j,x,y,z)=>{
+      const t=1-abs(j/n-1);
+      return [(j<=n?1:-1)*(r+x)*(1-t*t),spring+(peak-spring+y)*t,z];
+    };
+    for(let j=0;j<2*n;j++) {
+      const p=point(j,0,0,-l),q=point(j+1,0,0,-l);
+      cold.quad(p,q,point(j+1,0,0,l),point(j,0,0,l),ink);
       for(const s of both) {
-        const z=s*l, edge=s*(l+.04);
-        a.quad([x,y,z],[u,v,z],[u,top,z],[x,top,z],pearl);
-        a.quad([x,y,edge],[u,v,edge],[u,v+.23,edge],[x,y+.23,edge],trim);
+        const z=s*l;
+        const band=(m,r1,y1,d1,r2,y2,d2,c)=>m.quad(
+          point(j,r1,y1,z+d1*s),point(j+1,r1,y1,z+d1*s),
+          point(j+1,r2,y2,z+d2*s),point(j,r2,y2,z+d2*s),c);
+        sill.quad(point(j,0,0,z),point(j+1,0,0,z),[q[0],top,z],[p[0],top,z],pearl);
+        band(rim,-.035,-.066,.07,.124,.104,.18,trim);
+        band(cold,.124,.104,.18,.234,.208,.115,sea);
+        band(sill,.234,.208,.115,.49,.422,.24,ivory);
+        if(w>8){
+          band(rim,.49,.422,.24,.555,.483,.216,sun);
+          band(cold,.555,.483,.216,.678,.594,.091,teal);
+        }
       }
     }
-    a.box(0,top+.075,0,w,.15,depth+.2,ivory);
+    sill.box(0,top+.074,0,w,.15,depth+.2,ivory);
+  }
+  // A bridge of blue ice carries the thinner upper tracery above the garden
+  // gates. Its central span remains completely open to frame the mountains.
+  env.citadelArcs=[];
+  function buttress(a,len,y,Y,bend,w) {
+    env.citadelArcs.push({x:a.x,z:a.z,u:cos(a.yaw),v:sin(a.yaw),len,y,Y,bend,w});
+    const stone=mat(a,'stone'),crust=mat(a,'snow'),trim=mat(a,'gold'),frosted=mat(a,'ice');
+    const p=(k,j,z)=>{
+      const t=k/14,v=4*t*(1-t),base=y+(Y-y)*t+bend*v;
+      return [t*len,base+j*(w+.84*(1-v)),z];
+    };
+    for(let i=0;i<14;i++){
+      crust.quad(p(i,1,-.381),p(i,1,.381),p(i+1,1,.381),p(i+1,1,-.381),snow);
+      frosted.quad(p(i,0,-.287),p(i,0,.287),p(i+1,0,.287),p(i+1,0,-.287),sea);
+      for(const s of both){
+        const u=.29*s,v=.383*s;
+        stone.quad(p(i,0,u),p(i+1,0,u),p(i+1,1,v),p(i,1,v),ivory);
+        trim.quad(p(i,.15,u*1.16),p(i+1,.15,u*1.16),p(i+1,.29,u*1.16),p(i,.29,u*1.16),gold);
+      }
+    }
   }
   function banner(a,x,y,z,h,w) {
+    a=mat(a,'fabric');
     const hook=(offset)=>[x+offset,y,z];
     a.beam(hook(-w*.62),hook(w*.62),.087,.087,gold,5);
     a.quad([x-w/2,y-h*.8,z],[x+w/2,y-h*.8,z],[x+w/2,y,z],[x-w/2,y,z],ruby);
@@ -287,24 +397,18 @@ window.buildCitadel = function buildCitadel(g, env) {
   g.disc(0,.203,-cd,1.19,1.19,sun,8);
   g.disc(0,.212,-cd,1.03,1.03,teal,8);
   // Keep the central tower behind the playable sanctuary.
-  tower(0,90.95,6.5,27.7,40.73,0,true);
-  // The north trail looks onto a gallery, rather than a blank rear wall.
-  const north=g.local(0,0,-90.95,PI);
-  for(let i=-1;i<=1;i++){
-    const a=north.local(0,0,0,i*PI/6);
-    lancet(a,0,7.81,6.37,1.41,4.89,i===0?frost:light);
-    star(a,0,7.03,6.49,.44,light);
-  }
+  tower(0,90.95,6.5,27.2,51,0,true);
   for(const s of both) {
-    tower(s*7.75,84.7,2.62,21.62,31.8);
-    tower(s*15.9,80.3,3.86,20.1,32.4,s);
-    tower(s*24.3,90,4.18,13.6,24.4);
-    tower(s*28.76,76.1,3.28,12.4,21.95);
-    tower(s*8.02,52.45,2.93,16.17,25.17);
-    tower(s*16.45,52.33,3.80,12.47,21.93,s);
-    tower(s*28.85,54.94,3.34,10.36,18.76);
+    const east=s>0;
+    tower(s*7.75,84.7,2.62,east?22.7:24.8,east?37.3:42.3);
+    tower(s*15.9,80.3,3.86,east?24.85:21.65,east?44.55:35.75,s);
+    tower(s*24.3,90,4.18,east?17.5:20.1,east?30.6:37.1);
+    tower(s*28.76,76.1,3.28,east?12:14.5,east?21.93:27.34);
+    tower(s*8.02,52.45,2.93,east?15:16.1,east?26.8:29.44);
+    tower(s*16.45,52.33,3.80,east?12.8:12,east?25.9:23.24,s);
+    tower(s*28.85,54.94,3.34,east?11.2:9.39,east?21.91:17.69);
     // Angled pinnacles on the shoulders of the keep and its wings.
-    needle(s*4.75,85.9,.93,20,14.2);
+    needle(s*4.75,85.9,.93,13.65,20.55);
     needle(s*11.6,82.9,1.45,9,17.2);
     needle(s*20.63,84.5,1.4,7.7,15.21);
     needle(s*12,52.36,1.1,9.45,8.8);
@@ -330,12 +434,23 @@ window.buildCitadel = function buildCitadel(g, env) {
     arch(g.local(s*23.28,0,-53,0),9.33,1.71,4.11,7.65,8.37);
     swag(g.local(s*23.28,8.79,-51.89),7.4,.94,14);
     for(const x of [20,26.56]) pier(s*x,53,.65,4.4);
-    for(let n=0;n<7;n++)g.box(s*(19.24+1.32*n),8.85,-53,.76,.78,1.71,ivory);
+    const side=mat(g,'ice');
+    buttress(side.local(s*18.1,0,-52.995,s<0?PI:0),10.53,11.22,9.03,-1.39,.471);
+    buttress(side.local(s*8.29,0,-52.61,s<0?PI:0),8.12,14.23,10.03,-.97,.62);
+    buttress(side.local(s*15.99,0,-81.19,s<0?PI+.81:-.81),12.14,19.46,13.02,-1.23,.73);
+    for(let i=0;i<5;i++){
+      const x=s*(20.1+1.66*i),h=2.24-.34*i;
+      side.tube(x,8.41,-53,.27,.103,h,ivory,9,0,false);
+      side.tube(x,8.41+h,-53,.109,0,.71,gold,7);
+    }
     plinth(s*28.91,60.13,.99,5.33,2.08,shade);
     plinth(s*28.91,71.66,.99,5.56,2.08,shade);
     for(const d of [60.13,71.66]){
       g.box(s*28.91,2.12,-d,1.16,.27,5.68,snow);
-      for(let i=-1;i<=1;i++)g.box(s*28.91,2.58,-d+1.77*i,1.05,.68,1.06,ivory);
+      for(let i=-1;i<=1;i++){
+        g.tube(s*28.91,2.23,-d+1.77*i,.19,.157,.43,ice,10);
+        crystal(g,s*28.91,2.793,-d+1.77*i,.21,.61,i===0?cream:frost);
+      }
     }
     plinth(s*29.03,80.65,1.38,8.87,4.31,pearl);
     g.box(s*29.03,4.46,-80.65,1.61,.36,9.23,snow);
@@ -370,69 +485,135 @@ window.buildCitadel = function buildCitadel(g, env) {
         }
       }
     }
-    // Vertical facets make a sloped lapis-and-snow roof, with a ribbed soffit.
-    for(const [u,v,h,H,c] of [[8.53,7.14,11.24,11.86,snow],[7.14,4.92,11.86,13.32,sea],
-      [4.92,0,13.32,16.21,blue]]) {
-      g.quad([u*s,h,-50],[v*s,H,-50],[v*s,H,-85],[u*s,h,-85],c);
-      g.quad([u*s,h-.16,-50],[v*s,H-.16,-50],[v*s,H-.16,-85],[u*s,h-.16,-85],ink);
+    // The nave reads as a single vaulted chamber from inside, but its roof
+    // changes colour from the snowy eaves to the crystalline high ridge.
+    const roof=mat(g,'ice'), inlay=mat(g,'gold');
+    const vault=(k,d,h)=>{
+      const t=k/9;
+      return [8.47*s*(1-t)*(1+.24*t),11.24+4.99*(1-(1-t)**1.73)+h,-d];
+    };
+    for(let j=0;j<9;j++){
+      const layer=(h,c)=>roof.quad(vault(j,50,h),vault(j+1,50,h),vault(j+1,85,h),vault(j,85,h),c);
+      layer(0,j===0?snow:j<4?sea:blue);
+      layer(-.162,j<3?blue:ink);
     }
-    g.box(s*7.16,11.19,-67.35,2.72,.33,34.8,gold);
+    inlay.box(s*7.16,11.19,-67.35,2.72,.33,34.8,gold);
     for(let i=0;i<6;i++) {
       const d=51.59+i*6.3;
-      const a=[7.42*s,11.22,-d],b=[0,15.8,-d];
-      g.beam(a,b,.17,.11,sun,5,false);
-      g.beam([7.45*s,11.85,-d],[0,16.26,-d],.13,.11,snow,5,false);
+      for(let j=0;j<9;j++) {
+        roof.beam(vault(j,d,-.217),vault(j+1,d,-.217),.172,.17,ice,5,false);
+        inlay.quad(vault(j,d-.063,-.39),vault(j+1,d-.063,-.39),
+          vault(j+1,d+.063,-.39),vault(j,d+.063,-.39),sun);
+        roof.quad(vault(j,d-.132,.061),vault(j+1,d-.132,.061),
+          vault(j+1,d+.132,.061),vault(j,d+.132,.061),snow);
+        if(i<5)for(const sign of both){
+          const p=(k,width)=>vault(k,d+3.15+sign*(1-k/9)*3.15+width,-.234);
+          inlay.quad(p(j,-.056),p(j+1,-.056),p(j+1,.056),p(j,.056),gold);
+        }
+      }
       if(i>0&&i<5)needle(7.17*s,d,.55,11.26,i%2?5.09:6.38);
     }
     // Tall gold and crystal entrance portal.
     pier(s*5.45,48.84,.77,7.4);
-    plinth(s*6.88,48.85,3.61,1.99,11.69,pearl);
-    g.box(s*6.94,.46,-48.85,3.87,.91,2.13,slate);
-    g.box(s*6.94,.98,-48.85,3.93,.175,2.23,ice);
-    g.box(s*5.38,8.6,-47.74,.51,5.3,.57,ivory);
-    needle(s*5.36,48,.64,10.93,4.26);
-    star(g,s*7.05,9.56,-47.79,.71,light);
-    lancet(g,s*7.05,2.52,-47.79,1.44,5.77,light);
+    const gate=g.local(s*6.88,0,-48.85);
+    env.wall(s*6.88,-48.85,3.61,1.99);
+    // Rounded portal jambs catch the reflected light from the ice bridge.
+    const jamb=mat(gate,'stone');
+    jamb.box(0,5.93,0,3.58,11.86,1.91,pearl);
+    for(const side of both) {
+      const u=1.42*side;
+      turn(jamb.local(u,0,.94),.453,12,[[.02,1.54],[.71,1.41,ink],[.97,1.21,slate],
+        [1.09,1.18,gold,'gold'],[1.31,.87,ice,'ice'],[9.16,.79,ivory],[9.38,1.1,gold,'gold'],
+        [9.694,1.16,snow],[10.037,.97,ice,'ice'],[11.83,.83,ivory]]);
+    }
+    gate.box(0,.46,.08,3.72,.91,2.15,slate);
+    gate.box(0,.98,.08,3.764,.173,2.23,ice);
+    needle(s*5.41,47.91,.755,10.34,7.72);
+    ringXY(g,6.954*s,9.90,-47.796,.762,.067,gold,24);
+    star(g,6.954*s,9.90,-47.708,.62,light);
+    lancet(g,6.954*s,2.01,-47.84,1.41,6.92,light,true);
     g.beam([s*5.45,2.39,-48.63],[s*5.16,2.89,-47.77],.087,.16,gold,6);
     lamp(g,s*5.16,3.21,-47.77,.48);
-    swag(g.local(s*3.78,11.96,-47.07),7.42,1.4,16);
-    for(let j=0;j<13;j++){
-      const x=8.72*(j+.33)/13,y=18.19-.786*x;
-      const len=.47+.53*(.5+.5*sin(13*j))+.38*(j%3===0);
-      g.tube(s*x,y-len,-47.4,0,.127,len,j%2?frost:snow,5,0,false);
-      crystal(g,s*x,y+.28,-47.24,.096,.24,cream);
+    swag(g.local(s*3.78,11.45,-47.07),7.42,1.29,16);
+  }
+  arch(g.local(0,0,-48.88,0),10.39,2.13,6.37,10.53,11.55);
+  g.box(0,11.69,-49.12,17.28,.29,2.57,ice);
+  // The central gable is built from concentric lancets and a faceted
+  // crown. The outer curve steepens as it approaches the ridge.
+  const facade=g.local(0,0,-47.66),glass=mat(facade,'ice'),lime=mat(facade,'stone'),
+    trim=mat(facade,'gold'),cap=mat(facade,'snow');
+  for(const s of both){
+    const curve=(i,k=0,z=0)=>{
+      const u=i/16;
+      return [s*(8.81+k)*(1-u)**1.63,11.81+u*(11.43+k),z];
+    };
+    for(let j=0;j<16;j++) {
+      const p=curve(j),q=curve(j+1);
+      for(const z of [-3.41,-.16]){
+        const [u,v]=curve(j,-.96),[x,y]=curve(j+1,-.96);
+        lime.quad([0,p[1],z],[0,q[1],z],curve(j+1,0,z),curve(j,0,z),ivory);
+        glass.quad([0,v,z+.079],[0,y,z+.079],[x,y,z+.079],[u,v,z+.079],j<7?blue:sea);
+      }
+      cap.quad(curve(j,.248,.27),curve(j+1,.248,.27),curve(j+1,.248,-3.59),curve(j,.248,-3.59),snow);
+      const band=(m,s1,z1,s2,z2,c)=>m.quad(curve(j,s1,z1),curve(j+1,s1,z1),curve(j+1,s2,z2),curve(j,s2,z2),c);
+      band(lime,.248,.27,.248,-.177,pearl);
+      band(lime,.248,-3.59,.248,-3.18,ivory);
+      band(lime,.248,.27,-.105,.33,snow);
+      band(trim,-.105,.33,-.313,.29,gold);
+      band(glass,-.313,.29,-.73,.14,ice);
+      band(trim,-.73,.14,-.824,.14,sun);
+      band(lime,-.824,.14,-1.21,.05,ivory);
+      band(glass,-1.21,.05,-1.31,-.121,teal);
+      if(j<13) {
+        const [X,Y]=curve(j+.5,-.233),length=.37+.4*(.5+.5*sin(j*2.4));
+        glass.tube(X,Y-length,.309,0,.087,length,j%2?ice:snow,5,0,false);
+        crystal(facade,X,Y+.139,.383,.071,.157,cream);
+      }
+    }
+    // Slender peripheral panes echo the petals of the larger rose.
+    for(const [x,h] of [[4.07,2.54],[4.9,1.76],[5.61,1.08]]) {
+      lancet(facade,s*x,11.969,-.035,.456,h,frost);
+    }
+    for(let k=0;k<4;k++){
+      const y=18.224+k*.656;
+      crystal(facade,.81*s*(1-k/4),y,.02,.136-.017*k,.574,cream);
     }
   }
-  arch(g.local(0,0,-48.88,0),10.65,2.13,7.13,11.15,11.81);
-  g.box(0,11.76,-49.1,17.3,.42,2.54,ice);
-  for(const face of [-47.9,-50.41]) {
-    g.tri([-8.51,11.82,face],[8.51,11.82,face],[0,18.24,face],ivory);
-    g.tri([-6.12,12.02,face+.07],[6.12,12.02,face+.07],[0,17.24,face+.07],slate);
-  }
-  for(const s of both){
-    g.quad([s*8.86,11.66,-47.54],[0,18.54,-47.54],[0,18.54,-51.03],[s*8.86,11.66,-51.03],sea);
-    g.beam([s*8.86,11.66,-47.54],[0,18.54,-47.54],.29,.29,snow,6);
-    g.beam([s*8.73,11.34,-47.48],[0,18.2,-47.48],.135,.135,gold,6);
-  }
+  star(facade,0,19.5,.202,.92,frost,6);
+  glass.tube(0,22.33,-1.43,.32,.012,2.31,ice,8);
+  crystal(facade,0,24.68,-1.43,.11,.65,light);
   g.box(0,16.18,-67.61,.39,.4,34.62,snow);
   function rose(x,y,z,r,back=false) {
-    const a=g.local(x,y,z,0,r);
-    const p=(i,R,z)=>[R*cos(tau*i/16),R*sin(tau*i/16),z];
-    for(let i=0;i<16;i++) {
-      a.quad(p(i,.85,.02),p(i,1,0),p(i+1,1,0),p(i+1,.85,.02),i%2?gold:sun);
-      a.tri([0,0,.045],p(i,.86,.04),p(i+1,.86,.04),i%2?ink:sea);
+    const a=mat(g.local(x,y,z,0,r),'glass'),b=mat(a,'gold'),f=mat(a,'ice');
+    const point=(t,u,d)=>[u*cos(t),u*sin(t),d];
+    const panel=(m,i,u,v,h,H,c)=>m.quad(point(i*tau/60,u,h),point((i+1)*tau/60,u,h),
+      point((i+1)*tau/60,v,H),point(i*tau/60,v,H),c);
+    for(let i=0;i<60;i++) {
+      panel(f,i,1.091,1.016,-.052,.036,ivory);
+      panel(b,i,1.016,.962,.036,.061,gold);
+      panel(f,i,.962,.895,.061,.052,i%3?'#73dfff':ivory);
+      panel(b,i,.895,.863,.052,.067,sun);
+      a.tri([0,0,.067],point(i*tau/60,.863,.067),point((i+1)*tau/60,.863,.067),i%2?ink:blue);
     }
-    star(a,0,0,.08,.87,back?frost:light);
-    ringXY(a,0,0,.11,.683,.026,back?frost:cream,32);
-    ringXY(a,0,0,.12,.284,.024,shine,20);
-    for(let i=0;i<8;i++){
-      const j=i*2+1;
-      a.quad(p(j,.48,.12),p(j+.18,.67,.12),p(j,.854,.12),p(j-.18,.67,.12),back?shine:cream);
-      crystal(a,...p(j,.95,.12),.038,.102,back?cream:frost);
+    // Twelve faceted panes, each bordered with brass and a glass cabochon.
+    for(let j=0;j<12;j++){
+      const t=tau*j/12,amber=!back&&j%3===0;
+      const center=point(t,.547,.095);
+      const petal=(i,k,d)=>point(t+.216*k*sin(i*tau/10),.544+.305*k*cos(i*tau/10),d);
+      for(let i=0;i<10;i++) {
+        const u=petal(i,1,.102),v=petal(i+1,1,.102);
+        b.quad(u,v,petal(i+1,1.126,.085),petal(i,1.126,.085),gold);
+        a.tri(u,v,center,amber?(i%2?cream:light):i%3===0?'!b8ffff':i%2?'!3dcdff':'!608eff');
+      }
+      const p=point(t+PI/12,.742,.111);
+      crystal(a,...p,.034,.097,amber?frost:cream);
     }
-    pulse(a,0,0,.18,1.6,back?'#47e1ff':'#ffbf3d');
+    ringXY(b,0,0,.118,.281,.042,sun,36);
+    ringXY(f,0,0,.121,.209,.027,ice,24);
+    star(a,0,0,.123,.347,back?frost:light,6);
+    pulse(a,0,0,.21,1.47,back?'#47e1ff':'#89efff');
   }
-  rose(0,13.93,-47.71,2.38);
+  rose(0,15.18,-47.528,2.94);
   // The belfry wall has a smaller prismatic rose, visible from the entire aisle.
   plinth(0,84,12.75,1.15,15.6,slate);
   g.box(0,7.38,-83.31,8.25,14.18,.33,ink);

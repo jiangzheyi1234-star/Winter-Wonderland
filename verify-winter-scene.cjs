@@ -35,6 +35,9 @@ async function verify(browser, mode) {
   };
   const tap=async id=>mobile?el(id).tap():el(id).click();
   page.on('pageerror',err=>{console.error(err);errors.push(err.message);});
+  page.on('console',msg=>{
+    if (/WebGL: INVALID_|GL_INVALID_|shader.*(?:error|fail)/i.test(msg.text())) errors.push(msg.text());
+  });
   page.on('response',res=>{if(res.status()>=400)errors.push(res.status()+' '+res.url());});
   try {
     await page.goto(base);
@@ -43,6 +46,12 @@ async function verify(browser, mode) {
     assert.equal(await el('friend').innerText(),'雪铃狐');
     assert.equal(await el('total').innerText(),'1/8');
     assert.match(await el('festive').innerText(),/点亮圣诞树/);
+    if(!mobile&&!software){
+      await page.keyboard.press('p');
+      await el('hud').waitFor({state:'hidden'});
+      await page.keyboard.press('Escape');
+      await el('hud').waitFor({state:'visible'});
+    }
     if(software) {
       assert.match(await el('interact').innerText(),/桃绒兔/);
       await page.keyboard.press('e');

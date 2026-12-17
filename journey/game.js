@@ -256,7 +256,7 @@
     $(id).onpointerdown=e=>{e.preventDefault();$(id).setPointerCapture(e.pointerId);advance();actions[id]=true;};
     $(id).onlostpointercapture=()=>{advance();actions[id]=false;};
   }
-  const commands={KeyM:map,KeyH:guide,KeyB:journal,KeyE:()=>encounter(state.near),KeyR:home,KeyF:flight,KeyN:music};
+  const commands={KeyM:map,KeyH:guide,KeyB:journal,KeyE:()=>encounter(state.near),KeyR:home,KeyF:flight,KeyN:music,KeyP:()=>body.classList.toggle('clean')};
   window.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey)return;
     if(panel.open){
@@ -278,7 +278,6 @@
   stage.onwheel=e=>{e.preventDefault();watchStar=false;ctrl.zoom(Math.sign(e.deltaY)*.57);};
   stage.onpointerdown=e=>{
     if(e.target.closest('button,#stick')||meeting||panel.open)return;
-    if(body.classList.contains('clean')){body.classList.remove('clean');return;}
     e.preventDefault();stage.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,d:0});
   };
@@ -297,7 +296,10 @@
   };
   stage.onpointerup=e=>{
     const pt=pointers.get(e.pointerId);
-    if(pt&&pt.d<7&&state.near)encounter(state.near);
+    if(pt&&pt.d<7){
+      if(body.classList.contains('clean'))body.classList.remove('clean');
+      else if(state.near)encounter(state.near);
+    }
     pointers.delete(e.pointerId);
   };
   stage.onlostpointercapture=e=>pointers.delete(e.pointerId);
@@ -318,11 +320,13 @@
       field.tick(dt,gameTime);
     }
   }
+  let slowFrames=0,reduced=false;
   let focal,sw=0,sh=0,preview=false,staticChunks=[],staticGlows=[],idleAt=0;
   function resize(){
     const w=max(stage.clientWidth,2),h=max(stage.clientHeight,2),fov=58+clamp((1.1-w/h)*32,0,24);
     focal=.5*h/Math.tan(PI*fov/360);
-    const scale=min(devicePixelRatio,1.65,(view.gpu?(touch?1260:2180):1500)/max(w,h));
+    const cap=view.gpu?(reduced?(touch?910:1340):touch?1260:2180):1660;
+    const scale=min(max(devicePixelRatio,touch||reduced?1:1.2),1.65,cap/max(w,h));
     sw=world.width=round(w*scale);sh=world.height=round(h*scale);
     for(const c of [sky,fx]){
       const k=min(1550/max(w,h),devicePixelRatio);
@@ -334,7 +338,7 @@
     const next=world.cloneNode(false);world.replaceWith(next);world=next;
     view=adventureRenderer(world,true);body.dataset.renderer='software';resize();
   }
-  try{view=adventureRenderer(world);body.dataset.renderer=view.gpu?'webgl2':'software';resize();}
+  try{view=adventureRenderer(world);view.prepare?.(env.shadowCasters);body.dataset.renderer=view.gpu?'webgl2':'software';resize();}
   catch(e){console.warn(e);cpu();}
   if(view.gpu)world.addEventListener('webglcontextlost',cpu,{once:true});
   addEventListener('resize',resize);
@@ -371,7 +375,7 @@
       for(const l of env.lights){
         if(l.nx!=null&&(cam.x-l.x)*l.nx+(cam.z-l.z)*l.nz<-.25)continue;
         const pt=project(l);
-        if(pt&&pt[3]<(l.twinkle?130:58)&&pt[2]*l.r>3){
+        if(pt&&pt[3]<(l.twinkle?165:58)&&pt[2]*l.r>3){
           const [x,y,s,d]=pt;
           if(d<9||l.y>2||d<18||l.twinkle)staticGlows.push({x,y,d,r:min(H*.17,s*l.r),l,seed:l.x*23+l.y*9+l.z*5});
         }
@@ -507,7 +511,7 @@
       drawSky(sky,{...cam,focal:focal*sky.height/stage.clientHeight});oldSky=true;
     }
     animateSky(sky,t);
-    cam.focal=focal*world.height/stage.clientHeight;cam.time=t;
+    cam.focal=focal*world.height/stage.clientHeight;cam.time=t;cam.focus=view.gpu?p:null;
     if(moved)staticChunks=env.visible(cam,world.width,world.height);
     live.reset();field.draw(live,cam,gameTime);
     try{view.draw(cam,[...staticChunks,live.build()]);}
@@ -516,6 +520,11 @@
   }
   function tick(ms){
     if(!document.hidden&&!panel.open&&ms-lastFrame>=(view.gpu?1000/63:1000/32)){
+      // Sustain the full lighting model on slower GPUs at a smaller viewport.
+      if(view.gpu&&!reduced&&lastFrame){
+        slowFrames=ms-lastFrame>65?slowFrames+1:max(0,slowFrames-1);
+        if(slowFrames>=7){reduced=true;resize();}
+      }
       lastFrame=ms;advance();draw(ms);
     }
     requestAnimationFrame(tick);

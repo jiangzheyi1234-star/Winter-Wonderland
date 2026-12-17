@@ -182,20 +182,20 @@ window.createField=function(env,ctrl,notify) {
     const sy=sin(cam.yaw),cy=cos(cam.yaw),sp=sin(cam.pitch),cp=cos(cam.pitch);
     const ahead=a=>((a.x-cam.x)*sy-(a.z-cam.z)*cy)*cp+(a.y-cam.y)*sp>-.45;
     if(hypot(cam.x-p.x,cam.z-p.z,cam.y-p.y-1)>.94){
-      shadow(g,p.x,p.z,p.y,.42);
+      if(!cam.focus)shadow(g,p.x,p.z,p.y,.42);
       const hero=g.local(p.x,p.y+.044,p.z,p.yaw);
       drawTraveler(hero,p.phase,p.grounded?p.move:p.flying?.15:.56,t,0,p.flying);
       if(p.flying)drawGlider(hero,t);
     }
     const b=buddy;
     if(ahead(b)){
-      shadow(g,b.x,b.z,b.y,.48);
+      if(!cam.focus)shadow(g,b.x,b.z,b.y,.48);
       drawSpirit(g.local(b.x,b.y+.046,b.z,b.angle),state.ally,t,b.move,true);
     }
     for(const a of wildlife){
       const d=dist(a);
       if(d>42||!ahead(a)||a.sleep>0||!unlocked(a.id))continue;
-      shadow(g,a.x,a.z,a.y,.43);
+      if(!cam.focus)shadow(g,a.x,a.z,a.y,.43);
       drawSpirit(g.local(a.x,a.y+.05,a.z,a.angle,a.id===7?1.5:1.02),a.id,t+a.time,a.move,d<13);
     }
     for(const a of fixed) {
@@ -209,7 +209,7 @@ window.createField=function(env,ctrl,notify) {
         }
       }
       if(a.type==='npc'){
-        shadow(g,a.x,a.z,a.y,.52);
+        if(!cam.focus)shadow(g,a.x,a.z,a.y,.52);
         drawTraveler(g.local(a.x,a.y+.04,a.z,d<6?face(a,p):a.x>0?-1.2:1.1),0,0,t+a.x,a.id);
       }
       if(a.type==='chime'){
