@@ -1,0 +1,221 @@
+// One heightfield shared by the camera, feet, wildlife and chart.
+window.buildValley=function() {
+  'use strict';
+  const {abs,max,min,hypot,sin,cos,exp,floor,PI,round}=Math;
+  const clamp=(n,a=0,b=1)=>max(a,min(b,n)),soft=n=>clamp(n)**2*(3-2*clamp(n));
+  const g=artist(true),small=artist(true),trees=[],houses=[],steps=[],walls=[];
+  let state=1563;
+  const random=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296);
+  const pick=a=>a[floor(random()*a.length)];
+  const snow=(x,z)=>clamp(.22+(-z-6)/48+.12*sin(x*.19)+.22*cos((z+.6*x)*.17)+max(0,(abs(x)-92)/44,(z-85)/57));
+  const lakeD=(x,z)=>1-((x-2)/56)**2-((z+18+sin(x*.12)*2)/16)**2;
+  const lake=(x,z)=>lakeD(x,z)>.09;
+  const sites=[[-83,26],[74,-2],[62,75],[-78,-69],[84,-92]];
+  function surface(x,z){
+    const ax=abs(x),l=lakeD(x,z);
+    if(l>-.27)return -.99*soft((l+.05)/.29);
+    const clearance=min(hypot(max(0,ax-46),max(0,22-z,z-83)),hypot(max(0,ax-36),max(0,z+44,-103-z)),
+      hypot(max(0,ax-12),max(0,-52-z,z-58)),...sites.map(([X,Z])=>hypot(x-X,z-Z)-12));
+    const hills=2.45+1.1*sin(x*.14+z*.065)+1.2*sin(z*.173)+1.3*cos(x*.225-z*.058);
+    const ridge=max(0,ax-103,-z-108,z-98);
+    return soft(clearance/19)*(max(0,hills)*.69+ridge*ridge*.014);
+  }
+  const W=145,L=147,S=2,A=144,B=152,grid=new Float32Array(W*L);
+  for(let j=0;j<L;j++)for(let i=0;i<W;i++)grid[i+j*W]=surface(i*S-A,j*S-B);
+  function terrain(x,z) {
+    const a=clamp((x+A)/S,0,W-1.001),b=clamp((z+B)/S,0,L-1.001),i=floor(a),j=floor(b),k=i+j*W;
+    const u=a-i,v=b-j;
+    return u>=v?grid[k]*(1-u)+grid[k+1]*(u-v)+grid[k+1+W]*v:grid[k]*(1-v)+grid[k+W]*(v-u)+grid[k+1+W]*u;
+  }
+  function height(x,z){
+    let h=terrain(x,z);
+    if(h<-.39)h=-.39;
+    if(h<=0&&abs(x)<3.84&&z>-39&&z<3)h=.082;
+    for(const s of steps)if(abs(x-s.x)<=s.w&&abs(z-s.z)<=s.d)h=max(h,s.y);
+    return h;
+  }
+  // An irregular network of paths, large enough to choose a different route back.
+  const path=(z)=>z>5&&z<44?1.22*sin((z-37)*.19)*soft((44-z)/9)*soft((z-5)/10):0;
+  const legs=[
+    [[0,38],[-18,34],[-38,32],[-55,23],[-78,29],[-89,25],[-99,1],[-88,-27],[-77,-48],[-78,-69]],
+    [[0,46],[18,42],[36,40],[59,27],[71,9],[74,-2],[81,-24],[74,-55],[84,-92]],
+    [[0,60],[14,60]],[[0,60],[-14,60]],[[0,70],[0,92],[31,94],[62,75],[59,27]],
+    [[0,-43],[-26,-42],[-54,-50],[-77,-48]],[[0,-43],[33,-42],[55,-49],[74,-55]],
+    [[0,5],[29,6],[50,11],[71,9]],[[0,5],[-29,4],[-52,12],[-55,23]]
+  ],lines=[];
+  for(const arr of legs)for(let i=1;i<arr.length;i++) {
+    const [x,z]=arr[i-1],dx=arr[i][0]-x,dz=arr[i][1]-z;
+    lines.push([x,z,dx,dz,dx*dx+dz*dz]);
+  }
+  function road(x,z) {
+    if(z>=-48&&z<=78&&abs(x-path(z))<(z>20?2.55:2.25)||x*x+(z-60)**2<90)return true;
+    for(let j=0;j<lines.length;j++) {
+      const [a,b,u,v,l]=lines[j],k=clamp(((x-a)*u+(z-b)*v)/l);
+      if((x-a-k*u)**2+(z-b-k*v)**2<2.4)return true;
+    }
+    return false;
+  }
+  function block(x,z,r){walls.push({x,z,r,h:height(x,z)+8});}
+  function wall(x,z,w,d){walls.push({x,z,w:w/2,d:d/2,h:height(x,z)+14});if(w>3&&d>3)houses.push({x,z,w,d});}
+  function step(x,z,w,d,y){steps.push({x,z,w:w/2,d:d/2,y});}
+  function blocked(x,z,r=.32,y=0,cam=false){
+    if(abs(x)>130-r||z>124-r||z< -136+r)return true;
+    for(let j=walls.length-1;j>=0;j--){
+      const w=walls[j],a=abs(w.x-x);
+      if(a>40||y>w.h+.02)continue;
+      if(w.r){
+        const range=w.r+r+(cam&&w.tree&&y>w.h-4?1.05:0);
+        if(a<range&&a*a+(z-w.z)**2<range*range)return true;
+      }else if(a<r+w.w&&abs(z-w.z)<r+w.d)return true;
+    }
+    return false;
+  }
+  const env={height,terrain,snow,lake,road,block,wall,step,blocked,trees,houses,walls};
+  const turf=['#78bf9a','#80c79c','#77c79c','#7fc9a1','#81c8a1'];
+  const winter=['#c8dff3','#c0dbef','#c8e4f3','#bcd9f1'];
+  const blooms=['#94cad2','#91cebd','#a7dad4'];
+  const trail=['#e5c299','#ebc9a6','#ebc69d','#edcaa1'];
+  const water=['#43bde0','#3bb3d6','#43b5da','#3ab0d5'];
+  for(let j=0;j<L-1;j++)for(let i=0;i<W-1;i++){
+    const x=i*S-A,z=j*S-B,k=i+j*W;
+    const a=[x,grid[k],z],b=[x+2,grid[k+1],z],c=[x+2,grid[k+W+1],z+2],d=[x,grid[k+W],z+2];
+    const f=snow(x,z)+random()*.1,l=lakeD(x+1,z+1);
+    const pool=l>-.02?water:f>.79?winter:f>.58?blooms:turf;
+    const tone=road(x+1,z+1)&&(abs(x+1)>4||z>43)&&l<-.08&&z>-60?trail:pool;
+    g.tri(a,b,c,pick(tone));g.tri(a,c,d,pick(tone));
+    if(l>-.02&&random()>.67)g.disc(x+1,-.962,z+1,.16+random()*.6,.025,'!9ceffc',5,.1);
+  }
+  // Perimeter peaks sit beyond traversable foothills.
+  for(let i=0;i<69;i++){
+    const a=i*2.4,dist=150+random()*44;
+    const x=sin(a)*dist,z=cos(a)*dist-6;
+    const h=(25+random()*56)*(abs(x)<42&&z<0?.54:1),r=18+random()*35;
+    const top=[x-3,h,z+1],n=7;
+    const row=[],ice=[];
+    for(let j=0;j<n;j++){
+      const ang=a+j*PI*2/n,k=.5+random()*.36;
+      const p=[x+r*cos(ang),-5,z+r*sin(ang)];
+      row.push(p);ice.push(p.map((v,m)=>v*(1-k)+k*top[m]));
+    }
+    for(let j=0;j<n;j++){
+      const b=(j+1)%n;
+      g.tri(ice[j],ice[b],top,pick(winter));g.quad(row[j],row[b],ice[b],ice[j],pick(['#758bb5','#8da0c7','#8b9bba']));
+    }
+  }
+  // A continuous path underfoot with small dressed stones.
+  for(let z=-48;z<46;z++){
+    if(z>=-39&&z<3)continue;
+    const u=path(z),v=path(z+1);
+    const w=2.27+.16*sin(z*1.8),e=2.27+.16*sin((z+1)*1.8);
+    g.quad([u-w,.025,z],[u+w,.025,z],[v+e,.025,z+1],[v-e,.025,z+1],z<-35?'#a1b7d5':pick(trail));
+    for(let k=0;k<6;k++){
+      const a=u+(random()-.5)*4.8;
+      g.disc(a,.03,z+random(),random()*.32+.06,.06+random()*.16,pick(['#f5d8b7','#f3d6ad','#d8b593','#f0d0b2']),6,random());
+    }
+  }
+  function lamp(x,z,h=3.1){
+    const y=height(x,z),b=g.local(x,y,z);
+    b.tube(0,0,0,.27,.17,.46,'#566381',6);
+    b.tube(0,.4,0,.09,.07,h-.45,'#3e3e60',6);
+    b.tube(0,h-.3,0,.19,.31,.18,'#cb8550',6);
+    b.tube(0,h-.12,0,.26,.32,.59,'!ffe795',6);
+    b.tube(0,h+.47,0,.44,.07,.39,'#3a557d',6);b.ell(0,h+.92,0,.09,.15,.09,'#ffc961',5,3);
+    b.glow(0,h+.19,0,'#ffb946',1.25);block(x,z,.18);
+  }
+  g.box(0,-.135,-18,7.7,.42,42,'#9cb6d3');
+  for(let i=0;i<21;i++){
+    const z=2-i*2;
+    g.box(0,.075,z,6.6,.014,1.982,i%2?'#bfcde1':'#b0c6df');
+    g.box(0,.084,z,.56,.012,.56,i%3?'#e4eef2':'#ffdf93',.785);
+    for(const s of [-1,1]){
+      g.box(3.38*s,.1,z,.18,.18,2,'#ffe89e');
+      if(i%3!==0)continue;
+      const x=3.55*s;
+      g.tube(x,0,z,.44,.32,1.15,'#7690b4',8);
+      g.tube(x,1.13,z,.38,.31,.19,'#f8d293');
+      if(i%6===0)lamp(x,z,2.57);else g.ell(x,1.48,z,.24,.29,.24,'!a6f5ff');
+      if(i<18) {
+        g.box(x,.83,z-3,.19,.24,6,'#5780a7');
+        g.box(x,1,z-3,.22,.14,6,'#f9efd9');
+        for(let k=1;k<6;k++)g.tube(x,.08,z-k,.093,.078,.75,'#87a8ca',5);
+        wall(x,z-3,.28,6);walls.at(-1).h=1.31;
+      }
+    }
+  }
+  buildTown(g,env);
+  buildCitadel(g,env);
+  buildIsles(g,env);
+  // Ridge and northern sanctuary.
+  for(const [x,z] of sites.slice(3)){
+    for(let i=0;i<13;i++){
+      const a=i*PI*2/13;
+      const X=x+sin(a)*9,Z=z+cos(a)*9;
+      if(i===0||i===1||i===12||i===6||i===7)continue;
+      const h=1.2+random()*2.1;
+      patch(g.local(X,0,Z,a,h),'crystal',i);block(X,Z,h*.46);
+    }
+    g.disc(x,.042,z,5,5,'#85c8e4',12);
+    g.disc(x,.046,z,4.68,4.68,'#fbefc1',12);
+    g.disc(x,.052,z,4.5,4.5,'#b3d9f5',12);
+    for(let i=0;i<6;i++)g.box(x,.058,z,.13,.01,8.62,'!feffff',i*PI/6);
+  }
+  const openings=(x,z)=>sites.some(([a,b])=>(x-a)**2+(z-b)**2<138);
+  const reserve=(x,z)=>abs(x)<37&&z>-104&&z<-44||abs(x)<43&&z>=22&&z<=83||
+    abs(x)<6&&z>=-48&&z<=48||openings(x,z)||lake(x,z)||road(x,z);
+  function plant(x,z,type,s){
+    const y=terrain(x,z);
+    const seed=round(random()*999999);
+    tree(g.local(x,y,z,random()*6,s),type,seed);
+    trees.push({x,z,type});
+    block(x,z,(type==='rose'?.47:.36)*s);const w=walls.at(-1);w.h=y+5.2*s;w.tree=true;
+    if(y===0)g.disc(x+.45*s,.014,z+.19*s,1.83*s,1.25*s,z<-23?'#a6bddb':'#5eaf8e',9);
+  }
+  for(const [x,z,k,s] of [[-6.4,31,'rose',1.29],[6.6,29.8,'rose',1.16],[10,36,'green',1],[-10.8,37,'fir',1.05],[-7.5,19,'fir',1.35],[9.8,16,'fir',1.38],[-15,11,'rose',1.4],[14,5,'rose',1.18],[-22,17,'green',1.2],[-12,50,'rose',1.3],[13,49,'green',1.4],[-14,67,'fir',1.1],[14,66,'rose',1.21],[-8.8,-41,'snow',1.1],[9.2,-42,'snow',1.3]])plant(x,z,k,s);
+  for(let i=0;i<565;i++){
+    const x=random()*262-131,z=random()*260-136;
+    if(reserve(x,z)||trees.some(t=>(x-t.x)**2+(z-t.z)**2<15)||blocked(x,z,1))continue;
+    const k=z<-40?pick(['snow','fir','fir']):x<-50?pick(['green','autumn']):x>45?pick(['rose','rose','green']):pick(['green','fir']);
+    plant(x,z,k,.72+.93*random());
+  }
+  for(const [x,z] of [[-3.96,28],[4.11,25],[-3.72,12],[4.3,8],[-3.8,51],[3.7,55],[-11,60],[12,61],[-46,29],[44,35],[-55,-51],[54,-51]])lamp(x,z);
+  for(let i=0;i<430;i++){
+    const x=random()*246-123,z=random()*244-128;
+    if(reserve(x,z)||blocked(x,z,1))continue;
+    const k=z< -38?(random()<.38?'crystal':'rock'):(random()<.4?'tall':random()<.54?'flower':'pink');
+    const s=.45+random()*.77;
+    patch((k==='rock'||k==='crystal'?g:small).local(x,terrain(x,z),z,random()*6,s),k,i);
+    if(k==='rock'){block(x,z,1*s);walls.at(-1).h=height(x,z)+s*.87;}
+  }
+  for(const side of [-1,1]) {
+    for(let i=0;i<195;i++){
+      const z=3+random()*39,x=path(z)+side*(2.45+random()*(z>23?4.3:7.7));
+      const kind=i%4===0?'tall':i%4===1?'pink':'flower';
+      patch(small.local(x,0,z,random()*6,.46+random()*.63),kind,17*i+side);
+    }
+    // Rustic interrupted fences along the garden edges.
+    for(const start of [16,26,35]){
+      const x=side*(start===35?5.83:5.2);
+      for(let j=0;j<3;j++){
+        const z=start+j*1.6;
+        g.box(x,.48,z,.16,.94,.16,'#9c6555');
+        g.tube(x,.95,z,.16,.06,.17,'#ffd589',4,.785);
+        if(j!==2)for(const h of [.38,.78])g.box(x,h,z+.8,.12,.12,1.61,'#cb8e5b');
+      }
+      wall(x,start+1.6,.17,3.32);walls.at(-1).h=1;
+    }
+  }
+  const chunks=g.build(),details=small.build(),lights=g.lights.slice();
+  function visible(cam,w,h) {
+    const {yaw,pitch,focal}=cam,sy=sin(yaw),cy=cos(yaw),sp=sin(pitch),cp=cos(pitch);
+    const a=w*.5/focal,b=h*.5/focal,ra=hypot(a,1),rb=hypot(b,1),out=[];
+    const take=(ch,near)=>{
+      const X=ch.x-cam.x,Y=ch.y-cam.y,Z=ch.z-cam.z,t=X*sy-Z*cy,d=t*cp+Y*sp,r=ch.r;
+      if(d+r<0||d-r>near||abs(X*cy+Z*sy)>d*a+r*ra||abs(Y*cp-t*sp)>d*b+r*rb)return;
+      ch.depth=d;out.push(ch);
+    };
+    for(const ch of chunks)take(ch,225);
+    for(const ch of details)take(ch,38);
+    return out.sort((a,b)=>a.depth-b.depth);
+  }
+  return Object.assign(env,{visible,lights});
+};

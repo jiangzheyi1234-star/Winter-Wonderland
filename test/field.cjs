@@ -1,0 +1,236 @@
+'use strict';
+// Run with `node test/field.cjs`. No DOM, GPU, package install or network needed.
+const assert = require('node:assert/strict');
+global.window = global;
+const storage = new Map(), notes = [];
+global.localStorage = {
+  getItem(key) { return storage.get(key) ?? null; },
+  setItem(key, value) { storage.set(key, String(value)); }
+};
+global.winterMusic = { chime(note) { notes.push(note); } };
+for (const script of ['drawing', 'trees', 'town', 'citadel', 'isles', 'valley',
+                      'spirits', 'traveler', 'control', 'field']) {
+  require('../journey/' + script + '.js');
+}
+
+const env = buildValley();
+const ctrl = createTravelerControl(env), { p } = ctrl;
+const notices = [];
+const field = createField(env, ctrl, message => notices.push(message));
+const { state, species, fixed, buddy } = field;
+const { hypot, abs, min, round } = Math;
+const distance = (a, b) => hypot(a.x - b.x, a.z - b.z);
+const spawn = { x: 0, z: 37 };
+const finite = (...values) => assert.ok(values.every(Number.isFinite), 'non-finite coordinate');
+const dt = 1 / 30;
+let time = 0;
+function tick(input = {}) {
+  ctrl.step(dt, input);
+  field.tick(dt, time += dt);
+  finite(p.x, p.y, p.z, p.yaw, buddy.x, buddy.y, buddy.z, buddy.angle);
+}
+function mesh(data) {
+  assert.ok(data.length > 0 && data.length % 18 === 0, 'expected whole XYZ/RGB triangles');
+  assert.ok(data.every(Number.isFinite), 'model produced a non-finite vertex');
+}
+function checkActors() {
+  const a = artist(), cam = ctrl.camera(540);
+  finite(cam.x, cam.y, cam.z, cam.pitch, cam.yaw, cam.focal);
+  field.draw(a, cam, time);
+  mesh(a.build().data);
+  for (const l of a.lights) finite(l.x, l.y, l.z, l.r);
+}
+
+assert.equal(distance(p, spawn), 0);
+assert.equal(p.flying, false);
+assert.deepEqual([...state.friends], [0]);
+assert.equal(state.ally, 0);
+assert.equal(state.bells.size, 0);
+assert.equal(species.length, 8);
+assert.equal(field.unlocked(7), false);
+assert.equal(field.find(7), undefined);
+assert.ok(!field.visible().some(a => a.id === 7));
+
+const seen = new Set();
+for (let i = 0; i < 8; i++) {
+  const cam = ctrl.camera(540);
+  finite(cam.x, cam.y, cam.z, cam.pitch, cam.yaw, cam.focal);
+  for (const chunk of env.visible(cam, 960, 540)) {
+    if (seen.has(chunk.data)) continue;
+    seen.add(chunk.data);
+    mesh(chunk.data);
+    finite(chunk.x, chunk.y, chunk.z, chunk.r);
+  }
+  ctrl.turn(Math.PI / 4, 0);
+}
+assert.ok(seen.size > 0, 'no visible world geometry');
+ctrl.home();
+const initial = ctrl.camera(540);
+ctrl.zoom(1);
+tick();
+assert.ok(ctrl.camera(540).z > initial.z, 'orbit arm did not extend');
+ctrl.home();
+checkActors();
+
+// Verify a live ecosystem without moving the player, including turns and idle animation.
+const wild = field.visible().map(a => ({a, x: a.x, z: a.z}));
+for (let i = 0; i < 240; i++) tick();
+assert.ok(wild.some(({a, x, z}) => hypot(a.x - x, a.z - z) > .3), 'local spirits never wandered');
+for (const { a } of wild) {
+  finite(a.x, a.y, a.z, a.angle, a.move);
+  assert.ok(hypot(a.x - a.hx, a.z - a.hz) <= a.range + .1, 'wildlife left its habitat');
+}
+const first = {...buddy};
+const meetings = new Set(), regions = new Set();
+for (let i = 0; i < 800 && state.near?.type !== 'wish'; i++) {
+  tick({ forward: 1 });
+  assert.ok(!p.flying && abs(p.x) < .01, 'northbound walk left the centre line');
+  regions.add(field.region());
+  if (state.near) meetings.add(state.near.type);
+  if (i % 90 === 0) checkActors();
+}
+assert.ok(meetings.has('wild'), 'no wild encounter on the way out of town');
+assert.equal(state.near?.type, 'wish', 'the bridge should lead straight into the palace');
+assert.ok(regions.has('星镜湖') && regions.has('星霜城'));
+assert.ok(distance(buddy, first) > 100 && distance(buddy, p) < 3, 'companion did not follow');
+checkActors();
+
+// Independent 1 m breadth-first survey. Leave spare clearance for braking and
+// check midpoints as well as grid vertices, so a route cannot skip a thin wall.
+const key = (x, z) => (z + 150) * 300 + (x + 150);
+const queue = [{...spawn, parent: null}], visited = new Set([key(spawn.x, spawn.z)]);
+const free = (x, z) => !env.blocked(x, z, .53, env.height(x, z));
+for (let i = 0; i < queue.length; i++) {
+  const node = queue[i];
+  for (const [dx, dz] of [[0,-1],[0,1],[-1,0],[1,0]]) {
+    const x = node.x + dx, z = node.z + dz, id = key(x,z);
+    if (visited.has(id) || !free(x,z) || !free(x-dx*.5,z-dz*.5)) continue;
+    if (abs(env.height(x,z) - env.height(node.x,node.z)) > .85) continue;
+    visited.add(id);
+    queue.push({x,z,parent:node});
+  }
+}
+function route(target) {
+  const node = queue.find(n => distance(target, n) < 1.05);
+  if (!node) return null;
+  const turns = [];
+  for (let n = node; n.parent; n = n.parent) {
+    const a = n.parent, b = turns.at(-1);
+    if (!b || (a.x !== b.x && a.z !== b.z)) turns.push(n);
+  }
+  return turns.reverse();
+}
+// Replay each path with actual grounded physics, without jumping or teleporting
+// to the target. Freeze wildlife during path replay, then test field proximity.
+function arrive(target, path = route(target)) {
+  assert.ok(path, 'no path to ' + target.name);
+  ctrl.home();
+  for (const turn of path) {
+    let frames = 0;
+    while (distance(turn, p) > .04) {
+      assert.ok(frames++ < 1200, 'obstructed route to ' + target.name + ' at ' + p.x + ',' + p.z);
+      const dx = turn.x - p.x, dz = turn.z - p.z;
+      const scale = min(1.05, 1 / hypot(dx,dz));
+      ctrl.step(dt, {right:dx*scale, forward:-dz*scale, sprint:true});
+      assert.equal(p.flying, false);
+    }
+    ctrl.step(.24);
+  }
+  tick();
+  assert.ok(distance(target,p) < 1.15);
+  assert.equal(state.near, target, 'could not interact with ' + target.name);
+  checkActors();
+}
+
+const residents = fixed.filter(a => a.type === 'npc');
+const letters = fixed.filter(a => a.type === 'letter');
+const bells = fixed.filter(a => a.type === 'chime');
+assert.ok(residents.length >= 4 && letters.length >= 2);
+assert.equal(bells.length, 3);
+for (const resident of [...residents,...letters]) arrive(resident);
+for (const bell of bells) {
+  assert.ok(!field.unlocked(7));
+  arrive(bell);
+  // In the browser these state transitions are made by the interaction UI.
+  state.bells.add(bell.id);
+  state.bells.add(bell.id);
+  assert.equal(field.unlocked(7), state.bells.size === 3);
+  field.save();
+}
+assert.ok(field.find(7) && field.unlocked(7), 'the third chime should reveal the dragon');
+const recruited = [];
+for (const { id, name } of species) {
+  const candidates = field.visible().filter(a => a.id === id).sort((a,b) => distance(a,spawn)-distance(b,spawn));
+  const target = candidates.find(a => route(a));
+  assert.ok(target, 'no walkable home for ' + name);
+  arrive(target);
+  if (!state.friends.has(id)) {
+    const sameSpecies = field.visible().filter(a => a.id === id && a !== target);
+    field.recruit(target);
+    assert.ok(state.friends.has(id), name + ' was not registered in the journal');
+    assert.ok(!field.visible().includes(target), name + ' still visible after recruitment');
+    assert.ok(sameSpecies.every(a => field.visible().includes(a)), 'recruiting hid an entire species');
+    recruited.push(target);
+    tick();
+    assert.notEqual(state.near, target, 'recruited spirit can still be encountered');
+  }
+  state.ally = id;
+  checkActors();
+}
+assert.equal(state.friends.size, species.length);
+assert.ok(state.bells.size === 3);
+console.log('Surveyed', queue.length, 'walkable points. Walked to the palace,', residents.length,
+  'residents, both letters, all three chimes and', species.length, 'species.');
+
+// Test a real pickup, debounce, follower flight, landing and journal reload.
+assert.ok(ctrl.place(-2.83,23));
+const count = state.fruit;
+tick();
+assert.equal(state.fruit,count+1);
+assert.ok(notes.length > 0);
+// Simulate a refresh on the same spot, before the 75 s berry cooldown expires.
+field.save();
+const resumed = createTravelerControl(env);
+const fresh = createField(env, resumed, () => {});
+assert.ok(distance(resumed.p,p) < .001, 'berry regression must resume at pickup point');
+const priorChimes = notes.length;
+fresh.tick(dt, 0);
+assert.equal(fresh.state.fruit,count+1, 'berry collected twice after immediate reload');
+assert.equal(notes.length, priorChimes, 'pickup sound repeated after immediate reload');
+tick();
+assert.equal(state.fruit,count+1);
+assert.ok(ctrl.fly());
+for (let i = 0; i < 30; i++) tick({jump:true});
+assert.ok(p.y > 5 && buddy.y > 4, 'companion stayed behind on takeoff');
+checkActors();
+assert.ok(!ctrl.fly());
+for (let i = 0; i < 110; i++) tick();
+assert.ok(p.grounded && abs(p.y - env.height(p.x,p.z)) < .001);
+ctrl.turn(.63,0);
+field.save();
+assert.ok(!state.unsaved && storage.size);
+const restored = createTravelerControl(env);
+const reloaded = createField(env, restored, () => {});
+assert.deepEqual(reloaded.state.friends,state.friends);
+assert.deepEqual(reloaded.state.bells,state.bells);
+assert.equal(reloaded.state.ally,state.ally);
+assert.equal(reloaded.state.fruit,state.fruit);
+assert.ok(reloaded.unlocked(7), 'restoring cooldowns lost the three-bell unlock');
+for (const {id, hx, hz} of recruited) {
+  assert.ok(!reloaded.visible().some(a => a.id === id && a.hx === hx && a.hz === hz),
+    'reloading respawned the recruited ' + species[id].name);
+}
+assert.ok(distance(restored.p,p)<.001);
+assert.equal(restored.rig.yaw,ctrl.rig.yaw);
+const [journal] = storage.keys();
+storage.set(journal,'{invalid JSON');
+const safe = createField(env, createTravelerControl(env), text => notices.push(text));
+assert.deepEqual([...safe.state.friends],[0]);
+assert.equal(safe.state.bells.size,0);
+localStorage.setItem = () => { throw new Error('storage unavailable'); };
+const before = notices.length;
+safe.save();
+safe.save();
+assert.ok(safe.state.unsaved);
+assert.equal(notices.length,before+1);
+console.log('Geometry, orbit, roaming, companion, pickup, flight and journal checks passed.');

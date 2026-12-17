@@ -1,0 +1,220 @@
+// Every resident has its own home range. Encounters happen in the 3D world.
+window.createField=function(env,ctrl,notify) {
+  'use strict';
+  const {p}=ctrl,{sin,cos,atan2,PI,abs,min,max,hypot,random,floor}=Math;
+  const species=[
+    ['雪铃狐','村口的雪地','在铃风镇等你出发的小狐狸。它的铃声会引来星光。','#7bddee'],
+    ['桃绒兔','村北花圃、桃花亭','爱在花丛里捉迷藏。总会把最甜的果子留给朋友。','#ff96af'],
+    ['芽团团','小镇北面、风车草原','脑袋上长着嫩芽，跑起步来像草地上的一阵风。','#a3da76'],
+    ['浪花獭','星镜湖的两岸','擅长顺着水波找路，过湖的时候会游到你前面。','#6fc4fc'],
+    ['焰羽雀','西边的雪风磨坊','在风车翼下练习飞行。展开翅膀时像一抹晚霞。','#ff9969'],
+    ['眠月蛾','桃花亭、月环遗迹','听到古老的钟声才肯停下，身上沾着淡紫色的星尘。','#d8b0ff'],
+    ['霜角鹿','霜松岭、城堡侧院','像雪地里的金色灯塔，曾为迷路的旅人指引方向。','#ffd473'],
+    ['星夜龙','静夜峰','听到风车、花亭和遗迹的三声回响，便会从星空降落。','#828fff']
+  ].map(([name,habitat,bio,color],id)=>({id,name,habitat,bio,color}));
+  const sites=[
+    ['castle','星霜城',0,-66],['town','铃风镇',0,60],['peach','桃花亭',74,-2],
+    ['mill','雪风磨坊',-83,26],['moon','月环遗迹',62,75],['lake','星镜湖',0,-18],
+    ['ridge','霜松岭',-78,-69],['summit','静夜峰',84,-92]
+  ].map(([id,name,x,z])=>({id,name,x,z}));
+  const fixed=[
+    ['npc','旅人阿栎',-7.2,35.6,1,'你看，北边的花丛动了一下！走近野生精灵，跟着它唱三音小调，就能和它成为朋友。'],
+    ['npc','邮差茉莉',12.2,58,2,'我把给小张的信放在屋里的书桌上了。风雪大的时候，记得带一只精灵作伴。'],
+    ['npc','飞行员洛克',-79.4,32,3,'我见过一条背着星星的小龙。风车、桃花亭、月环遗迹各有一枚星铃，三枚都敲响，它就会在静夜峰等你。'],
+    ['npc','守灯人',-4.8,-58,1,'这里是星霜城。穿过水晶吊灯，走到尽头的冰心祭台，那里能把你的心愿送上夜空。'],
+    ['letter','给小张的信',21.6,58],['letter','树下的礼物',0,63.4],
+    ['wish','冰心祭台',0,-78.1],
+    ['chime','风之铃',-83,31.4,0],['chime','花之铃',74,-2,1],['chime','月之铃',62,75,2]
+  ].map(([type,name,x,z,id,words])=>({type,name,x,z,id,words,y:env.height(x,z)}));
+  const key='aurora.pals.journey.1';
+  let saved={};
+  try{saved=JSON.parse(localStorage.getItem(key))||{};}catch{}
+  const friends=new Set([0]),bells=new Set();
+  if(Array.isArray(saved.friends))for(const n of saved.friends)if(Number.isInteger(n)&&species[n])friends.add(n);
+  if(Array.isArray(saved.bells))for(const n of saved.bells)if([0,1,2].includes(n))bells.add(n);
+  const state={ally:friends.has(saved.ally)?saved.ally:0,fruit:Number.isInteger(saved.fruit)?min(99,max(saved.fruit,0)):3,
+    friends,bells,near:null,focus:null,tracked:null,unsaved:false};
+  if(Number.isFinite(saved.x)&&Number.isFinite(saved.z)&&abs(saved.x)<130&&saved.z<124&&saved.z>-136){
+    if(ctrl.place(saved.x,saved.z)&&Number.isFinite(saved.yaw))ctrl.rig.yaw=p.yaw=saved.yaw;
+  }
+  // Keep a cooldown across reloads but never trust a timestamp beyond one cycle.
+  const remaining=(list,i,limit)=>min(limit,max(0,((Number(list?.[i])||0)-Date.now())/1000));
+  const expiry=a=>a.sleep>0?Math.round(Date.now()+1000*a.sleep):0;
+  function save(){
+    try{localStorage.setItem(key,JSON.stringify({ally:state.ally,fruit:state.fruit,friends:[...friends],bells:[...bells],
+      picked:fruit.map(expiry),resting:wildlife.map(expiry),
+      x:p.x,z:p.z,yaw:ctrl.rig.yaw}));}
+    catch{
+      if(!state.unsaved)notify('浏览器禁止存档，进度仅在本页有效');
+      state.unsaved=true;
+    }
+  }
+  const dist=a=>hypot(a.x-p.x,a.z-p.z);
+  const shortest=a=>atan2(sin(a),cos(a));
+  const face=(a,b)=>atan2(b.x-a.x,a.z-b.z);
+  const can=(x,z,r=.38)=>!env.blocked(x,z,r,env.height(x,z));
+  function safe(x,z){
+    if(can(x,z))return [x,z];
+    for(let r=1;r<=10;r++)for(let n=0;n<16;n++){
+      const a=n*PI/8,X=x+sin(a)*r,Z=z+cos(a)*r;
+      if(can(X,Z))return [X,Z];
+    }
+    return [0,37];
+  }
+  // A few predictable habitats make even rare species discoverable with a hint.
+  const homes=[
+    [1,2.47,32.9],[2,-2.34,29.8],[1,-10,41],[0,5.8,55],[2,2.6,70],
+    [0,-8.8,-37],[2,5.5,12],[3,5.5,-9],[3,-8.5,-23],[3,22,-12],[3,-35,-18],[3,-24,-31],[3,39,-24],
+    [4,-78,28],[4,-93,32],[4,-52,22],[2,-35,29],[2,-62,-8],[4,-102,-21],
+    [1,64,6],[1,83,6],[5,68,-4],[5,62,70],[1,32,91],[5,83,84],
+    [6,-76,-68],[6,-87,-72],[6,-21,-65],[6,21,-65],[0,11,-40],[0,6,-64],
+    [6,52,-50],[5,85,-51],[5,32,27],[0,-65,67],[2,58,46],[2,-94,92],
+    [4,49,105],[1,12,105],[6,-39,-102],[6,41,-109],[0,-4,-108],[5,109,13],[7,84,-92]
+  ];
+  let seed=3612;
+  const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const wildlife=homes.map(([id,x,z],i)=>{
+    [x,z]=safe(x,z);
+    return {type:'wild',id,name:species[id].name,x,z,y:env.height(x,z),hx:x,hz:z,angle:i===0?-2.82:2.8,move:0,
+      paused:i<2?3+i:2*rnd(),roam:0,time:rnd()*10,sleep:remaining(saved.resting,i,45),range:i<2?1.2:id===7?2.5:4.35};
+  });
+  function recruit(a){
+    if(!wildlife.includes(a)||!unlocked(a.id))return;
+    friends.add(a.id);a.sleep=45;state.near=nearby();save();
+  }
+  const fruit=[];
+  for(const [x,z] of [[-2.83,23],[3.4,16],[5,44],[-4.6,56],[-20,35],[-57,26],[-84,33],[-69,-37],[-65,-65],[-12,-41],
+    [5.9,-48],[34,-45],[48,-1],[75,11],[58,73],[25,92],[76,-89],[12,62],[-9,67],[13,15],[-10,2],[34,44]]){
+    const [a,b]=safe(x,z);fruit.push({x:a,z:b,y:env.height(a,b),sleep:remaining(saved.picked,fruit.length,75)});
+  }
+  const buddy={x:p.x-cos(p.yaw)*1.29,z:p.z-sin(p.yaw)*1.29-.32,y:p.y,angle:p.yaw,move:0};
+  function unlocked(n){return n!==7||bells.size===3;}
+  function walk(a,dt){
+    const d=dist(a),look=d<4.1||a===state.focus;
+    let moving=false,desired=a.angle;
+    if(look)desired=face(a,p);
+    else{
+      a.paused-=dt;a.roam-=dt;
+      if(a.paused<=0&&a.roam<=0){
+        const angle=rnd()*PI*2,r=rnd()*a.range;
+        a.tx=a.hx+cos(angle)*r;a.tz=a.hz+sin(angle)*r;
+        a.roam=1.2+rnd()*3;a.paused=a.roam+1+4*rnd();
+      }
+      if(a.roam>0&&hypot(a.x-a.tx,a.z-a.tz)>.14) {
+        desired=atan2(a.tx-a.x,a.z-a.tz);
+        const x=a.x+sin(desired)*dt*.84,z=a.z-cos(desired)*dt*.84;
+        if(can(x,z)&&abs(env.height(x,z)-a.y)<.6){a.x=x;a.z=z;a.y=env.height(x,z);moving=true;}
+        else a.roam=0;
+      }
+    }
+    a.angle+=shortest(desired-a.angle)*min(1,dt*5.5);
+    a.move+=(Number(moving)-a.move)*min(1,dt*9);
+  }
+  function follow(dt) {
+    const c=cos(p.yaw),s=sin(p.yaw),o=state.ally===3&&env.lake(p.x,p.z)?1.45:.32;
+    const X=p.x-c*1.29+s*o,Z=p.z-s*1.29-c*o;
+    let dx=X-buddy.x,dz=Z-buddy.z;
+    if(!can(X,Z)&&!p.flying){dx=p.x+c*.83-s*.6-buddy.x;dz=p.z+s*.83+c*.6-buddy.z;}
+    const d=hypot(dx,dz),k=d>9?1:1-expSafe(-dt*5.54);
+    buddy.x+=dx*k;buddy.z+=dz*k;
+    const y=env.height(buddy.x,buddy.z);
+    buddy.y+=(max(y,p.flying?p.y+.17:y)-buddy.y)*min(1,10*dt);
+    const a=d>.31?atan2(dx,-dz):p.yaw+.22;
+    buddy.angle+=shortest(a-buddy.angle)*min(1,6*dt);
+    buddy.move+=(min(1,d*1.2)-buddy.move)*min(1,dt*10);
+  }
+  const expSafe=Math.exp;
+  function nearby(){
+    let nearest=null,best=3.25;
+    for(const list of [fixed,wildlife])for(const a of list){
+      if(a.type==='wild'&&(!unlocked(a.id)||a.sleep>0))continue;
+      const d=hypot(p.x-a.x,p.y-a.y,p.z-a.z);
+      const score=d+(a.type==='wild'&&friends.has(a.id)?.35:0);
+      if(score<best){best=score;nearest=a;}
+    }
+    return nearest;
+  }
+  function tick(dt,t){
+    follow(dt);
+    for(const a of wildlife){
+      if(a.sleep>0){a.sleep-=dt;continue;}
+      if(dist(a)<36&&unlocked(a.id))walk(a,dt);
+    }
+    for(const a of fruit) {
+      if(a.sleep>0){a.sleep-=dt;continue;}
+      if(dist(a)<1.38&&abs(a.y-p.y)<2&&state.fruit<99){
+        a.sleep=75;state.fruit++;winterMusic.chime(3);notify('拾到星莓  +1');save();
+      }
+    }
+    state.near=nearby();
+  }
+  function shadow(g,x,z,y,size){
+    const f=env.height(x,z);
+    if(y-f>4)return;
+    const r=size*(1-min(1,max(0,(y-f)/5))*.4);
+    const mat=env.lake(x,z)&&abs(x)>3.84?'!3695bd':z<-36?'!94aaca':env.road(x,z)?'!bc9383':'!56a283';
+    g.disc(x,f+.048,z,r,r*.62,mat,14);
+  }
+  function draw(g,cam,t){
+    const sy=sin(cam.yaw),cy=cos(cam.yaw),sp=sin(cam.pitch),cp=cos(cam.pitch);
+    const ahead=a=>((a.x-cam.x)*sy-(a.z-cam.z)*cy)*cp+(a.y-cam.y)*sp>-.45;
+    if(hypot(cam.x-p.x,cam.z-p.z,cam.y-p.y-1)>.94){
+      shadow(g,p.x,p.z,p.y,.58);
+      const hero=g.local(p.x,p.y+.044,p.z,p.yaw);
+      drawTraveler(hero,p.phase,p.grounded?p.move:p.flying?.15:.56,t);
+      if(p.flying)for(const s of [-1,1])for(let j=0;j<3;j++){
+        const end=[s*(1.56-j*.23),1.54-.3*j+.14*sin(5*t),.55];
+        hero.beam([.26*s,1.16,.24],end,.142,.012,j===0?'#fafffe':'#87e6f6',6);
+        hero.glow(...end,'#92ffff',.42);
+      }
+    }
+    const b=buddy;
+    if(ahead(b)){
+      shadow(g,b.x,b.z,b.y,.48);
+      drawSpirit(g.local(b.x,b.y+.046,b.z,b.angle),state.ally,t,b.move,true);
+    }
+    for(const a of wildlife){
+      const d=dist(a);
+      if(d>42||!ahead(a)||a.sleep>0||!unlocked(a.id))continue;
+      shadow(g,a.x,a.z,a.y,.43);
+      drawSpirit(g.local(a.x,a.y+.05,a.z,a.angle,a.id===7?1.5:1.02),a.id,t+a.time,a.move,d<13);
+    }
+    for(const a of fixed) {
+      if(!ahead(a)||dist(a)>52)continue;
+      const d=dist(a);
+      if(a.type==='npc'){
+        shadow(g,a.x,a.z,a.y,.52);
+        drawTraveler(g.local(a.x,a.y+.04,a.z,d<6?face(a,p):a.x>0?-1.2:1.1),0,0,t+a.x,a.id);
+      }
+      if(a.type==='chime'){
+        const y=a.y+1.4+sin(t*2.3+a.id)*.085,col=bells.has(a.id)?'#92f6fe':'#ffce45';
+        g.tube(a.x,y,a.z,.37,.18,.47,col,10);g.tube(a.x,y-.04,a.z,.4,.4,.075,'#ff9433',10);
+        g.ell(a.x,y-.1,a.z,.12,.13,.12,'#fff09a');
+        g.ell(a.x,y+.47,a.z,.14,.14,.14,'#f99641');
+        g.glow(a.x,y+.28,a.z,col,1.17);
+      }
+    }
+    for(const a of fruit){
+      if(dist(a)>28||!ahead(a)||a.sleep>0)continue;
+      const y=a.y+.48+.085*sin(2*t+a.x);
+      g.ell(a.x,y,a.z,.2,.22,.19,'#fe3258',8,5);
+      g.ell(a.x-.06,y+.07,a.z+.15,.04,.04,.04,'!fff6c2',5,3);
+      g.ell(a.x+.08,y+.24,a.z,.15,.052,.072,'#65c535',6,3);
+      g.glow(a.x,y,a.z,'#ffbd4a',.68);
+    }
+  }
+  function region(){
+    const {x,z}=p;
+    if(abs(x)<37&&z<-45&&z>-103)return '星霜城';
+    if(z>23&&z<81&&abs(x)<38)return '铃风镇';
+    if(lakeArea())return '星镜湖';
+    if(z<-33)return x>46?'静夜峰':x<-42?'霜松岭':'冰晶原野';
+    if(x< -38)return '风车草原';
+    if(x>39)return z>44?'月环遗迹':'桃花谷';
+    return z>80?'萤火花田':'星露小径';
+  }
+  function lakeArea(){return env.lake(p.x,p.z);}
+  const visible=()=>wildlife.filter(a=>a.sleep<=0&&unlocked(a.id));
+  function find(id){return visible().filter(a=>a.id===id).sort((a,b)=>dist(a)-dist(b))[0];}
+  return {state,sites,species,fixed,visible,find,recruit,save,draw,tick,region,dist,unlocked,buddy};
+};

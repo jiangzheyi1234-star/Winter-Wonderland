@@ -7,8 +7,8 @@
   const N=2048, R=N/4, scale=N/TAU;
   const sky=new Uint32Array(N*(R+1));
   const colors=[
-    [0,111,157,219],[4,180,154,234],[8,149,123,222],[13,78,92,184],
-    [20,36,56,139],[27,20,34,99],[38,11,19,64],[56,12,17,54],[90,6,12,40]
+    [0,198,222,255],[4,255,191,187],[8,222,167,231],[13,118,127,216],
+    [20,49,95,184],[27,35,65,144],[38,11,19,64],[56,12,17,54],[90,6,12,40]
   ];
   const base=new Float32Array((R+1)*3);
   const pack=(r,g,b)=>0xff000000|(min(255,b)<<16)|(min(255,g)<<8)|min(255,r);
@@ -30,8 +30,8 @@
     for(let i=0;i<N;i++){
       const a=i/scale;
       // Two differently coloured curtains undulate at different altitudes.
-      const wave=.405-.099*cos(5*a+.28)+.036*sin(11*a-.65)+.015*sin(20*a+.18);
-      const upper=.56-.12*cos(4*a-1.15)+.037*sin(10*a+1.25)+.011*sin(17*a);
+      const wave=.305-.089*cos(5*a+.28)+.036*sin(11*a-.65)+.015*sin(20*a+.18);
+      const upper=.44-.09*cos(4*a-1.15)+.037*sin(10*a+1.25)+.011*sin(17*a);
       const phase=a+.023*sin(9*a)+.004*sin(37*a);
       const comb=.56+.2*sin(74*phase)+.12*sin(174*phase)+.09*sin(321*phase);
       const ray=.44+.23*sin(103*a+.4)+.195*sin(170*a)+.121*sin(212*a-.6);
@@ -40,13 +40,13 @@
       const pink=.69+.29*sin(a*5-1.4);
       const plume=.54+.21*sin(a*7)+.14*cos(a*13);
       const cloud=.24+.21*cos(7*a)+.22*sin(20*a)+.15*cos(a*31);
-      const moonlight=glow((a-29*degree)*6);
+      const moonlight=glow((a-21*degree)*6);
       for(let j=0;j<=R;j++){
         const t=j/scale, d=t-wave, v=t-upper;
         // A soft lower bloom, a concentrated rim and long upward filaments.
         const edge=glow(d*(d<0?39:18));
         const stream=glow(d/(d<0?.057:height));
-        const shade=1-.81*moonlight*glow((t-30*degree)*9);
+        const shade=1-.81*moonlight*glow((t-16*degree)*9);
         const body=intensity*(.40*edge+stream*(.37+.72*comb))*shade;
         const tail=glow((d-.097)/.152)*comb*intensity;
         const violet=plume*(.50*glow(v*23)+(.47+ray)*glow(v/(v<0?.077:.164)))*shade;
@@ -71,7 +71,7 @@
     stars.push([sin(a)*cos(el),sin(el),cos(a)*cos(el),
       size>.982?2:size>.81?1:0, (.28+rand()*.72)*min(1,(el-.12)*4)]);
   }
-  const moon=[sin(29*degree)*cos(30*degree),sin(30*degree),cos(29*degree)*cos(30*degree)];
+  const moon=[sin(21*degree)*cos(16*degree),sin(16*degree),cos(21*degree)*cos(16*degree)];
   function crescent(ctx,x,y,r){
     const glow=ctx.createRadialGradient(x,y,0,x,y,4*r);
     glow.addColorStop(0,'#fff5c563');
@@ -155,7 +155,7 @@
       if(depth<.08)continue;
       const x=round(w*.5+f*(cy*s[0]-sy*s[2])/depth);
       const y=round(h*.5-f*(cp*s[1]-sp*z)/depth);
-      if(i<0){mx=x;my=y;mr=.032*f/depth;continue;}
+      if(i<0){mx=x;my=y;mr=.037*f/depth;continue;}
       if(x<0||x>w||y<0||y>h)continue;
       if(mx!==null && (x-mx)**2+(y-my)**2<mr*mr*1.35)continue;
       const p=starScale;
