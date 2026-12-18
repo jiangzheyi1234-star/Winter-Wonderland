@@ -107,7 +107,7 @@ window.buildStarFir=function(g,env){
       if(i>0&&i<7)m.tri(hi[0],hi[i],hi[j],col);
     }
   }
-  env.block(X,Z,1.65);
+  env.block(X,Z,1.65,true);
   f.disc(.28,.033,.09,4.65,4.35,'#8195c4',48);
   gold.tube(0,.035,0,3.57,3.46,.085,'#cc9041',48);
   silk.disc(0,.123,0,3.36,3.36,'#91304a',48);
@@ -137,7 +137,8 @@ window.buildStarFir=function(g,env){
   }
   gold.tube(0,.13,0,.98,.75,.78,'#ad6431',16);
   function gift(x,z,s,yaw,n,h){
-    const m=silk.local(x,hypot(x,z)>3.6?.041:.13,z,yaw,s);
+    const y=hypot(x,z)>3.6?.041:.13;
+    const m=env.present?env.present(X+x,y,Z+z,yaw,s).mat('fabric'):silk.local(x,y,z,yaw,s);
     const [box,lid,satin,trim]=[
       ['#bd1234','#ee2c3b','#ffbd39','!fff5a3'],
       ['#09696f','#27a18f','#ffbd4c','!fff5bd'],

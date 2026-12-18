@@ -1,5 +1,5 @@
 // Snowbell village. The local +Z side of a chalet is its street frontage.
-window.buildTown = function buildTown(g,env) {
+window.buildTown = function buildTown(g,env,firs) {
   'use strict';
   const {abs,cos,sin,PI}=Math, q=PI/2;
   const dark='#34273d', pine='#14514d', oak='#865045', stave='#532d39', bronze='#c8794e',
@@ -925,11 +925,11 @@ window.buildTown = function buildTown(g,env) {
   }
 
   // The fir is a landmark visible above the stalls on the approach from the lake.
-  const t=material(g,'wood').local(0,0,60,0);
+  const t=material(firs||g,'wood').local(0,0,60,0);
   t.tube(0,0,0,2.92,2.8,.16,'#8b7590',20);
   t.tube(0,.16,0,2.78,2.72,.11,snow,20);
   t.tube(0,.27,0,.47,.34,2.4,stave,9);
-  env.block(0,60,2.81);
+  env.block(0,60,2.81,true);
   tree(t.local(0,.08,0,.27,1.18),'hero',2334);
   const cord=t.mat('gold');
   // Fold the visible edges of each velvet loop back toward the knot.
@@ -1073,7 +1073,8 @@ window.buildTown = function buildTown(g,env) {
   }
   t.glow(0,10.18,0,'#ffbc4f',1.49);
   for(let i=0;i<8;i++){
-    const a=i*PI/4,b=t.local(2.16*cos(a),.27,2.16*sin(a),a-q+.21,.9+.17*sin(14*i));
+    const a=i*PI/4,x=2.16*cos(a),z=2.16*sin(a),size=.9+.17*sin(14*i);
+    const b=env.present?env.present(x,.27,z+60,a-q+.21,size).mat('wood'):t.local(x,.27,z,a-q+.21,size);
     marketGift(b,i);
   }
 };

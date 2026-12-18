@@ -397,6 +397,7 @@
     if(moved){
       staticGlows=[];
       for(const l of env.lights){
+        if(l.fir&&cam.behindFirCut?.(l.x,l.y,l.z))continue;
         if(l.nx!=null&&(cam.x-l.x)*l.nx+(cam.z-l.z)*l.nz<-.25)continue;
         const pt=project(l);
         if(pt&&pt[3]<(l.twinkle?165:58)&&pt[2]*l.r>3){

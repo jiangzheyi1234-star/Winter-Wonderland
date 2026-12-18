@@ -55,14 +55,14 @@ window.buildValley=function() {
     }
     return false;
   }
-  function block(x,z,r){walls.push({x,z,r,h:height(x,z)+8});}
+  function block(x,z,r,fir=false){walls.push({x,z,r,fir,h:height(x,z)+8});}
   function wall(x,z,w,d){walls.push({x,z,w:w/2,d:d/2,h:height(x,z)+14});if(w>3&&d>3)houses.push({x,z,w,d});}
   function step(x,z,w,d,y){steps.push({x,z,w:w/2,d:d/2,y});}
-  function blocked(x,z,r=.32,y=0,cam=false){
+  function blocked(x,z,r=.32,y=0,cam=false,orbit=false){
     if(abs(x)>130-r||z>124-r||z< -136+r)return true;
     for(let j=walls.length-1;j>=0;j--){
       const w=walls[j],a=abs(w.x-x);
-      if(a>40||y>w.h+.02)continue;
+      if(a>40||y>w.h+.02||(orbit&&w.fir))continue;
       if(w.r){
         const range=w.r+r+(cam&&w.tree&&y>w.h-4?1.05:0);
         if(a<range&&a*a+(z-w.z)**2<range*range)return true;
@@ -176,8 +176,17 @@ window.buildValley=function() {
       }
     }
   }
-  buildTown(g,env);
-  buildStarFir(g,env);
+  // Draw the decorated firs separately so the orbit can pass through their
+  // low branches. The full mesh still casts shadows and appears in the lake.
+  const firs=artist(true),parcels=[];
+  // Keep each wrapped present intact when its bow crosses the sightline.
+  env.present=(x,y,z,yaw,size)=>{
+    const piece=artist(true);
+    parcels.push({piece,center:[x,y+.5*size,z]});
+    return piece.local(x,y,z,yaw,size);
+  };
+  buildTown(g,env,firs);
+  buildStarFir(firs,env);
   trees.push({x:-7.55,z:18.6,type:'christmas'});
   buildCitadel(g,env);
   buildIsles(g,env);
@@ -244,6 +253,12 @@ window.buildValley=function() {
   }
   winterFestival(g,small,env,lanterns);
   const chunks=g.build(),details=small.build(),lights=g.lights.slice();
+  for(const {piece,center} of parcels)for(const ch of piece.build()){
+    ch.parcel=center;chunks.push(ch);
+  }
+  parcels.length=0;delete env.present;
+  for(const ch of firs.build()){ch.fir=true;chunks.push(ch);}
+  for(const l of firs.lights){l.fir=true;lights.push(l);}
   const ground=artist(true);
   snowValley(ground,env,chunks,path,lakeD,lanterns);
   chunks.push(...ground.build());
@@ -251,6 +266,7 @@ window.buildValley=function() {
     const {yaw,pitch,focal}=cam,sy=sin(yaw),cy=cos(yaw),sp=sin(pitch),cp=cos(pitch);
     const a=w*.5/focal,b=h*.5/focal,ra=hypot(a,1),rb=hypot(b,1),out=[];
     const take=(ch,near)=>{
+      if(ch.parcel&&cam.behindFirCut?.(...ch.parcel))return;
       const X=ch.x-cam.x,Y=ch.y-cam.y,Z=ch.z-cam.z,t=X*sy-Z*cy,d=t*cp+Y*sp,r=ch.r;
       if(d+r<0||d-r>near||abs(X*cy+Z*sy)>d*a+r*ra||abs(Y*cp-t*sp)>d*b+r*rb)return;
       ch.depth=d;out.push(ch);
@@ -268,7 +284,7 @@ window.buildValley=function() {
     cam.mirrorWeight=strength;
     if(!strength)return;
     cam.mirrorLevel=level;
-    cam.mirrorParts=visible({...cam,y:2*level-cam.y,pitch:-cam.pitch},w,h)
+    cam.mirrorParts=visible({...cam,behindFirCut:null,y:2*level-cam.y,pitch:-cam.pitch},w,h)
       .filter(ch=>ch.y+ch.r>level+.01&&ch.depth-ch.r<(lake?78:42));
   }
   return Object.assign(env,{visible,mirrors,lights,shadowCasters:chunks});

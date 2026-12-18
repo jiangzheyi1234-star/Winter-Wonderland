@@ -193,7 +193,7 @@ window.createTravelerControl = function createTravelerControl(env) {
       const t=distance*i/n;
       const X=p.x+t*x,Y=base+t*y,Z=p.z+t*z;
       if (Y<env.height(X,Z)+.28 ||
-          env.blocked(X,Z,.15,Y-.12,t>1) ||
+          env.blocked(X,Z,.15,Y-.12,t>1,true) ||
           overhead(X,Z,.17,Y-.14,Y+.14)) {
         return max(0,distance*(i-1)/n-.04);
       }
@@ -227,8 +227,22 @@ window.createTravelerControl = function createTravelerControl(env) {
     arm=min(limit,arm+(limit-arm)*gain);
     if (limit-arm<.0001) arm=limit;
     elapsed=0;
-    return {x:p.x+arm*dx,y:base+arm*dy,z:p.z+arm*dz,
+    const cam={x:p.x+arm*dx,y:base+arm*dy,z:p.z+arm*dz,
       yaw,pitch:-tilt+.22-.15*lift-.182*portrait-.02*macro,focal:focal*(1+.74*macro),macro};
+    // Open a sightline to the traveler through the near side of either
+    // Christmas fir. The camera and walking direction remain independent.
+    if(p.y<24&&(hypot(p.x+7.55,p.z-18.6)<arm+6||hypot(p.x,p.z-60)<arm+5)){
+      const stop=arm+.13;
+      cam.firSight=[-dx,-dy,-dz,stop];
+      cam.behindFirCut=(x,y,z)=>{
+        if(y<=.138)return false;
+        const u=x-cam.x,v=y-cam.y,w=z-cam.z;
+        const depth=-u*dx-v*dy-w*dz;
+        const width=1.58+max(0,stop-depth)*.81;
+        return depth<stop&&u*u+v*v+w*w-depth*depth<width*width;
+      };
+    }
+    return cam;
   }
   home();
   return {p,rig,step,camera,turn,zoom,home,place,fly};

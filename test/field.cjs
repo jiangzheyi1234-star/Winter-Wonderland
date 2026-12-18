@@ -99,6 +99,24 @@ checkActors();
 ctrl.home();
 console.log('Verified material attributes, smooth normals and close orbit.');
 
+// Walkers still stop at the trunk. The orbit should be able to look back
+// through the foreground boughs, without changing the saved heading.
+for(const [x,z,yaw,X,Z] of [[-5.24,22.68,2.59,-7.55,18.6],[0,56.39,0,0,60]]){
+  const orbit=createTravelerControl(env);
+  assert.ok(env.blocked(X,Z,.34,0));
+  assert.ok(orbit.place(x,z));
+  orbit.rig.yaw=yaw;
+  const eye=orbit.camera(600);
+  assert.ok(hypot(eye.x-x,eye.z-z)>4);
+  assert.ok(eye.behindFirCut(X,2,Z));
+  assert.ok(!eye.behindFirCut(X,0,Z));
+  assert.equal(orbit.rig.yaw,yaw);
+  const parts=env.visible(eye,1000,630);
+  assert.ok(parts.some(part=>part.fir));
+  assert.ok(parts.every(part=>!part.parcel||!eye.behindFirCut(...part.parcel)));
+}
+console.log('Verified clear views through both holiday firs.');
+
 for(const [x,z,plane] of [[0,37,null],[8,-17,-.39],[0,-63,.093]]){
   const rig={...ctrl.camera(540),x,z};
   env.mirrors(rig,960,600);

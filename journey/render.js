@@ -101,6 +101,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     uniform vec3 eye;
     uniform float time;
     uniform bool actors;
+    uniform vec4 firSight;
     uniform sampler2DShadow atlas;
     uniform sampler2D grain;
     uniform sampler2D facePaint;
@@ -158,6 +159,18 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     void main(){
       int m=material;
       vec3 v=eye-pos;
+      // Only obstructing branches, ornaments and gifts recede. Keep the
+      // foot of the tree, the far boughs, the scene and the traveler intact.
+      if(firSight.w>0.&&pos.y>.138){
+        float along=dot(-v,firSight.xyz);
+        float width=1.58+max(0.,firSight.w-along)*.81;
+        if(along<firSight.w+.19){
+          float side=dot(v,v)-along*along;
+          float erase=1.-smoothstep(width*width,(width+.44)*(width+.44),side);
+          erase*=1.-smoothstep(firSight.w,firSight.w+.19,along);
+          if(erase>hash(gl_FragCoord.xy))discard;
+        }
+      }
       float d=length(v);v/=max(d,.001);
       vec3 n=normal*inversesqrt(max(dot(normal,normal),1.e-6));
       if(dot(n,v)<0.)n=-n;
@@ -297,6 +310,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
   const eye=gl.getUniformLocation(program,'eye');
   const view=gl.getUniformLocation(program,'view');
   const projection=gl.getUniformLocation(program,'projection');
+  const firSight=gl.getUniformLocation(program,'firSight');
   const clock=gl.getUniformLocation(program,'time'),actors=gl.getUniformLocation(program,'actors');
   const rotation=new Float32Array(9);
   const far=620;
@@ -748,7 +762,12 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     if(changed||cam.time-lastSample>(water?.105:1.3)){
       gl.bindFramebuffer(gl.FRAMEBUFFER,scenery.fbo);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-      for(const chunk of chunks)if(!chunk.dynamic)submit(chunk);
+      for(const chunk of chunks)if(!chunk.dynamic&&!(cam.firSight&&chunk.fir))submit(chunk);
+      if(cam.firSight){
+        gl.uniform4fv(firSight,cam.firSight);
+        for(const chunk of chunks)if(chunk.fir)submit(chunk);
+        gl.uniform4f(firSight,0,0,0,0);
+      }
       lastCam=cam;lastSample=cam.time;
     }
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER,scenery.fbo);
@@ -995,7 +1014,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       const f=1-fog;
       return 0xff000000|min(255,r*f+148*fog+.5)|(min(255,g*f+151*fog+.5)<<8)|(min(255,b*f+235*fog+.5)<<16);
     }
-    function batch(chunk) {
+    function batch(chunk,cut) {
       const t=chunk.data,n=chunk.surface,actor=!!chunk.dynamic;
       for (let i=0;i<t.length;i+=18) {
         const x0=t[i]-ex,y0=t[i+1]-ey,z0=t[i+2]-ez;
@@ -1004,6 +1023,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         const b0=s*x0-c*z0,b1=s*x1-c*z1,b2=s*x2-c*z2;
         const d0=q*b0+p*y0,d1=q*b1+p*y1,d2=q*b2+p*y2;
         if (max(d0,d1,d2)<near) continue;
+        if(cut&&cut((x0+x1+x2)/3+ex,(y0+y1+y2)/3+ey,(z0+z1+z2)/3+ez))continue;
         const u0=f*(c*x0+s*z0),u1=f*(c*x1+s*z1),u2=f*(c*x2+s*z2);
         const v0=f*(p*b0-q*y0),v1=f*(p*b1-q*y1),v2=f*(p*b2-q*y2);
         if (u0 < -cx*d0 && u1 < -cx*d1 && u2 < -cx*d2 ||
@@ -1053,7 +1073,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         c=Math.cos(yaw); s=Math.sin(yaw);
         p=Math.sin(pitch); q=Math.cos(pitch);
         pixels.fill(0); depth.fill(0);
-        for (let i=0;i<count;i++) batch(fixed[i]);
+        for (let i=0;i<count;i++)batch(fixed[i],fixed[i].fir&&cam.behindFirCut);
         if (count) {background.set(pixels); zBuffer.set(depth);}
         valid=count>0;
       }
