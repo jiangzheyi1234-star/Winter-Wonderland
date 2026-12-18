@@ -115,25 +115,113 @@ window.createField=function(env,ctrl,notify) {
     a.angle+=shortest(desired-a.angle)*min(1,dt*5.5);
     a.move+=(Number(moving)-a.move)*min(1,dt*9);
   }
-  function follow(dt) {
+  // Keep a loose formation. Each companion has its own turning radius and
+  // cadence, and picks an open place to stand in narrow alleys or corners.
+  const stag={},sprite={},party=p.party=[stag,sprite,buddy];
+  const gait={phase:0,move:0};
+  const partyOrder=[buddy,stag,sprite];
+  const turns=[0,.49,-.49,.98,-.98,1.47,-1.47,1.96,-1.96,2.45,-2.45,2.94];
+  function floorAt(x,z){
+    const h=env.height(x,z);
+    return p.flying||p.grounded&&p.y>env.height(p.x,p.z)+.9?max(h,p.y+.09):h;
+  }
+  function openPath(x,z,X,Z,r){
+    const d=hypot(X-x,Z-z);
+    const n=Math.ceil(d/.33);
+    for(let i=1;i<=n;i++){
+      const u=i/n,a=x+(X-x)*u,b=z+(Z-z)*u;
+      if(env.blocked(a,b,r,floorAt(a,b)))return false;
+    }
+    return true;
+  }
+  function choose(q,i,side,back){
+    const radius=q===stag?.61:.44;
+    let best=null,score=Infinity;
+    for(let pass=0;pass<2;pass++){
+      for(const turn of turns){
+        // If the preferred spot is inside masonry, fold the formation
+        // toward the open side. Hysteresis avoids flicker at doorposts.
+        const a=p.yaw+turn,c=cos(a),s=sin(a),k=pass?.69:1;
+        const x=p.x+(side*c-back*s)*k,z=p.z+(side*s+back*c)*k;
+        const y=floorAt(x,z);
+        if(env.blocked(x,z,radius,y)||!openPath(p.x,p.z,x,z,.24))continue;
+        let cost=abs(turn)+pass*.83+.2*abs(turn-(q.turn||0));
+        for(let j=0;j<i;j++){
+          const b=partyOrder[j];
+          cost+=5*max(0,1.03-hypot(x-b.x,z-b.z));
+        }
+        if(cost<score){score=cost;best={x,z,y,turn};}
+        if(!cost||score<abs(turn)-.25)break;
+      }
+      if(score<2)break;
+    }
+    return best;
+  }
+  function follow(dt){
     if(skyway.onIce){
-      const q=skyway.locate(-.97,1.16);
-      buddy.x=q.x;buddy.z=q.z;buddy.y=q.y+.03;buddy.angle=q.yaw;buddy.move=p.move;
+      const poses=[skyway.locate(1.56,-.84),skyway.locate(-1.83,-.52),skyway.locate(-.97,1.16)];
+      for(let i=0;i<3;i++){
+        const q=party[i],a=poses[i];
+        q.x=a.x;q.z=a.z;q.y=a.y;q.yaw=q.angle=a.yaw;q.move=p.move;q.turn=0;q.visible=true;
+      }
+      buddy.y+=.03;gait.phase=p.phase;gait.move=p.move;
       return;
     }
-    const c=cos(p.yaw),s=sin(p.yaw),o=state.ally===3&&env.lake(p.x,p.z)?1.45:.32;
-    const X=p.x-c*1.29+s*o,Z=p.z-s*1.29-c*o;
-    let dx=X-buddy.x,dz=Z-buddy.z;
-    if(!can(X,Z)&&!p.flying){dx=p.x+c*.83-s*.6-buddy.x;dz=p.z+s*.83+c*.6-buddy.z;}
-    const d=hypot(dx,dz),k=d>9?1:1-expSafe(-dt*5.54);
-    buddy.x+=dx*k;buddy.z+=dz*k;
-    const y=env.height(buddy.x,buddy.z);
-    buddy.y+=(max(y,p.flying?p.y+.17:y)-buddy.y)*min(1,10*dt);
-    const a=d>.31?atan2(dx,-dz):p.yaw+.22;
-    buddy.angle+=shortest(a-buddy.angle)*min(1,6*dt);
-    buddy.move+=(min(1,d*1.2)-buddy.move)*min(1,dt*10);
+    const out=state.ally===3&&env.lake(p.x,p.z)?1.45:.32;
+    let travel=0;
+    for(let i=0;i<3;i++){
+      const q=partyOrder[i];
+      const side=i===0?-1.29:i===1?1.56:-1.83;
+      const back=i===0?-out:i===1?-.84:-.52;
+      const goal=choose(q,i,side*(p.flying?1.78:1),back+(p.flying?.31:0));
+      q.visible=!!goal;
+      const a=goal||{x:p.x,y:p.y,z:p.z,turn:0};
+      q.turn=a.turn;
+      const dx=a.x-q.x,dz=a.z-q.z,d=hypot(dx,dz);
+      // Settle immediately on load or after using the village return.
+      if(!Number.isFinite(d)||d>7||!dt||q.yaw==null||env.blocked(q.x,q.z,.30,floorAt(q.x,q.z))){
+        q.x=a.x;q.z=a.z;q.y=a.y;q.yaw=q.angle=p.yaw;q.move=0;
+        continue;
+      }
+      const k=1-Math.exp(-dt*(i===0?5.8:i===1?7:4.8));
+      let x=q.x+dx*k,z=q.z+dz*k;
+      // On a hairpin turn steer round the avatar instead of crossing
+      // through the skirt, then test the entire move against thin rails.
+      const r=hypot(x-p.x,z-p.z);
+      if(r<.85){
+        const u=r>.01?(x-p.x)/r:cos(p.yaw),v=r>.01?(z-p.z)/r:sin(p.yaw);
+        x=p.x+.85*u;z=p.z+.85*v;
+      }
+      if(!openPath(q.x,q.z,x,z,.31)){
+        if(openPath(q.x,q.z,p.x,p.z,.31)&&dist(q)>.88){
+          x=q.x+(p.x-q.x)*k;z=q.z+(p.z-q.z)*k;
+        }else if(d>2.6){
+          x=a.x;z=a.z;
+        }else{x=q.x;z=q.z;}
+      }
+      const moved=hypot(x-q.x,z-q.z);
+      const direction=moved>.012&&d>.3?atan2(x-q.x,q.z-z):p.yaw+(i===0?.22:0);
+      q.yaw+=shortest(direction-q.yaw)*(1-Math.exp(-dt*7.4));
+      q.angle=q.yaw;
+      q.x=x;q.z=z;
+      const y=floorAt(x,z);
+      q.y=max(y,q.y+(y-q.y)*(1-Math.exp(-dt*17)));
+      q.move+=(min(1,moved/dt*.44)-q.move)*(1-Math.exp(-dt*11));
+      if(i===1)travel=min(moved,dt*11);
+    }
+    gait.phase+=travel*2.92;
+    gait.move=stag.move;
   }
-  const expSafe=Math.exp;
+  // The deer samples the terrain at each hoof, in its own delayed frame.
+  function placeCompanion(s,b){
+    if(s<0)return sprite;
+    if(s===1.56&&b===-.84)return stag;
+    if(skyway.onIce)return skyway.locate(s,b);
+    const c=cos(stag.yaw),v=sin(stag.yaw);
+    const x=stag.x+c*(s-1.56)-v*(b+.84),z=stag.z+v*(s-1.56)+c*(b+.84);
+    return {y:floorAt(x,z)};
+  }
+  follow(0);
   function nearby(){
     let nearest=null,best=3.25;
     for(const list of [fixed,wildlife])for(const a of list){
@@ -171,7 +259,18 @@ window.createField=function(env,ctrl,notify) {
   function draw(g,cam,t){
     skyway.draw(g,cam,t);
     trails.draw(g,cam);
-    drawSnowPair(g,p,cam,t,1,skyway.locate);
+    // Guard the line from the lens to the traveller. A pet halfway down
+    // that line can fill the view even when it's metres from the camera.
+    const ax=p.x-cam.x,ay=p.y+1.19-cam.y,az=p.z-cam.z;
+    const length=ax*ax+ay*ay+az*az;
+    for(const q of party){
+      const x=q.x-cam.x,y=q.y+(q===sprite?1.12:q===stag?.93:.55)-cam.y,z=q.z-cam.z;
+      const depth=(x*ax+y*ay+z*az)/max(.01,length);
+      const d=hypot(x-depth*ax,y-depth*ay,z-depth*az);
+      const clear=min(1,max(0,(d-.62)/.59))+min(1,max(0,(depth-.79)/.16));
+      q.view=q.visible===false?0:depth<0?1:min(1,clear);
+    }
+    drawSnowPair(g,gait,cam,t,1,placeCompanion);
     wings.draw(g,cam,t);
     drawSleigh(g,t);
     drawWishes(g,cam,t);
@@ -195,14 +294,15 @@ window.createField=function(env,ctrl,notify) {
     if(hypot(cam.x-p.x,cam.z-p.z,cam.y-p.y-1)>.94){
       if(!cam.focus)shadow(g,p.x,p.z,p.y,.42);
       const hero=g.local(p.x,p.y+.014,p.z,p.yaw);
-      drawTraveler(hero,p.phase,p.grounded?p.move:p.flying?.15:.56,t,0,p.flying,skyway.sparkle);
+      drawTraveler(hero,p.phase,p.grounded?p.move:p.flying?.15:.56,t,0,p.flying,skyway.sparkle,
+        {lean:p.lean,bank:p.bank,land:p.land,detail:hypot(ax,az,ay+.31)<3.9});
       if(p.flying)drawGlider(hero,t);
     }
     const b=buddy;
     const cut=a=>cam.macro>.15&&hypot(cam.x-a.x,cam.y-a.y-1,cam.z-a.z)<1.13;
-    if(ahead(b)&&!cut(b)){
+    if(ahead(b)&&!cut(b)&&b.view>.008){
       if(!cam.focus)shadow(g,b.x,b.z,b.y,.48);
-      drawSpirit(g.local(b.x,b.y+.046,b.z,b.angle),state.ally,t,b.move,true);
+      drawSpirit(g.local(b.x,b.y+.046,b.z,b.angle,b.view),state.ally,t,b.move,true);
     }
     for(const a of wildlife){
       const d=dist(a);

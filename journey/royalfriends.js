@@ -233,7 +233,7 @@
     const t=still?0:time,walk=clamp(p.move||0),k=smooth(amount);
     const a=locate(-1.83,-.52),b=locate(1.56,-.84);
     // A near pass on the free orbit must not fill the screen with a wing.
-    const visibility=q=>cam.x==null?k:k*smooth((hypot(cam.x-q.x,cam.y-q.y-1,cam.z-q.z)-.51)/.79);
+    const visibility=q=>cam.x==null?k:k*smooth(q.view??1)*smooth((hypot(cam.x-q.x,cam.y-q.y-1,cam.z-q.z)-.51)/.79);
     const left=visibility(a),right=visibility(b);
     if(left>.008)sprite(g.local(a.x,a.y,a.z,a.yaw,left),t,walk,p.phase||0);
     if(right<.008)return;

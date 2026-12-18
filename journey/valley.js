@@ -176,6 +176,60 @@ window.buildValley=function() {
       }
     }
   }
+  // A pierced metal railing and inlaid travertine keep the long bridge
+  // readable both from the surface of the lake and high on the stair.
+  const rim=small.mat('gold'),ice=g.mat('ice'),baluster=g.mat('stone');
+  for(const side of [-1,1]){
+    const x=side*3.55;
+    ice.box(side*3.84,-.187,-18,.086,.39,42,'#5185a9');
+    rim.box(side*3.82,-.014,-18,.151,.057,41.98,'#e9c48b');
+    for(let j=0;j<7;j++){
+      const z=2-6*j;
+      for(const [y,a,b,h,tone] of [[-.46,.556,.48,.41,'#4d6798'],[-.052,.502,.468,.134,'#ad7a45'],[.08,.467,.421,.131,'#a5d4ef'],[.211,.423,.348,.096,'#e5bc7c'],[.903,.346,.397,.068,'#e4c58d'],[.967,.419,.437,.102,'#a7c8dd'],[1.22,.39,.436,.077,'#fcdf99']])
+        baluster.tube(x,y,z,a,b,h,tone,12,PI/12,false);
+      for(const outward of [-1,1]){
+        const crest=rim.local(x+outward*.395,.632,z,outward*PI*.5);
+        crest.quad([0,.264,0],[.173,0,0],[0,-.26,0],[-.173,0,0],'#ecc879');
+        crest.quad([0,.192,-.016],[.102,0,-.016],[0,-.19,-.016],[-.102,0,-.016],'#427291');
+        crest.quad([0,.145,-.026],[.043,0,-.026],[0,-.142,-.026],[-.043,0,-.026],'!a4f9ff');
+      }
+      if(j===6)break;
+      const rail=rim.local(x,0,z);
+      for(let k=0;k<6;k++){
+        const span=rail.local(0,.46,-.5-k,PI/2);
+        for(const sign of [-1,1]){
+          const root=[0,sign*.187,0];
+          span.beam(root,[.44,sign*.016,0],.021,.032,'#fbd791',4,false);
+          span.beam(root,[-.44,sign*.016,0],.021,.032,'#e4ac61',4,false);
+        }
+        span.ell(0,0,0,.053,.094,.042,'#d69848',5,3);
+        span.ell(0,.59,0,.085,.027,.153,'#fff1bd',7,3);
+      }
+      // Rounded wind-blown cap, seated on the existing stone coping.
+      const top=g.mat('snow').local(x,1.056,z);
+      for(let k=0;k<5;k++){
+        const a=k*PI/5,b=(k+1)*PI/5;
+        const p=(alpha,s)=>[.141*cos(alpha),.06*sin(alpha)+.009*cos(z+s*.4),s];
+        top.quad(p(a,-.28),p(a,-5.72),p(b,-5.72),p(b,-.28),'#e9f6ff');
+      }
+    }
+    for(let k=0;k<21;k++){
+      const z=2-2*k;
+      const band=rim.local(side*2.63,.084,z);
+      for(const a of [-.094,.094])band.quad([a-.011,0,-1],[a+.011,0,-1],[a+.011,0,1],[a-.011,0,1],'#d3b478');
+      for(const a of [-1,1])band.quad([0,.001,.56*a],[.075,.001,.771*a],[0,.001,.98*a],[-.075,.001,.771*a],'#f3d387');
+      if(k%3===0){
+        const rosette=rim.local(0,.098,z);
+        for(let n=0;n<8;n++){
+          const ray=rosette.local(0,0,0,n*PI*.25);
+          const length=n%2?.558:.764;
+          ray.quad([0,0,.072],[.053,0,.251],[0,0,length],[-.053,0,.251],'#fbdea4');
+        }
+        rosette.disc(0,.004,0,.142,.142,'#407391',8);
+        rosette.disc(0,.006,0,.078,.078,'!9deaff',8);
+      }
+    }
+  }
   // Draw the decorated firs separately so the orbit can pass through their
   // low branches. The full mesh still casts shadows and appears in the lake.
   const firs=artist(true),parcels=[];
@@ -251,6 +305,65 @@ window.buildValley=function() {
       wall(x,start+1.6,.17,3.32);walls.at(-1).h=1;
     }
   }
+  // Broken drifts, copper sedge and winter berries settle in the lee of
+  // trees and along bends in the paths. Use the ground mesh at every root.
+  function winterBanks(){
+    let seed=96341;
+    const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+    const wind=small.mat('pine');
+    const frost=small.mat('snow');
+    function tuft(x,z,size,berry){
+      const y=terrain(x,z);
+      if(y<-.079||blocked(x,z,.06))return;
+      const count=5+floor(rand()*4),cool=sin(x*.27+z*.43)>.03;
+      const root=cool?[32,62,103]:[79,48,89];
+      const stem=cool?[81,163,188]:[186,127,114];
+      const tip=cool?[192,237,246]:[255,215,181];
+      for(let i=0;i<count;i++){
+        const yaw=2.4*i+rand(),h=size*(.267+rand()*.616),k=.29+.94*rand();
+        const a=wind.local(x,y-.036,z,yaw,h);
+        const u=.032+rand()*.039;
+        const A=a.p(-u,0,0),B=a.p(u,0,0),C=a.p(-u*.72,.58,.31*k),D=a.p(u*.63,.58,.31*k);
+        const E=a.p(-u,.756+.275*rand(),k);
+        wind.sink.add(A,B,C,root,root,stem,8);
+        wind.sink.add(B,D,C,root,stem,stem,8);
+        wind.sink.add(C,D,E,stem,stem,tip,8);
+        if(berry&&i===1){
+          const pivot=wind.local(x,y,z,yaw,size);
+          pivot.beam([0,0,0],[-.18,.769,0],.027,.008,'#854342',3,false);
+          pivot.ell(-.18,.77,0,.125,.118,.125,'#e8475a',6,3);
+          pivot.ell(-.184,.868,.012,.095,.037,.095,'#fff7df',5,2);
+        }
+      }
+    }
+    function bank(cx,cz,width,berry){
+      const y=terrain(cx,cz);
+      if(y<-.04||blocked(cx,cz,.38)||road(cx,cz))return;
+      const angle=rand()*.8-.4;
+      if(rand()<.45)frost.ell(cx,y-.098,cz,.76*width,.31*width,.47*width,'#b7cce0',8,4,angle);
+      for(let i=0;i<4;i++){
+        const dx=(.44+i*.087)*width*(i%2?1:-1)+rand()-.5;
+        const dz=sin(angle)*dx+.83*rand()-.26;
+        tuft(cx+dx,cz+dz,(.21+.45*rand())*width,berry&&i===0);
+      }
+    }
+    for(const [x,z,dx,dz,q] of lines){
+      const length=Math.sqrt(q);
+      for(let i=1;i<length;i+=2.1+5*rand()){
+        const side=(rand()<.5?1:-1)*(2.01+rand()*1.21);
+        bank(x+(dx*i-dz*side)/length,z+(dz*i+dx*side)/length,.54+rand()*.82,rand()<.27);
+      }
+    }
+    for(const tree of trees){
+      if(rand()>.72||tree.type==='christmas')continue;
+      bank(tree.x-1.16+rand()*.54,tree.z+.64+rand()*.73,.76+.6*rand(),rand()<.53);
+    }
+    for(let i=0;i<92;i++){
+      const a=i*2.4,r=1.023+.033*rand(),x=2+56*r*cos(a);
+      bank(x,-18+16*r*sin(a)-2*sin(.12*x),.68+.83*rand(),false);
+    }
+  }
+  winterBanks();
   winterFestival(g,small,env,lanterns);
   const chunks=g.build(),details=small.build(),lights=g.lights.slice();
   for(const {piece,center} of parcels)for(const ch of piece.build()){

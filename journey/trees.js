@@ -28,128 +28,171 @@
   const raise=(p,y)=>[p[0],p[1]+y,p[2]];
   const material=(g,name)=>g.mat?.(name)||g;
   const bark='#574057';
-  const needles=['#124156','#0e374d','#1d5861','#275969','#256372'];
-  const drifts=['#dcecff','#d7e7ff','#cadffa','#d2e5ff','#e2efff'];
-
-  // Boughs spiral up the trunk. Each limb bends under its own snow load.
-  // Local u runs along the stem and v across it. The last few needles turn up.
-  function bough(g,r,f,y,a,span){
-    const pine=material(g,'pine'), snow=material(g,'snow');
-    const dx=cos(a),dz=sin(a),bias=(r()-.5)*.46;
-    const w=span*(.24+.056*r())+.057, deep=.144+.158*r()+span*.061;
-    const arc=(.434+.196*r())*span+.147*f;
-    const lift=(.097+.118*r())*span + f*f*.13;
-    const tone=needles[Math.floor(r()*4)], color=drifts[Math.floor(r()*5)];
-    const point=(u,v,h)=>{
-      const z=v*w+span*bias*u*u;
-      return [dx*span*u-dz*z,y-arc*(1-(1-u)**1.86)+lift*u*u+h*deep,dz*span*u+dx*z];
-    };
-    const sections=[[.02,.24,.51],[.24,.75,.93],[.49,.86,1],[.685,.76,.95],[.806,.56,.73],[.88,.33,.47]];
-    // Darken the snow in the shade of the upper canopy. The outer rim
-    // reflects sky-blue light, and the tip gets a soft pale highlight.
-    const rgb=parseInt(color.slice(1),16), base=[rgb>>16,rgb>>8&255,rgb&255];
-    const vertex=(pt,v)=>{
-      const shade=1-v;
-      return [snow.p(...pt),[base[0]-shade*75,base[1]-shade*64,base[2]-shade*35]];
-    };
-    function drift(A,B,C){
-      snow.sink.add(A[0],B[0],C[0],A[1],B[1],C[1],snow.kind);
+  // Grow a laden branch along a bent spine. Each lateral shoot keeps a strip
+  // of dark needles beneath its cushion of snow and falls at a different angle.
+  function bough(g,r,f,y,a,span,close){
+    const pine=material(g,'pine'),snow=material(g,'snow');
+    const dx=cos(a),dz=sin(a),bias=(r()-.5)*.38;
+    const w=span*(.235+.136*r())+.085;
+    const arc=(.41+.19*r())*span+.146*f;
+    const up=(.067+.118*r())*span + f*f*.13;
+    const thickness=(.118+.086*span)*(.85+.45*r());
+    const roll=(r()-.5)*.25,reach=.80+.165*r(),light=.88+.12*r();
+    function point(u,v,h){
+      const d=v*w+span*bias*u*u;
+      const bend=arc*u*(1.64-.64*u)-up*u**4;
+      const weight=w*(.112*v*v+roll*v);
+      return [dx*span*u-dz*d,y-bend-weight+h*thickness,dz*span*u+dx*d];
     }
-    // Cross-sections of each crest meet its band of needles on the underside.
-    let prev,row;
-    for(const [u,width,thickness] of sections){
-      const side=width*(.92+.16*r()), rise=thickness*(.92+.16*r());
-      const now=[point(u,-side*.82,-.11),point(u,-side,.24*rise),
-        point(u,-side*.63,.81*rise),point(u,.018,rise),
-        point(u,side*.63,rise*.81),point(u,side,.24*rise),point(u,side*.81,-.11)];
-      const light=.12+.86*(1-(1-u)**1.6);
-      const rim=now.map((pt,i)=>vertex(pt,light*(1-.59*((i-3)/3)**2)));
-      if(prev){
-        for(let i=0;i<6;i++){
-          drift(row[i],rim[i+1],rim[i]);
-          drift(row[i],row[i+1],rim[i+1]);
-        }
-        pine.quad(prev[0],now[0],now[6],prev[6],needles[1]);
+    const emit=(m,A,B,C)=>m.sink.add(A[0],B[0],C[0],A[1],B[1],C[1],m.kind);
+    const leaf=(u,v,h,k)=>[pine.p(...point(u,v,h)),[12+75*k,39+118*k,51+91*k]];
+    const cap=(u,v,h,k)=>[snow.p(...point(u,v,h)),[139+116*k,169+86*k,206+49*k]];
+    // A second highlight just above the blue reflected edge rounds the drift
+    // even when viewed from underneath. Occlusion fades towards the crown.
+    const sections=close?[.04,.34,.59,.77,.918]:[.025,.47,.818];
+    let row;
+    for(const t of sections){
+      const u=reach*t,profile=.14+.87*sin(PI*t)**.56,H=profile*(.78+.42*r());
+      const W=profile*(.98+.22*r()),L=light*(.08+.89*Math.sqrt(t));
+      const next=[cap(u,0,H,L)];
+      for(const sign of [-1,1]){
+        const v=sign*W*(.81+.34*r());
+        const b=u*(.99+.069*r());
+        next.push(cap(b,.73*v,.78*H,L*.96));
+        next.push(cap(b,v,.17*H,L*.68));
+        if(close)next.push(cap(b-.012,.84*v,-.08,L*.13));
       }
-      prev=now;row=rim;
+      if(!row){row=next;continue;}
+      for(const sign of [-1,1]){
+        const n=close?3:2,base=sign===1?n:0;
+        for(let j=0;j<n;j++){
+          const l=j?base+j:0,k=base+j+1;
+          emit(snow,row[l],row[k],next[k]);
+          emit(snow,row[l],next[k],next[l]);
+        }
+      }
+      row=next;
     }
-    const end=vertex(point(.908,0,.04),.68);
-    for(let j=0;j<6;j++)drift(row[j],row[j+1],end);
-    const tip=point(1,0,-.03);
-    pine.tri(prev[0],tip,prev[6],tone);
+    const toe=cap(reach,0,.081,.71*light);
+    const low=leaf(.49,0,-.65,.02),stem=leaf(.03,0,-.24,0),tip=leaf(1,0,-.07,.81);
     for(const sign of [-1,1]){
-      // Needle fans reach past the drift in offset pairs. Their folded faces
-      // catch reflected blue light from above and stay dark when seen below.
-      for(let j=0;j<6;j++){
-        const u=.065+.136*j+.045*r(),fuzz=.23+.93*sin((u+.09)*PI);
-        const l=point(u,fuzz*.39*sign,-.14),b=point(u+.086,fuzz*.72*sign,-.04);
-        const t=point(Math.min(1,u+.17+r()*.088),fuzz*sign*(.93+.31*r()),-.15-.71*r());
-        const e=point(u+.178,.58*fuzz*sign,-.21);
-        pine.tri(l,t,b,tone);
-        pine.tri(b,t,e,needles[(j+1)%5]);
-        pine.tri(l,e,t,needles[1]);
-        if(j%2)pine.tri(b,mix(l,t,.74),point(Math.min(1,u+.275),fuzz*sign*.99,-.93),tone);
+      const n=close?3:2,base=sign===1?n:0;
+      for(let j=0;j<n;j++)emit(snow,row[j?base+j:0],row[base+j+1],toe);
+      const flank=leaf(.49,.88*sign,-.09,.27);
+      emit(pine,stem,low,flank);emit(pine,flank,low,tip);
+      emit(pine,flank,toe,tip);
+      const count=close?7:4;
+      for(let j=0;j<count;j++){
+        const t=(j+.39+.35*r())/count;
+        const u=.05+t*.77,W=(.65+.48*sin(PI*t)-.49*t)*sign;
+        const root=leaf(u,.45*W,-.15-.21*r(),.05);
+        const joint=leaf(u+.064,.71*W,-.033,.31);
+        const end=leaf(u+.128,.52*W,-.09,.16);
+        const d=.94+.57*r(),drop=.16+.79*r();
+        const k=.57+.37*r();
+        const distal=leaf(u+.121+.155*r(),W*d,-drop,k);
+        emit(pine,root,joint,distal);emit(pine,joint,end,distal);
+        const curl=leaf(u+.209+.11*r(),W*.84,-drop-.41,.62);
+        const split=leaf(u+.11,W*.81,-drop*.48,.28);
+        emit(pine,end,curl,split);
+        if(close&&j>1){
+          const barb=leaf(u+.154,W*d*.88,-drop*.71,.51);
+          emit(pine,joint,barb,leaf(u+.197,W*(d+.168),-.49*drop,.89));
+          emit(pine,split,barb,leaf(u+.215,W*(d+.045),-drop-.39,.94));
+          emit(pine,split,barb,leaf(u+.281,W*1.11,-drop-.58,.72));
+          emit(pine,split,end,leaf(u+.286,W*.574,-drop*.72,.58));
+        }
+        // Little pockets of snow where two sprays meet, separate from the
+        // upper drift. The short lower edge catches light from the snowfield.
+        if(j>0&&j%2===0&&t<.87){
+          const P=cap(u,.48*W,.28,.43),Q=cap(u+.113,W*1.05,.69,.96);
+          const A=cap(u+.043,W*1.24,-.01,.43),B=cap(u+.209,W*1.01,-.12,.61);
+          const C=cap(u+.171,W*.51,-.09,.23);
+          emit(snow,P,A,Q);emit(snow,Q,A,B);emit(snow,P,Q,C);emit(snow,C,Q,B);
+        }
       }
     }
   }
-  function heroFir(g,r){
+  function heroFir(g,r,close){
     const wood=material(g,'wood'),snow=material(g,'snow');
-    const height=.95+r()*.065, width=.91+.13*r(), phase=r()*TAU;
+    const height=.95+r()*.065,width=.91+.13*r(),phase=r()*TAU;
     const root=2.48*height;
-    wood.tube(0,-.63,0,.26,.144,root+1.35,bark,12,0,false);
+    wood.tube(0,-.63,0,.26,.144,root+1.35,bark,10,0,false);
     wood.tube(0,root+.72,0,.15,.027,4.72*height,bark,8,0,false);
-    for(let i=0;i<6;i++){
-      const a=i*TAU/6+phase, t=rotate(.5+r()*.3,-.08,a);
+    for(let i=0;i<5;i++){
+      const a=i*TAU/5+phase,t=rotate(.5+r()*.3,-.08,a);
       wood.beam([0,.51,0],t,.15,.062,bark,5,false);
       snow.ell(t[0]*.55,.024,t[2]*.55,.46,.13,.22,'#d3e3ff',6,3,a);
     }
-    const counts=[9,9,9,8,8,8,7,7,6,5,4];
-    counts.forEach((count,k)=>{
-      const f=k/(counts.length-1),pos=root+height*5.33*f;
-      const w=width*(.32+2.14*(1-f**1.28));
-      for(let i=0;i<count;i++){
-        const a=phase+2.4*k+(i+r()*.27)*TAU/count;
-        bough(g,r,f,pos+height*(r()-.5)*.43,a,w*(.88+.25*r()));
-      }
-    });
-    const top=height*7.94;
-    const pine=material(g,'pine');
-    for(let j=0;j<7;j++){
-      const a=j*2.4, p=rotate(.27-.024*j,top+.04*j,a);
-      pine.beam([0,top-.53,0],p,.078,0,'#2f6169',5,false);
+    // The coarse and finely modelled trees share a low bark skirt at eye
+    // height. Narrow flakes break the vertical line above the root flare.
+    for(let i=0;i<14;i++){
+      const a=phase+i*TAU/14;
+      const p=rotate(.258,.014,a),q=rotate(.254,.169,a+.191);
+      const t=rotate(.216,1.17+.69*sin(2*a),a+.079);
+      const mid=rotate(.244,.68+.16*cos(3*a),a+.148);
+      wood.tri(p,q,mid,i%2?'#74516a':'#372d47');
+      wood.tri(p,t,mid,i%2?'#8f655c':'#463250');
     }
-    snow.ell(0,top-.116,0,.138,.41,.138,'#e4f0ff',8,4);
+    const count=close?74:58;
+    for(let i=0;i<count;i++){
+      const t=i/(count-1),f=t*(.758+.242*t);
+      const y=root+height*5.33*f+(r()-.5)*.422;
+      const a=phase+2.39996*i+r()*.28;
+      const widthAtY=width*(.33+2.16*(1-f**1.24));
+      bough(g,r,f,y,a,widthAtY*(.8+.35*r()),close);
+    }
+    // Stagger the small top shoots on the trunk, then taper to one bud.
+    const top=height*7.94,pine=material(g,'pine');
+    for(let j=0;j<13;j++){
+      const a=j*2.4+phase,v=j/12,d=.65-.46*v;
+      const y=top-.87+.899*v;
+      const root=[0,y+.11,0],crest=rotate(.46*d,y+.18,a);
+      const end=rotate(d,y-.23+.24*v,a);
+      for(const s of [-1,1]){
+        const b=rotate(.62*d,y-.125+.16*v,a+.61*s);
+        snow.tri(root,crest,b,'#afc7ef');
+        snow.tri(crest,end,b,'#def0ff');
+        pine.tri(root,end,b,'#295465');
+        pine.tri(end,b,rotate(.93*d,y-.31+.3*v,a+.43*s),'#357374');
+      }
+    }
+    snow.ell(0,top+.059,0,.089,.218,.103,'#e4f0ff',6,3);
   }
 
-  // Distant pines share the curved, sagging silhouette with a smaller mesh.
+  // Beyond the town each branch uses a small fan with the same vertex
+  // lighting and staggered tips, rather than a stack of concentric cones.
   function spruce(g,r){
     const snow=material(g,'snow'),pine=material(g,'pine');
     const h=.88+r()*.22,w=.84+r()*.24,phase=TAU*r();
     const wood=material(g,'wood');
-    wood.tube(0,-.54,0,.26,.057,7.59*h+.6,bark,7,0,false);
-    const counts=[7,6,6,5,4,3];
-    counts.forEach((n,k)=>{
-      const f=k/5;
-      for(let i=0;i<n;i++){
-        const a=phase+2.41*k+(i+.23*r())*TAU/n;
-        const rad=w*(2.44-1.67*f**1.41)*(.81+r()*.34);
-        const y=h*(2.27+4.49*f)+r()*.43-.21;
-        const d=.31+rad*(.33+.12*r());
-        const p=[0,y+.57,0],t=rotate(rad,y-d,a);
-        const m=rotate(rad*.51,y-d*.41+.285,a);
-        const L=rotate(rad*.62,y-d*.84,a-.66),R=rotate(rad*.62,y-d*.86,a+.62);
-        const B=rotate(rad*.91,y-d+.21,a-.16),C=rotate(rad*.91,y-d+.21,a+.16),ice=drifts[(k+i)%5];
-        snow.tri(p,L,m,ice);snow.tri(p,m,R,ice);
-        snow.tri(m,L,B,ice);snow.tri(m,B,C,ice);snow.tri(m,C,R,ice);
-        const tL=rotate(rad*.9,y-d-.26,a-.41),tR=rotate(rad*.92,y-d-.29,a+.37);
-        pine.tri(L,B,tL,needles[i%5]);pine.tri(R,C,tR,needles[(i+2)%5]);
-        pine.tri(B,C,raise(t,-.31),needles[0]);
-        pine.tri(p,L,tL,needles[1]);pine.tri(p,R,tR,needles[1]);
+    wood.tube(0,-.54,0,.26,.057,7.59*h+.6,bark,6,0,false);
+    const n=26;
+    for(let i=0;i<n;i++){
+      const a=phase+2.4*i+.31*r(),t=i/n,f=t*(.742+.258*t);
+      const rad=w*(2.57-2.15*f**1.38)*(.78+r()*.42);
+      const y=h*(2.19+5.1*f)+r()*.54-.23;
+      const d=.22+rad*(.32+.14*r()),width=.44+.24*r();
+      const vert=(u,v,h)=>snow.p(...rotate(rad*u,y-d*(u+h),a+width*v));
+      const P=vert(.034,0,-.28),M=vert(.64,0,-.37);
+      const A=vert(.67,-1,.16),B=vert(.67,1,.14);
+      const T=vert(.96,-.21,-.05),V=vert(.94,.25,-.03);
+      const inner=[87,136,178],edge=[136,174,212],top=[227,239,255];
+      snow.sink.add(P,M,A,inner,top,edge,snow.kind);snow.sink.add(M,A,T,top,edge,edge,snow.kind);
+      snow.sink.add(P,M,B,inner,top,edge,snow.kind);snow.sink.add(M,B,V,top,edge,edge,snow.kind);
+      snow.sink.add(M,T,V,top,edge,edge,snow.kind);
+      const leaf=(X,Y,Z)=>pine.sink.add(X,Y,Z,[8,40,61],[26,86,94],[30,105,111],pine.kind);
+      const low=vert(.56,0,.34);
+      for(const s of [-1,1]){
+        const side=s<0?A:B,end=s<0?T:V;
+        const spur=vert(.87+.12*r(),.87*s,.17+.19*r());
+        leaf(P,side,low);leaf(side,end,spur);
+        leaf(low,end,vert(.99,.52*s,.33+.29*r()));
       }
-    });
-    snow.ell(0,7.18*h,0,.187,.55*h,.187,'#dae9ff',6,3);
+      leaf(T,V,vert(1.06,0,.16));
+    }
+    snow.ell(0,7.08*h,0,.208,.58*h,.208,'#dae9ff',6,3);
   }
-
   // Winter trees are open through the centre. The horizontal limbs have their
   // own thin strip of frost, and tapered bifurcations keep the silhouette airy.
   function limb(g,p,q,w,v,color){
@@ -164,19 +207,39 @@
       g.tri(l,b,q,frost);g.tri(l,q,e,color);g.tri(b,q,e,color);
     }
   }
-  function tuft(g,pos,d,h,p,r,n=4,slope=0){
-    const a=r()*TAU,hi=[],lo=[],bottom=raise(pos,-h*.70),top=raise(pos,h);
-    for(let i=0;i<n;i++){
-      const dir=a+i*TAU/n;
-      const drape=cos(dir-slope)*d*(slope?.41:.07);
-      lo.push(add(pos,rotate(d*(.93+.18*r()),-h*.24+drape,dir)));
-      hi.push(add(pos,rotate(d*(.61+.37*r()),h*(.51+.21*r())+.72*drape,dir+.37)));
+  // Birch and juniper tips carry a narrow mantle, not a solid clump.
+  // The last two boughs fork repeatedly and stay visible through the snow.
+  function tuft(g,p,q,palette,r,close){
+    const snow=material(g,'snow'),mid=mix(p,q,.5);
+    const a=Math.atan2(q[2]-p[2],q[0]-p[0]);
+    const width=.13+.068*r(),length=close?.8:.68;
+    const profile=(t,u,h)=>add(mix(mid,q,2*length*(t-.5)),rotate(width*u,width*h,a+PI/2));
+    const [low,rim,white]=palette;
+    const root=profile(.01,0,.09),tip=profile(.95,0,0);
+    const top=profile(.43,0,1.35),bottom=profile(.49,0,-.47);
+    for(const s of [-1,1]){
+      const l=profile(.23,.72*s,.19),b=profile(.59,s,.24),m=profile(.86,.55*s,.13);
+      snow.tri(root,l,top,rim);snow.tri(l,b,top,white);
+      snow.tri(top,b,m,white);snow.tri(m,top,tip,rim);
+      snow.tri(root,bottom,l,low);snow.quad(bottom,l,b,m,rim);snow.tri(bottom,m,tip,low);
     }
-    for(let i=0;i<n;i++){
-      const j=(i+1)%n;
-      g.tri(bottom,lo[i],lo[j],p[0]);
-      g.quad(lo[i],lo[j],hi[j],hi[i],p[1]);
-      g.tri(top,hi[j],hi[i],p[2]);
+    if(!close)return;
+    const wood=material(g,'wood');
+    for(const s of [-1,1]){
+      for(let k=0;k<2;k++){
+        const start=mix(p,q,.47+.39*k);
+        const yaw=a+s*(.18+r()*.88),size=.31+.44*r();
+        const elbow=add(start,rotate(size*.73,size*(.19+.77*r()),yaw));
+        const end=add(elbow,rotate(size*.61,.22+.43*r(),yaw+.21*s));
+        limb(wood,start,elbow,.044,.027,bark);
+        limb(wood,elbow,end,.027,0,bark);
+        for(let i=0;i<2;i++){
+          const d=add(elbow,rotate(size*(.37+.38*r()),.15+.28*r(),yaw+(i-.5)*1.86));
+          limb(wood,mix(elbow,end,r()*.58),d,.018,0,bark);
+        }
+        const v=mix(start,elbow,.73);
+        if(k===0)snow.ell(v[0],v[1]+.054,v[2],.16,.085,.106,white,5,3,yaw);
+      }
     }
   }
   const palette={
@@ -292,12 +355,9 @@
       limb(wood,mix(mid,fork,.57),rotate(1.1*d,y+.53,a+.52),.039,0,color);
       limb(wood,mix(start,mid,.73),rotate(.56*d,y+.45,a+.85),.055,0,color);
       limb(wood,mix(mid,fork,.39),rotate(.66*d,y+.86,a+.04),.041,0,color);
-      const tuftPos=i%2?mix(mid,fork,.66):mix(mid,end,.56);
-      tuft(g,raise(tuftPos,.012),.56,.225,p,r,5,a+.2);
-      if(i%2){
-        const tip=rotate(1.15*d,y+.21,a-.42);
-        tuft(g,tip,.32,.18,p,r,5,a-.5);
-      }
+      const close=Math.abs(g.x)<24&&Math.abs(g.z)<49;
+      tuft(g,mid,i%2?fork:end,p,r,close);
+      if(i%2||close)tuft(g,mid,i%2?end:fork,p,r,close);
     }
     limb(wood,[.11,h+.36,-.15],[.09,h+1.87,-.35],.08,0,color);
     for(let i=0;i<3;i++)
@@ -305,7 +365,8 @@
   }
   window.tree=function(g,type,seed){
     const r=random(seed);
-    if(type==='hero')heroFir(g,r);
+    if(type==='hero')heroFir(g,r,true);
+    else if(type==='fir'&&g.s>.5&&Math.abs(g.x)<24&&g.z>-9&&g.z<42)heroFir(g,r,false);
     else if(type==='fir')spruce(g,r);
     else if(type==='rose')cherry(g,r);
     else crown(g,type,r);

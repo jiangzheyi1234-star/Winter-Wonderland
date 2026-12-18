@@ -206,16 +206,16 @@ window.buildStarFir=function(g,env){
   gift(-.92,-3.51,.88,3.39,1,.84);
   gift(-1.82,-3.18,.73,2.9,0,.56);
   shine(f,1.68,1.55,3.05,'#ffbf49',1.09);
-  const shade=['#134939','#195449','#0d5143','#11544b'];
+  const shade=['#104334','#175647','#0d5143','#10564b'];
   const evergreen=['#1c7355','#21825d','#187a55','#177761','#14705b'];
-  const shoot=['#2baa76','#2ba583','#43ab81','#219977','#3fa977','#4aaa78'];
-  const buds=['#78be88','#5aaf78','#56b289','#8bc88c'];
+  const shoot=['#42bf8a','#34ab83','#61c48f','#33ad80','#4ab77c','#65b980'];
+  const buds=['#8ed398','#70ce92','#6ac99d','#add48f'];
   const sat=x=>max(0,min(x,1));
   const mix=(a,b,t)=>a+(b-a)*t;
   // A shoot has a rounded spine and two ranks of needles, brought to
   // individual points. The outer ranks curl up in the gaps between branches.
   const anchors=[];
-  function spray(m,start,end,w,bright){
+  function spray(m,start,end,w,bright,outer){
     if(bright)anchors.push(m.p(...end));
     const [x,y,z]=start,[X,Y,Z]=end;
     const dx=X-x,dz=Z-z,len=hypot(dx,dz);
@@ -241,11 +241,24 @@ window.buildStarFir=function(g,env){
         const edge=point(t+.125,s*.41,.09+random()*.09);
         const tint=bright&&detail()<.15?buds[floor(detail()*buds.length)]:top;
         if(bright||j%2)gradient(m,base,edge,far,low,col,tint);
+        // The outer sprays are serrated along both sides of the rachis.
+        // Keep the lighter tips thin, so only the exposed shoots catch a glint.
+        if(outer){
+          const tooth=point(t+.085,s*.61*k,.073);
+          const tint=buds[(j+(s>0?2:0))%buds.length];
+          const tip=point(t+.174+j*.013,s*(1.32+.37*cos(j*3+s))*k,(.42+.39*sin(j*1.8+s))*k);
+          gradient(m,edge,tooth,tip,col,top,tint);
+        }
         // A narrow second rank curls down from the spine. Each needle
         // emerges from the previous blade so that no bright shards detach.
         const underside=point(t+.088,s*.39,-.25);
         const barb=point(t+.17+detail()*.18,s*(1.23+.64*detail())*k,-(.48+detail()*.33)*k);
-        if(bright)gradient(m,edge,underside,barb,col,low,tint);
+        if(bright&&(outer||j%2))gradient(m,edge,underside,barb,col,low,tint);
+        if(outer&&j%2===0){
+          const fork=point(t+.17,s*.78*k,-.36*k);
+          const needle=point(t+.262,s*1.175*k,-.87*k);
+          gradient(m,underside,fork,needle,low,col,buds[(j+1)%4]);
+        }
         if(bright&&(j===1||j===5)){
           const spike=point(t+.27+detail()*.11,s*(1.11+.71*detail())*k,(.32+detail()*.7)*k);
           gradient(m,base,edge,spike,col,top,tint);
@@ -273,7 +286,8 @@ window.buildStarFir=function(g,env){
     for(let j=0;j<n;j++){
       const i=(j+1)%n;
       gradient(m,base,A[j],A[i],'#819ccc','#cbdaf8','#cbdaf8');
-      m.quad(A[j],B[j],B[i],A[i],'#bed7f2');
+      gradient(m,A[j],B[j],B[i],'#adc6ec','#ddecff','#c7dfff');
+      gradient(m,A[j],B[i],A[i],'#adc6ec','#c7dfff','#afc3e8');
       m.quad(B[j],C[j],C[i],B[i],'#dfedff');
       m.tri(C[j],peak,C[i],'#e5f9ff');
     }
@@ -319,9 +333,22 @@ window.buildStarFir=function(g,env){
         gradient(m,start,elbow,tip,dark,dark,green);
         const spur=[tip[0]-s*.34*w,tip[1]-.082*size,tip[2]+.104*size];
         gradient(m,start,elbow,spur,dark,green,shoot[(i+j)%shoot.length]);
-        if(y<3.8){
+        if(y<4.65){
           // Fine trailing growth under the widest bottom branches.
           const joint=[x+s*.21*w,h-.185*size,z+.275*size];
+          if(y<3.82&&j>3){
+            // A single terminal bud forks into two downward tufts.
+            const tipY=h-(.39+.113*sin(i+2*j))*size;
+            const tipZ=z+(.47+.071*sin(i*.7+j))*size;
+            const base=[x+s*.57*w,tipY,tipZ];
+            const curl=[x+s*.64*w,tipY-.032*size,tipZ+.154*size];
+            const colour=shoot[(i+j+1)%shoot.length];
+            gradient(m,joint,base,curl,dark,green,colour);
+            for(let l=0;l<3;l++){
+              const tooth=[x+s*(.38+l*.28)*w,tipY-(.135+.059*sin(j+l))*size,tipZ+(.175-l*.06)*size];
+              gradient(m,base,curl,tooth,green,colour,buds[(j+l)%4]);
+            }
+          }
           for(let k=0;k<2;k++){
             const tooth=[x+s*(.45+.38*k)*w,h-(.42+.079*sin(j+i))*size,z+(.46-.11*k)*size];
             gradient(m,elbow,joint,tooth,dark,green,shoot[(i+j+k)%shoot.length]);
@@ -350,13 +377,13 @@ window.buildStarFir=function(g,env){
       end[0]+=s*(.42+random()*.43)*(1.37-v)*size;
       end[1]+=(random()-.52)*.68*size;
       end[2]+=(random()-.37)*.26*size;
-      spray(m,root,end,(.31-.118*v)*size,j>2);
+      spray(m,root,end,(.31-.118*v)*size,j>2,y<5.4&&j>4);
     }
     const end=core(1);end[2]+=.176*size;end[1]+=(.16*t-.16)*size;
-    spray(m,core(.69),end,.235*size,true);
+    spray(m,core(.69),end,.235*size,true,y<7.82);
     if(random()<.55&&y<11.3){
       const sm=snow.local(0,y,0,-a);
-      const [x,h,z]=core(.792),k=(.79+random()*.41)*size;
+      const [x,h,z]=core(.826),k=(.86+random()*.38)*size;
       const sx=x+(random()-.5)*.29*size;
       drift(sm,[sx,h+.146*size,z],.53*k,.45*k,.221*k);
       const side=random()>.5?1:-1;
@@ -388,7 +415,7 @@ window.buildStarFir=function(g,env){
     const len=hypot(x,z)||1,tx=z/len,tz=-x/len;
     const stem=(t,d,l)=>[x*(1-t)+d*tx,y-.11*t-.21*sin(PI*t)+l,z*(1-t)+d*tz];
     const tip=stem(1,0,0);
-    leaf.beam(anchor,stem(.54,0,0),.101,.069,'#195a37',5,false);
+    leaf.beam(stem(0,0,0),stem(.54,0,0),.101,.069,'#195a37',5,false);
     leaf.beam(stem(.54,0,0),tip,.069,.039,'#288364',5,false);
     for(const side of [-1,1])for(let j=0;j<6;j++){
       const t=j*.142,w=side*(.82-.44*t)*(.66+detail()*.51);

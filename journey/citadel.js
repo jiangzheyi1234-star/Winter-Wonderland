@@ -30,7 +30,7 @@ window.buildCitadel = function buildCitadel(g, env) {
     a=mat(a,'gold');
     const facets=r<.3?5:8;
     a.tube(x,y-r*.8,z,r*.36,r,r*.8,gold,facets,0,false);
-    a.tube(x,y,z,r,r,1.55*r,cream,facets,0,false);
+    if(r<=.3)a.tube(x,y,z,r,r,1.55*r,cream,facets,0,false);
     a.tube(x,y+1.55*r,z,1.19*r,.098*r,r*1.35,blue,facets);
     a.tube(x,y+1.48*r,z,1.19*r,1.17*r,.12*r,gold,facets,0,false);
     if(r>.3)for(let k=0;k<8;k++) {
@@ -41,8 +41,19 @@ window.buildCitadel = function buildCitadel(g, env) {
       // Octagonal leaded lanterns with little cusps cut into the cowl.
       for(let j=0;j<8;j++) {
         const side=a.local(x,y,z,tau*(j+.5)/8,r);
+        // Each lens is amber at the rim and nearly clear at the wick.
+        // Space around the wick preserves its profile through the bloom.
+        const wick=side.p(0,.868,.967);
+        const bronze=[153,53,32],amber=[235,120,39],flame=[255,244,166];
+        const oct=[[-.383,0],[.383,0],[.383,1.55],[-.383,1.55]];
+        for(let i=0;i<4;i++){
+          const p=side.p(...oct[i],.924),q=side.p(...oct[(i+1)%4],.924);
+          side.sink.add(p,q,wick,i%2?amber:bronze,amber,flame,emissive);
+        }
         for(const s of both) {
           side.tri([.392*s,1.519,.96],[.392*s,1.053,.96],[0,1.429,.96],gold);
+          side.tri([.391*s,.751,.939],[.238*s,.301,.957],[.382*s,.452,.938],gold);
+          side.tri([.241*s,.298,.957],[.067*s,.114,.971],[.389*s,.074,.959],blue);
           side.tri([.392*s,0,.96],[.392*s,.297,.96],[0,.064,.96],ink);
         }
         side.tri([-.19,1.62,1.125],[.19,1.62,1.125],[0,2.461,.491],ice);
@@ -51,7 +62,7 @@ window.buildCitadel = function buildCitadel(g, env) {
       crystal(a,x,y+2.95*r,z,.207*r,.614*r,frost);
       crystal(a,x,y-.753*r,z,.32*r,.85*r,cream);
     }
-    a.glow(x,y+r*.74,z,'#ffb548',r*5.5);
+    a.glow(x,y+r*.74,z,'#ffb548',r*(r>.3?3.68:5.5));
   }
   function crystal(a,x,y,z,r,h,c=frost) {
     a=mat(a,'glass');
@@ -115,6 +126,115 @@ window.buildCitadel = function buildCitadel(g, env) {
       }
     }
   }
+  // Compass flowers cut from spun glass. The web is a connected fan of
+  // individual panes. Each stop has its own reflection and an inset edge.
+  function compass(a,x,y,z,w,h,shoulder,cold,dark,tone,rich) {
+    const H=h/w,S=shoulder/w;
+    const med=.426*H, crown=S+.254*(H-S);
+    const goldwork=mat(a,'gold'), stone=mat(a,'stone');
+    const at=(u,v,d=0)=>[x+w*u,y+w*v,z+.067+d];
+    const pane=(u,v,b,C,D,F)=>a.sink.add(a.p(...u),a.p(...v),a.p(...b),C,D,F,emissive);
+    const blueGlass=cold||dark;
+    const outline=blueGlass?'#112258':'#3b2043';
+    const lead=blueGlass?'#83cfd9':'#dda05b';
+    const deep=dark?[22,29,81]:cold?[34,46,139]:[58,32,92];
+    const lapis=dark?[43,75,152]:cold?[71,103+31*tone,238]:[212,68+25*tone,62];
+    const bloom=dark?[47,119,187]:cold?[95,208+35*tone,253]:[252,146+38*tone,76];
+    const core=dark?[113,159,206]:cold?[187,250,255]:[255,214,121];
+    const pair=cold?[[218,130,50],[255,238,162]]:[[57,56,161],[100,208,255]];
+    const frostEdge=blueGlass?[48,155,208]:[195,66,96];
+    function join(A,B,r=.009,col=outline,d=.007) {
+      const u=B[0]-A[0],v=B[1]-A[1],k=r/Math.hypot(u,v);
+      const q=(p,s)=>at(p[0]+s*k*v,p[1]-s*k*u,d);
+      stone.quad(q(A,-1),q(B,-1),q(B,1),q(A,1),col);
+    }
+    const hub=[0,med];
+    for(const s of both){
+      // Slender coloured lozenges edge the central field, alternating
+      // garnet and honey in the warm bays, lilac and cyan in the cold.
+      const edge=[
+        [.5,0],[.5,.075*H],[.5,.221*H],[.5,med],[.5,.5*(med+S)],[.5,S],
+        [.452,S+.283*(H-S)],[.30,S+.613*(H-S)],[0,H]
+      ];
+      let prev,op;
+      const pos=(p,d=0)=>at(p[0],p[1],d);
+      for(let i=0;i<edge.length;i++){
+        const [u,v]=edge[i],A=[s*u,v],B=[s*u*.816,v*.926+med*.074];
+        if(i){
+          const color=i%2===0?frostEdge:lapis;
+          pane(pos(prev),pos(A),pos(B),deep,color,lapis);
+          pane(pos(prev),pos(B),pos(op),color,lapis,deep);
+          pane(pos(op),pos(B),pos(hub),i%3===2?lapis:bloom,i%2===0?lapis:bloom,core);
+          join(op,B,.011);
+          if(i<7)join(A,B,.007);
+        }
+        if(i===3||rich&&i===1){
+          const U=.457*s,r=i===3?.131:.061;
+          jewel(a,x+w*U,y+w*v,z+.089,w*.036,w*r,!cold);
+        }
+        prev=A;op=B;
+      }
+      const sill=[0,med*.074], foot=[.408*s,med*.074];
+      pane(pos(sill),pos(foot),pos(hub),lapis,bloom,core);
+      pane(pos([0,0]),pos([.5*s,0]),pos(foot),deep,lapis,deep);
+      pane(pos([0,0]),pos(foot),pos(sill),deep,deep,lapis);
+      join(foot,sill);
+      // Turn the tracery inward at the head and sill of the window.
+      for(const [v,sign] of [[med*.074,1],[crown,-1]]){
+        const sep=med-sign*.247;
+        const h=abs(v-sep);
+        const root=[0,v],bud=[0,sep],elbow=[s*.243,sep-sign*h*.429];
+        const outer=[s*.408,sep-sign*h*.672];
+        pane(pos(root,.008),pos(elbow,.008),pos(bud,.008),deep,bloom,core);
+        const heel=[s*.183,v+sign*.065];
+        if(rich&&h>.36){
+          const knee=[s*.115,sep-sign*h*.274];
+          const flower=[0,sep-sign*h*.656];
+          pane(pos(flower,.015),pos(knee,.015),pos(bud,.015),pair[0],frostEdge,core);
+          join(flower,knee,.007,outline,.018);
+          join(knee,bud,.007,outline,.018);
+        }
+        pane(pos(heel,.009),pos(outer,.009),pos(elbow,.009),pair[0],deep,pair[1]);
+        join(root,elbow,.01,outline,.015);
+        join(elbow,bud,.009,outline,.015);
+        join(elbow,outer,.008,outline,.015);
+        join(outer,heel,.009,outline,.015);
+        join(root,bud,.007,outline,.017);
+        join([.408*s,med],elbow,.008,outline,.013);
+        if(rich&&h>.425){
+          blade(goldwork,at(0,sep,.021),at(s*.154,sep-sign*.354,.024),
+            .018*w*s*sign,.027*w,lead,gold);
+          const top=v+sign*.213;
+          blade(goldwork,at(.388*s,top,.026),at(.243*s,top+sign*.176,.032),
+            .018*w*s*sign,.016*w,lead,ivory);
+        }
+      }
+      if(s>0)join([0,H],[0,crown],.012);
+      join([.408*s,med],[0,med],.012,outline,.018);
+      join([.408*s,S-.061],[0,crown],.012,outline,.019);
+    }
+    // Eight petals set in a dark raised bronze quatrefoil. The two
+    // halves of a petal catch differently coloured transmitted light.
+    const P=(i,r,d)=>at(r*sin(i*PI/8),med+r*cos(i*PI/8),d);
+    for(let j=0;j<16;j++){
+      const q=(i,d)=>P(i,i%2?.194:i%4?.257:.356,d);
+      stone.tri(q(j,.029),q(j+1,.029),P(0,0,.029),outline);
+      if(j%2)continue;
+      const tip=P(j,j%4?.211:.308,.036),L=P(j-1,.171,.036),R=P(j+1,.171,.036);
+      const A=P(j,.043,.044),B=P(j,.165,.058);
+      pane(A,L,B,lapis,pair[0],pair[1]);
+      pane(A,R,B,deep,pair[0],core);
+      pane(tip,L,B,bloom,pair[0],pair[1]);
+      pane(tip,R,B,core,pair[0],bloom);
+      if(rich)for(const s of both){
+        const p=q(j+s,.031),u=q(j,.031);
+        goldwork.tri(p,u,P(j,j%4?.241:.33,.038),lead);
+      }
+    }
+    jewel(a,x,y+med*w,z+.129,w*.073,w*.123,cold);
+    ringXY(goldwork,x,y+crown*w,z+.095,.134*w,.026*w,outline,12);
+    jewel(a,x,y+crown*w,z+.112,.089*w,.143*w,!cold);
+  }
   // Rounded stained lancets. The shoulders turn gently at the impost and
   // tighten into a point. The gilding follows that same curve all the way.
   function lancet(a,x,y,z,w,h,c=light,rich=false) {
@@ -126,7 +246,11 @@ window.buildCitadel = function buildCitadel(g, env) {
     const edge=dim?[34,55,121]:cold?[39,86+46*tone,241]:[255,119+91*tone,28+52*tone];
     const core=dim?[74,156,209]:cold?[133,252,255]:[255,213+42*tone,130+109*tone];
     const glass=mat(a,'glass'),rim=mat(a,'gold'),deep=mat(a,'stone');
-    const shoulder=h-min(.48*h,.97*w), detail=rich?6:3;
+    // Only spend extra facets where a walker can see them at eye level.
+    const street=a.z> -65&&abs(a.x)<20;
+    const ornate=w>.9&&h>1.75*w&&y<2.31&&(street||cos(a.yaw)>.47&&a.z> -89);
+    const finelyCut=ornate&&street&&(abs(a.x)<10||cos(a.yaw)>.02);
+    const shoulder=h-min(.48*h,.97*w), detail=rich||finelyCut?6:3;
     const shape=[[-.5,0],[-.5,shoulder]];
     for(let i=1;i<detail*2;i++){
       const t=1-abs(i/detail-1),sign=i<detail?-1:1;
@@ -143,8 +267,25 @@ window.buildCitadel = function buildCitadel(g, env) {
       const p=point(j,1,.06),q=point(k,1,.06);
       deep.quad(point(j,1.31,0),point(k,1.31,0),point(k,1.14,.09),point(j,1.14,.09),j%2?ink:blue);
       rim.quad(point(j,1.14,.09),point(k,1.14,.09),q,p,cold?ice:gold);
-      glass.sink.add(glass.p(...p),glass.p(...q),lead,edge,edge,core,dim?glass.kind:emissive);
-      if(rich)deep.quad(point(j,1.44,.025),point(k,1.44,.025),point(k,1.31,0),point(j,1.31,0),ivory);
+      if(!ornate)glass.sink.add(glass.p(...p),glass.p(...q),lead,edge,edge,core,dim?glass.kind:emissive);
+      if(rich||finelyCut)deep.quad(point(j,1.44,.025),point(k,1.44,.025),point(k,1.31,0),point(j,1.31,0),ivory);
+    }
+    if(ornate){
+      compass(a,x,y,z,w,h,shoulder,cold,dim,tone,finelyCut);
+      if(!dim&&cos(a.yaw)>.13)a.glow(x,y+h*.438,z+.16,cold?'#32ceff':'#ffa03a',min(.69*w,h*.27));
+      if(finelyCut){
+        deep.box(x,y-w*.067,z+.019,w*1.457,w*.079,.262,ivory);
+        rim.box(x,y-w*.122,z+.022,w*1.366,w*.028,.221,gold);
+        for(const s of both){
+          const u=x+w*.586*s;
+          blade(rim,[u,y+.112*w,z+.103],[u,y+.466*w,z+.116],0,w*.031,ice,teal);
+          jewel(rim,u,y+.142*w,z+.126,w*.051,w*.102,cold);
+          blade(rim,[x,y-.216*w,z+.104],[x+w*.53*s,y-.127*w,z+.102],-s*.029*w,.028*w,'#ffdf99',gold);
+        }
+        jewel(rim,x,y-.154*w,z+.109,.051*w,.09*w,true);
+        lily(rim,x,y+h+.145*w,z+.137,w*.237,cold);
+      }
+      return;
     }
     const bar=(x1,y1,x2,y2,r=.021)=>{
       const shift=abs(x1-x2)<abs(y1-y2);
@@ -228,13 +369,27 @@ window.buildCitadel = function buildCitadel(g, env) {
       const radius=r*w*(i%3===0?1.03:.977)+k;
       return [sin(ang)*radius,h*v,cos(ang)*radius];
     };
+    // Continuous colour ramp from the overhanging snow to the sunlit
+    // finial, with a narrow silver reflection on each raised flute.
+    const palette=tint.map(c=>[1,3,5].map(k=>parseInt(c.slice(k,k+2),16)));
+    const enamel=(i,j)=>{
+      const v=Math.max(0,min(5,(j-2)*.525+.27*cos(2*PI*i/n))),k=Math.floor(v),t=v-k;
+      const light=i%3===0?.067:.004,dusk=.87+.097*sin((i-i%3)*tau/n+.87);
+      return palette[k].map((c,a)=>min(255,
+        (c+(palette[min(k+1,5)][a]-c)*t)*dusk+light*[146,202,235][a]));
+    };
+    const patina=Array.from({length:n},(_,i)=>levels.map((_,j)=>enamel(i,j)));
     for(let i=0;i<n;i++){
       for(let j=0;j<levels.length-1;j++) {
         const a=ring(i,j),b=ring(i+1,j),c=ring(i+1,j+1),d=ring(i,j+1);
-        const glass=tint[min(5,Math.floor((j+(i%3===1?2:0))*.46))];
         if(j===0)bands.quad(a,b,c,d,gold);
         else if(j===1)rim.quad(a,b,c,d,snow);
-        else cap.quad(a,b,c,d,glass);
+        else {
+          const x=patina[i],y=patina[(i+1)%n];
+          const A=cap.p(...a),B=cap.p(...b),C=cap.p(...c),D=cap.p(...d);
+          cap.sink.add(A,B,C,x[j],y[j],y[j+1],cap.kind);
+          cap.sink.add(A,C,D,x[j],y[j+1],x[j+1],cap.kind);
+        }
         if(i%3===0&&j>1&&j<9) {
           const edge=(l,sign)=>{
             const p=ring(i,l,.014),q=ring(i+sign,l,.014);
@@ -337,6 +492,18 @@ window.buildCitadel = function buildCitadel(g, env) {
         for(const s of both)rib.quad([s*t,y,z*r-.12],[0,y,z*r+.16],[0,Y,Z*r+.16],[s*T,Y,Z*r-.12],s>0?ice:teal);
         rib.quad([-.032,y,z*r+.17],[.032,y,z*r+.17],[.032,Y,Z*r+.17],[-.032,Y,Z*r+.17],gold);
       }
+      if(d<60&&abs(x)<22){
+        // A three-stage acanthus foot on each divider. The metal leaf
+        // curls around a suspended piece of glass below the spring line.
+        const B=mat(rib,'gold'),edge=r*.987+.166,lift=band-.535;
+        for(const s of both){
+          blade(B,[0,1.369,edge],[s*.319,2.143,edge-.079],-.093*s,.058,ivory,gold);
+          blade(B,[0,lift-.77,edge],[s*.351,lift,edge-.034],-.08*s,.072,ice,slate);
+          blade(B,[0,lift-.538,edge+.046],[s*.181,lift,edge+.061],-.029*s,.044,gold,'#bc7b5b');
+        }
+        jewel(rib,0,1.67,edge+.065,.096,.314,false);
+        jewel(rib,0,lift-.133,edge+.081,.113,.287,true);
+      }
       if(d<58&&cos(rib.yaw)>.12)rime(rib,0,eave-.093,1.119*r,r*.403);
       if(i%2===0||royal){
         const y=eave-.14,z=r*1.135;
@@ -393,10 +560,52 @@ window.buildCitadel = function buildCitadel(g, env) {
         rib.quad([0,1.21,r*.916],[u,1.21,r*.856],[u,c,z*.974],[0,c,z*1.047],s>0?ice:teal);
         blade(rib,[0,c-.235,z+.052],[.308*s*r,c+.56,r*1.163],-.055*s,.057,ivory,ice);
       }
+      // Faceted reeds set into fluted ice. Stems on the upper collar
+      // spiral into a shorter cut at the foot of the gallery pillars.
+      if(r>.7&&h>6){
+        const brass=mat(rib,'gold');
+        const edge=(s,y,k)=>{
+          const t=(y-1.21)/(c-1.21);
+          return [s*r*k,y,r*(.931-.145*t)-k*.22];
+        };
+        brass.quad(edge(-1,1.21,.018),edge(1,1.21,.018),
+          edge(1,c,.012),edge(-1,c,.012),'#dfb789');
+        for(const s of both){
+          const root=edge(s,1.3,.008),tip=edge(s,1.88,.127);
+          blade(brass,root,tip,-.037*s,.025,'#ffd08b','#965b48');
+          blade(rib,edge(s,c-.41,.061),edge(s,c-.924,.139),-.031*s,.046,'#84f9ff',sea);
+        }
+        jewel(brass,0,1.488,.96*r,.041,.125,false);
+        const flute=mat(a.local(0,0,0,tau*(j+.5)/8),'glass');
+        const profile=(u,y,d=0)=>{
+          const t=(y-1.21)/(c-1.21);
+          return [u*r*(1-t*.16),y,r*(.882-.149*t+.012*d)];
+        };
+        const b=profile(0,1.28),m=profile(0,2.04,2),A=profile(0,2.57);
+        for(const s of both){
+          const e=profile(.109*s,1.773,.6);
+          flute.tri(b,e,m,s<0?blue:sea);
+          flute.tri(A,e,m,s<0?teal:slate);
+          const base=profile(0,c-1.764),lobe=profile(s*.146,c-.454),tip=profile(0,c-.052);
+          flute.tri(base,lobe,tip,s<0?sea:teal);
+          flute.tri(lobe,profile(s*.1,c-.481),base,'#7ceaff');
+        }
+      }
       if(h>5){
         blade(rib,[0,1.115,.928*r],[0,1.726,.901*r],0,.088,ivory,ice);
         blade(rib,[0,c-.508,z+.062],[0,c+.607,r*1.186],0,.113,ice,slate);
         jewel(rib,0,c-.118,z+.152,.063,.181,true);
+      }
+    }
+    // The gallery pillars stand on a ring of lapis panels, each with
+    // a folded gilded lip at its foot and a recessed glass centre.
+    if(h>5)for(let j=0;j<12;j++){
+      const m=mat(a.local(0,0,0,tau*(j+.5)/12),'gold');
+      const P=(x,y,d=0)=>[x*r,.505+.303*y,r*(1.111-.26*y+d)];
+      for(const s of both){
+        m.tri(P(.264*s,.04),P(0,.12),P(0,.917,.024),s>0?blue:sea);
+        m.tri(P(.227*s,.06),P(0,.12,.003),P(0,.29,.011),gold);
+        m.tri(P(0,.24,.017),P(0,.72,.032),P(s*.059,.359,.014),s>0?ice:teal);
       }
     }
     a.disc(0,h,0,1.5*r,1.5*r,pearl,16);
@@ -674,6 +883,20 @@ window.buildCitadel = function buildCitadel(g, env) {
     g.box(s*12.3,1.09,-52.7,6.47,.16,3.2,ice);
     g.box(s*12.3,9.23,-52.7,6.55,.31,3.15,ice);
     g.box(s*12.3,9.51,-52.7,6.75,.26,3.52,snow);
+    // Sheets of polished blue ice flank the velvet standard. Leave
+    // a deep vertical recess behind it to catch the shadow of the hem.
+    const recess=mat(g.local(11.86*s,0,-51.235),'stone');
+    recess.box(0,5.16,0,2.534,7.81,.09,ink);
+    for(const v of both){
+      const rib=mat(recess.local(v*1.132,0,.025),'gold');
+      rib.box(0,5.17,.041,.075,7.87,.076,teal);
+      rib.box(0,5.19,.089,.035,7.81,.033,gold);
+      blade(rib,[0,1.384,.142],[.422*v,3.902,.095],-.059*v,.117,ice,sea);
+      blade(rib,[0,1.853,.141],[-.787*v,2.35,.153],-.112*v,.08,gold,teal);
+      blade(rib,[0,7.072,.123],[.601*v,8.888,.093],-.085*v,.124,ice,blue);
+      jewel(rib,0,2.385,.155,.105,.23,true);
+    }
+    lily(recess,0,1.443,.2,.847,true);
     banner(g,s*11.86,8.96,-50.96,6.28,1.71);
     // The side gates lead to the blossom gardens.
     arch(g.local(s*23.28,0,-53,0),9.33,1.71,4.11,7.65,8.37);
@@ -920,6 +1143,9 @@ window.buildCitadel = function buildCitadel(g, env) {
   rose(0,15.18,-47.528,2.94);
   // The belfry wall has a smaller prismatic rose, visible from the entire aisle.
   plinth(0,84,12.75,1.15,15.6,slate);
+  // The sanctuary windows and their projecting frames stand proud
+  // of the main wall. Keep both hero and camera in front of the glass.
+  env.wall(0,-83.12,12.75,.88);
   g.box(0,7.38,-83.31,8.25,14.18,.33,ink);
   for(const s of both) {
     // Prismatic ribs frame the stained glass without closing the side aisles.

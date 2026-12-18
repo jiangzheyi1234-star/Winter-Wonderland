@@ -126,6 +126,14 @@ async function verify(browser, mode) {
       await toggleStair();
       await page.getByText('停步赏景',{exact:true}).waitFor({timeout:20000});
       console.log('Verified',mode,'ice stair controls.');
+      await tap('menu');
+      await el('detail').selectOption('fine');
+      assert.match(await el('detailHelp').textContent(),/清晰度/);
+      await el('detail').selectOption('light');
+      await tap('close');
+      await page.waitForFunction(()=>document.getElementById('world').width<=1280,null,{timeout:15000});
+      await snap('scaled');
+      console.log('Verified',mode,'render resolution choices.');
     }
     assert.deepEqual(errors,[]);
     console.log('Verified',mode,'game with map, HUD and journal.');

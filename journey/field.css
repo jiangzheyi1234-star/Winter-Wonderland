@@ -70,6 +70,10 @@ dialog button,#meeting button{padding:8px 15px;background:var(--deep);color:whit
 dialog button:not(.current):hover,#meeting button:hover{background:#315e7a}
 #guide{text-align:left;font-size:14px}
 #guide b{color:#1e6a80}
+#graphics{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 12px;border-block:1px solid #ded5bd;padding:10px 0}
+#graphics label{font-weight:650;color:#215171;letter-spacing:.08em}
+#detail{color:#fffbef;background:#214766;font:inherit;min-width:110px;border-radius:8px;border:1px solid #285576;padding:5px 12px;cursor:pointer}
+#detailHelp{grid-column:1 / -1;font-size:12px;color:#566d7d}
 #guide>.desktop{border-top:1px solid #dcd4ba;margin-top:15px;padding-top:5px}
 .small,#region p{font-size:13px;color:#597080}
 .actions{flex-wrap:wrap;gap:7px;justify-content:center;margin-top:14px}

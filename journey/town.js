@@ -64,6 +64,121 @@ window.buildTown = function buildTown(g,env,firs) {
   }
   const material=(b,name)=>b.mat?.(name)||b;
   const snowCap=b=>material(b,'snow'),gilt=b=>material(b,'gold');
+  // Window colours are stored at the corners of the mesh. This keeps the
+  // brightest part behind the lamp and leaves the edges cool under the lintel.
+  function shaded(a,points,colors,mat=13) {
+    const p=points.map(k=>a.p(...k));
+    for(let i=2;i<p.length;i++)
+      a.sink.add(p[0],p[i-1],p[i],colors[0],colors[i-1],colors[i],mat);
+  }
+  function parlor(a,r,d,sill,hero,bakes) {
+    const height=sill-d;
+    const seed=sin(a.x*2.61+a.z*1.53+a.y*1.218);
+    const panel=(u,v)=>[u*r,d+v*height,.019];
+    function colour(u,v){
+      const n=.844+.098*seed,warm=Math.max(0,1-(u-.31*seed)**2*.64);
+      const w=(.22+.78*warm)*(.29+.71*(1-(v-.44)**2*2.21))*n;
+      return [148+112*w,57+130*w,39+47*w+(1-w)*18];
+    }
+    // Far wall, cornice and the shelves sit behind the curtain. They move
+    // at different speeds across the panes as the viewer walks past.
+    const cols=hero?6:3;
+    for(let j=0;j<3;j++)for(let i=0;i<cols;i++){
+      const u=i*2/cols-1,v=u+2/cols,x=j/3,y=x+1/3;
+      shaded(a,[panel(u,x),panel(v,x),panel(v,y),panel(u,y)],
+        [colour(u,x),colour(v,x),colour(v,y),colour(u,y)]);
+    }
+    const wood=material(a,'wood');
+    const frame=(x,w,y,h,z,col)=>a.quad([x-w,y,z],[x+w,y,z],[x+w,y+h,z],[x-w,y+h,z],col);
+    const cornice=sill-.174*height;
+    frame(0,r,cornice,.021,.036,'!9a503a');
+    for(const s of signs){
+      const k=r*s;
+      wood.quad([k,d,.013],[k,sill,.013],[k,sill,.177],[k,d,.177],'#ad6441');
+      wood.quad([.034*s,d,.19],[.034*s,sill,.19],[.034*s,sill,.142],[.034*s,d,.142],oak);
+    }
+    frame(0,r,d,height*.082,.052,'!88402d');
+    const tall=d+.216*height;
+    if(hero){
+      frame(0,.85*r,tall-.048,.048,.057,'!71322b');
+      frame(0,.85*r,tall-.011,.011,.058,'!ffa850');
+      const s=seed<0?-1:1;
+      if(bakes){
+        // Bakery jars with amber shoulders and bleached paper labels.
+        for(let i=0;i<3;i++){
+          const x=s*(.204+i*.208)*r,top=tall+[.208,.287,.166][i];
+          const foot=.056,neck=foot*.8;
+          const hull=(y,w,z)=>[x+w,y,z];
+          a.quad(hull(tall,-foot,.062),hull(tall,foot,.062),hull(top-.044,foot,.064),hull(top-.044,-foot,.064),'!8d3921');
+          a.quad(hull(top-.044,-foot,.064),hull(top-.044,foot,.064),hull(top,neck,.064),hull(top,-neck,.064),'!bb5534');
+          frame(x,.039,tall+.055,.047,.068,'!fcbd69');
+          frame(x,.017,tall+.12,.014,.069,'!ffa854');
+          frame(x,neck+.006,top-.015,.028,.07,'!63303a');
+        }
+      } else if(seed>.16||seed<-.64){
+        // A spruce silhouette with a string of actual candle lights.
+        const x=.427*s*r;
+        frame(x,.014,tall,.17,.064,'!582337');
+        for(let j=0;j<3;j++){
+          const k=1-j*.216,y=tall+.064+j*.117;
+          const p=(u,v,layer=0)=>[x+u*k,y+v*k,.065+.003*j+.001*layer];
+          a.tri(p(-.202,-.011),p(0,.31),p(.202,-.011),'!5c3e32');
+          a.tri(p(-.206,-.015,1),p(0,.21,1),p(.1,.04,1),'!72422d');
+          for(const t of signs){
+            const u=t*(.086+.022*sin(j*5+t)),v=.069-.032*t;
+            a.quad(p(u-.02,v,2),p(u,v+.021,2),p(u+.018,v,2),p(u,v-.019,2),'!ffdd7b');
+          }
+        }
+        star(a,x,tall+.491,.078,.05,light,5);
+      }else{
+        for(let i=-2;i<=2;i++){
+          const x=s*(.416*r+.061*i),h=.125+.109*cos(3.19*i+seed)**2;
+          frame(x,.028,tall,h,.072,['!934734','!794138','!9c4431','!664544','!b6512f'][i+2]);
+          frame(x,.022,tall+.042,.011,.073,'!ea9e59');
+        }
+      }
+      for(let i=0;i<2;i++){
+        const x=-s*r*(.321+i*.252),y=tall+(i?.158:.237);
+        frame(x,.036,tall,y-tall,.078,'!ffe49d');
+        frame(x,.048,tall,.022,.081,'!7d371e');
+        a.quad([x-.028,y+.05,.081],[x,y+.125,.081],[x+.028,y+.048,.081],[x,y,.081],'!fffdca');
+        if(!i)a.glow(x,y+.062,.085,'#ff9b2e',.318);
+      }
+    }
+    // Backlit velvet curtains gathered at the sill, with lit piping on
+    // the inner folds. Narrow tie-backs hold the fabric off the candles.
+    const rows=hero?5:3,folds=hero?4:2;
+    for(const s of signs){
+      function hem(i,j){
+        const v=i/rows,t=j/folds;
+        const gathered=.155+.198*(1-v)**6+(.27+.11*s*seed)*v**3;
+        const creased=j%2===0;
+        return [s*r*(.998-gathered*t),d+height*v,.104+.026*(creased?1:0)];
+      }
+      for(let i=0;i<rows;i++) for(let j=0;j<folds;j++){
+        const c=j===folds-1?'!c7653c':j%2?'!742237':'!a93937';
+        a.quad(hem(i,j),hem(i,j+1),hem(i+1,j+1),hem(i+1,j),c);
+      }
+      const y=d+height*.335;
+      frame(.896*r*s,.103*r,y,.024,.136,'!efa64a');
+    }
+    const rail=sill-.274*height;
+    frame(0,r,rail,.026,.177,stave);
+    frame(0,r,rail,.007,.18,'#eb9951');
+    if(hero){
+      // An inset of bevelled, leaded glass in the top band.
+      for(const s of signs){
+        const rise=sill-rail;
+        const step=(x,y,z)=>[s*r*x,rail+y*rise,z];
+        a.quad(step(.286,.5,.151),step(.5,.903,.151),step(.714,.5,.151),step(.5,.097,.151),'!ffba54');
+        for(const k of [0,.5])for(const j of [0,1]){
+          const p=(v,offset)=>step(k+v*.5,j+(1-j*2)*v+offset,.177);
+          a.quad(p(0,.027),p(1,.027),p(1,-.027),p(0,-.027),'#83503b');
+        }
+      }
+      wood.beam([-r,rail+.024,.169],[r,rail+.024,.169],.015,.015,stave,4,false);
+    }
+  }
   // Outline a two-sided arched opening. Separate lips keep the timber sash
   // recessed, with the strongest candle glow near the base of the pane.
   function windowpane(b,x,y,z,c,width=1.35,h=1.56,flowers=false,hero=false,bakes=false) {
@@ -76,8 +191,12 @@ window.buildTown = function buildTown(g,env,firs) {
       const l=(w,f)=>curve(i,w,f),u=(w,f)=>curve(i+1,w,f);
       wood.quad(l(.148,.027),u(.148,.027),u(.148,.192),l(.148,.192),oak);
       wood.quad(l(.148,.192),u(.148,.192),u(0,.17),l(0,.17),stave);
-      glass.tri([0,jamb,.17],l(0,.17),u(0,.17),i%3?'!ffbd54':'!ff953c');
-      if(hero) {
+      const lit=i%3?[213,114,48]:[255,149,63];
+      shaded(glass,[[0,jamb,.141],l(0,.141),u(0,.141)],[[255,221,113],lit,lit]);
+      wood.quad(l(0,.141),u(0,.141),u(0,.17),l(0,.17),oak);
+      if(hero){
+        const p=(j,t)=>curve(j,r*(t-1),.158);
+        glass.quad(p(i,.86),p(i+1,.86),p(i+1,.91),p(i,.91),'!e59059');
         gilt(a).quad(l(.042,.195),u(.042,.195),u(.067,.197),l(.067,.197),'#ffc568');
         if(i%3===0&&i!==0)wood.beam([0,jamb,.185],l(0,.185),.03,.021,stave,4,false);
         if(i>1&&i<n-2){
@@ -88,14 +207,10 @@ window.buildTown = function buildTown(g,env,firs) {
       }
     }
     // Curtains, honey-coloured highlights and a hand-cut central mullion.
-    face(-r,d,r,sill,.133,'!ffac47');
-    face(-r,d+.03,r,sill*.5-.07,.148,'!ffe99b');
+    parlor(a,r,d,sill,hero,bakes);
     face(-r-.122,sill-.051,r+.122,jamb+.046,.205,stave);
     face(-.033,d,.033,sill,.192,stave);
     for(const s of signs) {
-      const edge=s*r,u=s*r*.64;
-      a.tri([edge,d,.164],[u,d,.164],[edge,sill*.49,.164],'#dc693d');
-      a.tri([edge,sill,.18],[s*r*.48,sill,.18],[edge,d+.20,.18],'#b23937');
       const X=s*(r+.068),shutter=s*(r+.313),l=shutter-.142,F=shutter+.142;
       wood.box(X,(jamb+d)*.5,.123,.141,jamb-d+.07,.145,stave);
       face(l,d,F,jamb-.091,.085,c);
@@ -103,7 +218,17 @@ window.buildTown = function buildTown(g,env,firs) {
       for(const h of [sill-.32,d+.19])face(l,h,F,h+.053,.091,bronze);
       if(hero){
         wood.box(shutter,(d+jamb-.091)*.5,.02,.31,jamb-.091-d,.113,stave);
-        for(let i=0;i<4;i++)face(l+.035,d+.32+.117*i,F-.035,d+.36+.117*i,.099,'#438782');
+        const colours=c===red||c==='#c92244'||c==='#cf5255'?['#65233a','#ce5244']:['#15494b','#338880'];
+        for(let i=0;i<4;i++){
+          const v=d+.298+.117*i;
+          wood.quad([l+.032,v,.124],[F-.032,v,.124],[F-.032,v+.092,.093],[l+.032,v+.092,.093],colours[1]);
+          face(l+.032,v-.018,F-.032,v,.125,colours[0]);
+        }
+        for(const v of [d+.217,sill-.293]){
+          const j=shutter+s*.097;
+          gilt(a).quad([j-.019,v,.103],[j,v+.02,.103],[j+.019,v,.103],[j,v-.02,.103],yellow);
+        }
+        powder.ell(shutter,jamb+.017,.052,.146,.057,.085,snow,6,3);
         face(X-.012,d,X+.012,jamb,.202,'#ed9e52');
       }
     }
@@ -115,18 +240,19 @@ window.buildTown = function buildTown(g,env,firs) {
       const f=flowers?1:.5;
       if(!bakes)for(const s of signs)powder.ell(s*r*.77,d-.018,.287,.243,.082*f,.161,snow,6,3);
     }
-    a.glow(0,.026,.24,'#ffae47',hero?1.92:1.55);
+    a.glow(0,.063,.212,'#ffae47',hero?1.13:1.03);
   }
   function awning(b,z,y,width,c) {
     const cloth=material(b,'fabric'),n=9;
     for(let i=0;i<n;i++) {
       const x0=width*(i/n-.5),x1=width*((i+1)/n-.5),color=i%2===0?c:'#ffefbf';
-      const p=(t,x)=>[x,y-.48*t+.119*sin(t*PI),z+1.13*t];
+      const sag=x=>.064*(1-(2*x/width)**2);
+      const p=(t,x)=>[x,y-.48*t+.119*sin(t*PI)-t*sag(x),z+1.13*t];
       for(let k=0;k<4;k++)cloth.quad(p(k/4,x0),p((k+1)/4,x0),p((k+1)/4,x1),p(k/4,x1),color);
       // Rounded loops of scalloped fabric with narrow gold piping.
-      const hem=(u,f)=>[x0+(x1-x0)*u,y-.627-.121*sin(PI*u)+f,z+1.14];
-      for(let k=0;k<4;k++){
-        const v=k/4,w=v+.25;
+      const hem=(u,f)=>[x0+(x1-x0)*u,y-.627-.121*sin(PI*u)+f-sag(x0+(x1-x0)*u),z+1.14+.032*sin(PI*u)];
+      for(let k=0;k<6;k++){
+        const v=k/6,w=v+1/6;
         cloth.quad(p(1,hem(v,0)[0]),p(1,hem(w,0)[0]),hem(w,0),hem(v,0),color);
         gilt(b).quad(hem(v,0),hem(w,0),hem(w,-.025),hem(v,-.025),yellow);
       }
@@ -427,10 +553,6 @@ window.buildTown = function buildTown(g,env,firs) {
     bakeryDormer(b.local(-w,0,.26,q));
     // Timber infill and string lights mounted to the gable.
     for(const s of signs) {
-      for(const i of [0,1,2,3]) {
-        const y=.84+i*.13;
-        b.box(s*2.8,y,d+.033,2.4,.063,.08,bronze);
-      }
       b.box(s*2.86,3.85,d+.04,2.98,.15,.19,stave);
       b.beam([s*1.46,3.08,d+.1],[s*1.97,3.82,d+.1],.085,.09,oak,4,false);
       const side=b.local(s*w,0,0,-s*q);
@@ -471,18 +593,40 @@ window.buildTown = function buildTown(g,env,firs) {
   // peaks lift slightly, and snow rolls round the drip edge in uneven lobes.
   function winterRoof(b,w,d,eave,peak,plaster,roof,shade,bakery,fine) {
     const wood=material(b,'wood'),icecap=snowCap(b),gold=gilt(b);
-    const W=w+.64,D=d+.70,E=eave-.13,m=bakery?16:fine?9:6,n=bakery?20:fine?12:8;
+    const W=w+.64,D=d+.70,E=eave-.13,m=bakery?18:fine?12:8,n=bakery?24:fine?14:9;
     function at(s,t,z,h=0) {
       const sag=.83*sin(PI*t)*Math.pow(t,.72),
         rise=(.12+.31*t**4)*(z/D)**4,
         x=s*(W*t+.13*t**4*(z/D)**4);
       return [x,peak+(E-peak)*t-sag+rise+h,z];
     }
-    const seam=j=>.282+.064*sin(j*1.26)+.045*cos(2.17*j);
+    const seed=b.x*2.03+b.z*.414;
+    const seam=j=>.304+.048*sin(j*1.26+seed)+.039*cos(2.17*j-.3*seed);
+    const u=i=>i/m-.076*sin(2*PI*i/m);
+    // A rounded ridge has a horizontal tangent under the fresh snow.
+    const shape=t=>t<.159?t*t/.159*(2-t/.159):t;
+    const drift=(s,t,j)=>{
+      const z=D*(2*j/n-1),wave=sin(PI*j/n);
+      const bulge=.074*sin(6*t*s+z+.15*seed)+.061*cos(11*t+2*z);
+      const h=seam(j)+wave*(.067+bulge)+.036*t*sin(t*33+seed);
+      const a=at(s,t,z,h);
+      a[1]+=(shape(t)-t)*(E-peak);
+      return a;
+    };
+    const snowTone=(s,t,j)=>{
+      const v=sin(7*s*t+1.44*j+seed)+.6*cos(16*t*s+2.5+j);
+      const q=13*v-17*t+8;
+      return [214+q,231+q*.8,251+.25*q];
+    };
+    function rime(top,len,r){
+      const ice=material(b,'ice'),[x,y,z]=top;
+      const p=[x,y-len,z],v=i=>[x+r*cos(i*PI*.4),y+.05,z+r*sin(i*PI*.4)];
+      for(let i=0;i<5;i++)shaded(ice,[p,v(i),v(i+1)],[[188,226,251],[116,165,213],[174,201,248]],ice.kind);
+    }
     for(const s of signs){
       // Joined upper deck, fascia, thickness and vaulted gable infill.
       for(let i=0;i<m;i++){
-        const l=i/m,r=(i+1)/m;
+        const l=u(i),r=u(i+1);
         for(const face of signs) {
           const A=(u,h,z=D)=>at(s,u,z*face,h);
           wood.quad(A(l,0),A(r,0),A(r,-.23),A(l,-.23),shade);
@@ -490,18 +634,24 @@ window.buildTown = function buildTown(g,env,firs) {
           const t=Math.min(l,w/W),v=Math.min(r,w/W);
           if(v>t){
             const a=A(t,-.036,d),c=A(v,-.036,d);
-            const stone=material(b,'stone');
+            const stone=material(b,'plain');
             stone.quad([a[0],eave-.08,a[2]],[c[0],eave-.08,c[2]],c,a,plaster);
           }
           // Copper-capped dark oak framing. The front eave carries fairy lights.
           const rim=(u,h)=>A(u,h,D+.064);
           wood.quad(rim(l,-.018),rim(l,-.274),rim(r,-.274),rim(r,-.018),stave);
           gold.quad(A(l,-.084,D+.071),A(l,-.125,D+.071),A(r,-.125,D+.071),A(r,-.084,D+.071),bronze);
-          const low=(u)=>-.048-.042*cos(u*30+3*s);
-          const mid=(u)=>A(u,.125,D+.131+.024*sin(u*31));
-          const lip=(u)=>A(u,low(u),D+.091);
-          icecap.quad(A(l,seam(face===1?n:0)),A(r,seam(face===1?n:0)),mid(r),mid(l),snow);
+          const front=face===1?n:0;
+          const swell=t=>.043*cos(t*36+s*seed)+.017*cos(t*27);
+          const crown=t=>A(t,.222+swell(t),D+.131);
+          const mid=t=>A(t,.126+swell(t),D+.191+.024*sin(t*31));
+          const lip=t=>A(t,-.029+swell(t),D+.093);
+          const top=t=>drift(s,t,front);
+          icecap.quad(top(l),top(r),crown(r),crown(l),snow);
+          icecap.quad(crown(l),crown(r),mid(r),mid(l),snow);
           icecap.quad(mid(l),mid(r),lip(r),lip(l),frost);
+          if(fine&&i>1&&i<m-1&&cos(i*2.351+s)>.56)
+            rime(lip(l),.149+.221*sin(9.41*l+seed)**2,.037);
           if(face===1&&bakery&&i>0){
             const p=A(l,-.189,D+.127);
             b.ell(...p,.058,.082,.058,i%3?'!fff0a6':'!ffca54',5,3);
@@ -511,21 +661,31 @@ window.buildTown = function buildTown(g,env,firs) {
       }
       for(let j=0;j<n;j++){
         const z=j=>D*(2*j/n-1);
-        const swept=(u,i)=>at(s,u,z(i),seam(i)+.025*sin(u*28+2*s)*sin(i*PI/n));
         for(let i=0;i<m;i++){
-          const a=i/m,c=(i+1)/m;
-          icecap.quad(swept(a,j),swept(a,j+1),swept(c,j+1),swept(c,j),snow);
+          const a=u(i),c=u(i+1);
+          const pts=[[a,j],[a,j+1],[c,j+1],[c,j]];
+          shaded(icecap,pts.map(v=>drift(s,...v)),pts.map(v=>snowTone(s,...v)),icecap.kind);
         }
-        const point=(k,r,h)=>at(s,1+r/W,z(k),h);
-        const edge=k=>point(k,.173,.117+.028*cos(k*2));
-        const lip=k=>point(k,.156,-.102+.106*cos(1.79*k+.74*s)+.067*sin(k*3.11));
-        icecap.quad(swept(1,j),swept(1,j+1),edge(j+1),edge(j),snow);
-        icecap.quad(edge(j),edge(j+1),lip(j+1),lip(j),frost);
-        icecap.quad(lip(j),lip(j+1),point(j+1,0,-.126),point(j,0,-.126),'#a3b4e2');
+        // The rolled underside tucks behind the eave. Uneven drips
+        // hang in pairs under deep folds of snow.
+        const point=(k,r,h)=>{
+          const p=at(s,1,z(k),h);
+          p[0]+=s*r;
+          return p;
+        };
+        const roll=k=>.104*cos(1.79*k+.74*s+seed)+.054*sin(k*3.11);
+        const upper=k=>drift(s,1,k);
+        const cap=k=>point(k,.189,.277+.62*roll(k));
+        const edge=k=>point(k,.254,.096+.83*roll(k));
+        const lip=k=>point(k,.178,-.107+roll(k));
+        const inner=k=>point(k,.0,-.121);
+        for(const [a,b,col] of [[upper,cap,snow],[cap,edge,snow],[edge,lip,frost],[lip,inner,'#9eb3e0']])
+          icecap.quad(a(j),a(j+1),b(j+1),b(j),col);
         wood.quad(point(j,0,0),point(j+1,0,0),point(j+1,0,-.25),point(j,0,-.25),roof);
         if(j%3!==0) {
-          const top=lip(j),length=.19+.30*cos(j*.98)**2;
-          b.tube(top[0],top[1]-length,top[2],0,.055,length+.04,ice,5,0,false);
+          const top=lip(j),length=.166+.417*cos(j*.98+seed)**4;
+          rime(top,length,.046+.039*length);
+          if(fine&&j%2)rime([top[0],top[1]+.069,top[2]+.108],length*.63,.033);
         }
       }
       for(const face of signs) {
@@ -554,11 +714,12 @@ window.buildTown = function buildTown(g,env,firs) {
     a.box(0,1.11,.097,2.076,2.12,.17,stave);
     a.box(0,1.128,.188,1.688,2.13,.092,door);
     a.box(0,2.023,.238,1.40,.39,.027,stave);
-    a.box(0,2.051,.256,1.26,.304,.019,lamp);
+    a.box(0,2.051,.256,1.26,.304,.019,'!e88c46');
     const arc=(j,r,t)=>[sin(PI*(j/n-.5))*r,spring+.88*cos(PI*(j/n-.5))*r,t];
     for(let j=0;j<n;j++){
       const band=(l,r,v,t,c)=>a.quad(arc(j,l,v),arc(j+1,l,v),arc(j+1,r,t),arc(j,r,t),c);
-      a.tri([0,spring,.257],arc(j,.63,.257),arc(j+1,.63,.257),j%2?'!ffce6e':'!ffe69a');
+      const edge=j%2?[207,98,40]:[232,132,55];
+      shaded(a,[[0,spring,.27],arc(j,.63,.27),arc(j+1,.63,.27)],[[255,198,74],edge,edge]);
       band(.63,.701,.266,.247,stave);
       band(.701,.846,.243,.24,door);
       band(.846,1.036,.238,.20,stave);
@@ -577,7 +738,21 @@ window.buildTown = function buildTown(g,env,firs) {
         gold.box(s*.925,1.146,.201,.059,2.103,.049,bronze);
       }
     }
-    gold.ell(-.559,1.034,.318,.089,.096,.082,yellow,8,4);
+    // Chamfered metal strap hinges meet a spindle and a brass backplate.
+    for(const s of signs){
+      const x=s*.75;
+      for(const y of [.408,1.44]){
+        const p=(v,k)=>[x-s*v,y+k,.286];
+        gold.quad(p(-.081,-.048),p(.206,-.031),p(.206,.031),p(-.081,.048),bronze);
+        gold.quad(p(.149,0),p(.22,.067),p(.32,0),p(.22,-.067),yellow);
+        gold.ell(...p(.22,0),.023,.025,.019,stave,5,2);
+        gold.tube(x+s*.076,y-.079,.284,.029,.029,.158,bronze,5,0,false);
+      }
+    }
+    gold.ell(-.512,.984,.29,.099,.165,.028,bronze,9,4);
+    gold.ell(-.512,1.034,.346,.077,.082,.082,yellow,9,5);
+    a.tri([-.512,.967,.322],[-.535,.88,.322],[-.489,.88,.322],dark);
+    a.ell(-.512,.943,.322,.019,.022,.009,dark,6,2);
     const stair=material(a,'stone');
     stair.box(0,.05,.446,2.55,.1,.909,'#ab9287');
     if(featured)for(const s of signs)snowCap(a).ell(s*1.148,.082,.50,.406,.119,.565,snow,8,4);
@@ -593,8 +768,72 @@ window.buildTown = function buildTown(g,env,firs) {
       env.wall(X+x*cos(yaw)-z*sin(yaw),Z+x*sin(yaw)+z*cos(yaw),
         sideways?depth:width,sideways?width:depth);
     }
+    // Limewash has a cool occluded strip at each timber and a warmer
+    // half-tone around the window. A few broken courses show at the plinth.
+    function renderWall(a,len,e,side){
+      const rows=[.55,.68,.9,1.7,2.64,e-.78,e-.235,e];
+      const n=featured?15:8;
+      const base=[1,3,5].map(i=>parseInt(plaster.slice(i,i+2),16));
+      const pos=(i,j)=>[len*(2*i/n-1),rows[j],0];
+      const sample=(i,j)=>{
+        const [x,y]=pos(i,j);
+        const halo=Math.max(0,1.22-((abs(x)-(side?d*.47:w*.645))**2+(y-k)**2)*.32);
+        const scuff=.98+.026*cos(x*3.8-y*2+X)+.035*sin(2.4*x+4*y+Z);
+        const shade=scuff*(i===0||i===n?.713:1)*[.72,.93,1,1,1,.915,.711,.547][j];
+        return [base[0]*shade+halo*26,base[1]*shade+halo*5,base[2]*shade-halo*12+3];
+      };
+      let left;
+      for(let i=0;i<=n;i++){
+        const right=rows.map((_,j)=>[a.p(...pos(i,j)),sample(i,j)]);
+        if(left)for(let j=1;j<rows.length;j++){
+          const [A,l]=left[j-1],[B,r]=right[j-1],[C,u]=right[j],[D,v]=left[j];
+          a.sink.add(A,B,C,l,r,u,a.kind);
+          a.sink.add(A,C,D,l,u,v,a.kind);
+        }
+        left=right;
+      }
+      const wood=material(a,'wood'),gold=gilt(a);
+      const beam=(x,y,w,h,z,l,r)=>shaded(wood,
+        [[x-w,y,z],[x+w,y,z],[x+w,y+h,z],[x-w,y+h,z]],[l,l,r,r],wood.kind);
+      for(let i=0;i<3;i++){
+        const y=.667+i*.125;
+        beam(0,y,len,.122,.017,[125,65,53],[173,93,58]);
+        beam(0,y+.122,len,.009,.018,[103,50,48],[109,53,51]);
+      }
+      wood.box(0,1.068,.008,len*2,.051,.107,oak);
+      if(!featured)return;
+      for(const s of signs){
+        const x=(len-.235)*s;
+        for(let j=0;j<4;j++){
+          const y=1.106+j*.144;
+          const n=j===0?3:j<2?2:1;
+          const shift=(j%2)*.088;
+          for(let i=0;i<n;i++){
+            const u=x-s*(i*.284+shift),width=i===n-1?.105+.047*cos(j*5+s*3.71):.127;
+            const lo=i===0?-.135:-width;
+            const light=[225,170,133],mid=[205+9*sin(x+i),141+8*sin(i*7.23+j),116];
+            const p=(v,h,z=.016)=>[u-s*v,y+h,z];
+            shaded(a,[p(lo,0),p(width,0),p(width+.017,.13),p(lo,.13)],[mid,mid,light,light],a.kind);
+          }
+        }
+        const v=len-.18;
+        const arm=h=>[s*(v-.734*h),e-1.083+.814*h,.082];
+        wood.beam(arm(0),arm(1),.073,.066,stave,5,false);
+        const angle=wood.local(s*v,e-.464,.148);
+        woodCarving(angle,0,0,0,-s,.46);
+        gold.ell(s*(v-.337),e-.715,.153,.034,.034,.022,yellow,5,2);
+      }
+    }
     function wall(x,z,width,depth){
-      material(b,'stone').box(x,eave*.5,z,width,eave,depth,plaster);
+      const stone=material(b,'plain');
+      if(open)stone.box(x,eave*.5,z,width,eave,depth,plaster);
+      else{
+        for(const t of signs){
+          renderWall(stone.local(x,0,z+t*depth*.5,t>0?0:PI),width*.5,eave,false);
+          renderWall(stone.local(x+t*width*.5,0,z,-t*q),depth*.5,eave,true);
+        }
+        stone.quad([-w,eave,-d],[w,eave,-d],[w,eave,d],[-w,eave,d],plaster);
+      }
       material(b,'stone').box(x,.25,z,width+.06,.50,depth+.06,'#786e7b');
       b.box(x,.58,z,width+.09,.16,depth+.09,stave);
       if(open)solid(x,z,width,depth);
@@ -702,6 +941,40 @@ window.buildTown = function buildTown(g,env,firs) {
     }
     if(style==='inn'||style==='post'){
       balcony(b,eave,d);
+      if(style==='inn'){
+        const wood=material(b,'wood'),gold=gilt(b);
+        // A pierced crescent below the balcony marks the rooms above.
+        for(const s of signs){
+          wood.beam([s*1.47,3.67,d+.047],[s*2.95,eave-.12,d+.047],.088,.105,stave,5,false);
+          wood.beam([s*w*.977,3.69,d+.061],[s*w*.732,eave-.117,d+.061],.078,.077,stave,4,false);
+          wood.box(s*1.43,5.018,d+.35,.129,.129,.742,oak);
+          gold.ell(s*1.43,5.018,d+.721,.079,.079,.034,bronze,6,3);
+        }
+        const sign=b.local(0,4.525,d+.359);
+        for(let i=0;i<28;i++){
+          const p=(k,r,z)=>{
+            const a=2*k*PI/28;
+            return [1.26*r*cos(a),.637*r*sin(a),z];
+          };
+          sign.tri([0,0,.072],p(i,.94,.083),p(i+1,.94,.083),'#193f50');
+          gilt(sign).quad(p(i,.935,.083),p(i,1,.021),p(i+1,1,.021),p(i+1,.935,.083),bronze);
+          sign.quad(p(i,1,.021),p(i,1,-.149),p(i+1,1,-.149),p(i+1,1,.021),stave);
+        }
+        for(const s of signs){
+          sign.beam([s*.682,.529,0],[s*.682,1.32,.244],.021,.021,bronze,5,false);
+          star(sign,s*.864,.012,.101,.077,yellow,4);
+          star(sign,s*.614,.014,.101,.14,'!ffdb86',4);
+        }
+        for(let i=0;i<24;i++){
+          const p=(j,k)=>{
+            const a=PI*(.309+j*1.444/24),r=.423-.202*k*sin(PI*j/24);
+            return [r*cos(a)-.016,r*sin(a),.12];
+          };
+          sign.quad(p(i,0),p(i,1),p(i+1,1),p(i+1,0),'!ffce6a');
+        }
+        star(sign,.176,.019,.116,.167,'!ffe789',6);
+        sign.glow(0,0,.15,'#ff9e29',.735);
+      }
       b.box(0,eave+.06,d+.54,4.84,.25,1.20,stave);
       for(let i=-5;i<=5;i++)b.box(.45*i,eave+.56,d+1.06,.10,1,.11,bronze);
       b.box(0,eave+1.04,d+1.06,4.84,.13,.16,stave);

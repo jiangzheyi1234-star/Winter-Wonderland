@@ -117,6 +117,28 @@ for(const [x,z,yaw,X,Z] of [[-5.24,22.68,2.59,-7.55,18.6],[0,56.39,0,0,60]]){
   assert.ok(parts.every(part=>!part.parcel||!eye.behindFirCut(...part.parcel)));
 }
 console.log('Verified clear views through both holiday firs.');
+// Turn into a low bough, and then back into a narrow window alcove.
+// Camera avoidance shouldn't orphan the targets for contact shadows.
+{
+  const c=createTravelerControl(env),f=createField(env,c,()=>{});
+  for(const [x,z,angle] of [[-2.67,29.7,1.65],[6,-55.3,2.354],[0,-81,0]]){
+    assert.ok(c.place(x,z));
+    c.rig.distance=4.7;c.rig.yaw=c.p.yaw=angle;
+    for(let i=0;i<42;i++){
+      c.turn(.07,0);
+      c.step(dt,i<6?{right:1}:{});
+      f.tick(dt,i*dt);
+      const eye=c.camera(550);
+      finite(eye.x,eye.y,eye.z,eye.yaw,eye.pitch);
+      assert.equal(c.p.party.length,3);
+      for(const q of c.p.party){
+        finite(q.x,q.y,q.z);
+        if(q.visible)assert.ok(!env.blocked(q.x,q.z,.17,q.y));
+      }
+    }
+  }
+  console.log('Verified the traveling party at the fir and the palace windows.');
+}
 
 // Start near the holiday tree as an existing player would. Follow the
 // whole path at normal speed, including the walk back off the balcony.

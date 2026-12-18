@@ -351,15 +351,31 @@
     }
   }
   let slowFrames=0,reduced=false;
+  let quality='auto';
+  try{
+    const q=localStorage.getItem('starbell.detail');
+    if(q==='fine'||q==='light')quality=q;
+  }catch{}
+  $('detail').value=quality;
+  $('detail').onchange=()=>{
+    quality=$('detail').value;
+    try{localStorage.setItem('starbell.detail',quality);}catch{}
+    reduced=false;slowFrames=0;resize();
+  };
   let baseFocal,focal,sw=0,sh=0,preview=false,staticChunks=[],staticGlows=[],idleAt=0;
   function resize(){
     const w=max(stage.clientWidth,2),h=max(stage.clientHeight,2),fov=58+clamp((1.1-w/h)*32,0,24);
     focal=baseFocal=.5*h/Math.tan(PI*fov/360);
-    const cap=view.gpu?(reduced?(touch?910:1340):touch?1260:2180):1660;
-    const scale=min(max(devicePixelRatio,touch||reduced?1:1.2),1.65,cap/max(w,h));
+    const fine=view.gpu&&quality==='fine';
+    const light=quality==='light'||reduced;
+    const cap=view.gpu?(light?(touch?890:1280):fine?(touch?2160:3400):touch?1380:2390):light?1100:1660;
+    const scale=min(max(devicePixelRatio,fine?1.72:touch||light?1:1.28),fine?2:light?1.12:1.68,cap/max(w,h),
+      Math.sqrt((fine?6750000:light?1520000:3730000)/(w*h)));
     sw=world.width=round(w*scale);sh=world.height=round(h*scale);
+    $('detailHelp').textContent=!view.gpu?'当前为兼容渲染。开启浏览器硬件加速可显示完整光影。':
+      (quality==='auto'?'按设备表现调整':fine?'提高发丝、冰晶和远景的清晰度':'降低分辨率，让移动更流畅')+'　'+sw+' × '+sh;
     for(const c of [sky,fx]){
-      const k=min(1550/max(w,h),devicePixelRatio);
+      const k=min((fine?2400:light?1280:1820)/max(w,h),max(devicePixelRatio,fine?1.28:1));
       c.width=round(w*k);c.height=round(h*k);
     }
     preview=false;oldSky=null;cam=null;
@@ -515,6 +531,31 @@
         }
       }
     }
+    // Drifting crystals live in a repeating world volume. As a flake
+    // leaves it fades out before wrapping. A roof, tree, post or passing
+    // companion occludes the snowfall in the same depth buffer.
+    if(view.gpu&&!calm){
+      const tile=(r,w)=>r-w*floor(r/w+.5);
+      const phase=t*.27;
+      const gust=.83*sin(phase)+.29*sin(2.36*phase);
+      const limit=cam.mobile?755:1180;
+      for(let i=0;i<limit;i++){
+        const seed=i*2.399963;
+        const X=tile(i*9.39122+.23*t+gust+.41*sin(seed+t*.71)-cam.x,22);
+        const Z=tile(i*7.7357+.37*sin(seed*3.17+t*.66)-cam.z,22);
+        const Y=tile(i*6.19791-t*(.62+.17*(i%5))+.09*sin(seed+t)-cam.y,14);
+        const y=cam.y+Y;
+        if(y<-.33||X*sy-Z*cy< -1)continue;
+        const x=cam.x+X,z=cam.z+Z;
+        if(z< -48&&z> -85&&abs(x)<8.58&&y<15)continue;
+        const pt=project({x,y,z});
+        if(!pt)continue;
+        const visibility=clamp((11-max(abs(X),abs(Z)))*.58)*clamp(7-abs(Y))*clamp((pt[3]-.32)*1.63);
+        const r=clamp(pt[2]*(.014+.009*(i%3)),1.78,H*.021);
+        const glint=(.39+.3*sin(seed*6.74+t*.96))*visibility;
+        view.dot(pt[0]/W,pt[1]/H,pt[3],r/H,i%4?'#d7f0ff':'#fff4ef',glint*(cam.macro>.4?.3:1),0,.004);
+      }
+    }
     view.flush?.();
     // A 3D helix winds up the boughs and scatters above the crown.
     if(pulse&&hypot(p.x+7.55,p.z-18.6)<65){
@@ -531,7 +572,7 @@
       }
     }
     const wrap=v=>v-floor(v);
-    for(let i=0;i<flakes.length;i++){
+    for(let i=0;i<(view.gpu?0:flakes.length);i++){
       const [a,b,m,k]=flakes[i],r=.5+H*.0021*m;
       const x=W*wrap(a+.031*sin(k+t*.54)-cam.yaw*.5-p.x*m*.009);
       const y=H*wrap(b+(.02+.038*m)*t+cam.pitch*.9+p.z*.017*m+p.y*.025);
@@ -628,7 +669,7 @@
     const turn=zoomed||!cam||next.yaw!==cam.yaw||next.pitch!==cam.pitch;
     let moved=turn||!cam||next.x!==cam.x||next.y!==cam.y||next.z!==cam.z;
     if(moved&&cam)idleAt=ms;
-    cam=next;
+    cam=next;cam.mobile=touch;
     if(!view.gpu){
       const low=idleAt>0&&ms-idleAt<220;
       if(preview!==low){
@@ -657,7 +698,7 @@
   function tick(ms){
     if(!document.hidden&&!panel.open&&ms-lastFrame>=(view.gpu?1000/63:1000/32)){
       // Sustain the full lighting model on slower GPUs at a smaller viewport.
-      if(view.gpu&&!reduced&&lastFrame){
+      if(view.gpu&&quality==='auto'&&!reduced&&lastFrame){
         slowFrames=ms-lastFrame>65?slowFrames+1:max(0,slowFrames-1);
         if(slowFrames>=7){reduced=true;resize();}
       }
