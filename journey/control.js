@@ -5,6 +5,7 @@ window.createTravelerControl = function createTravelerControl(env) {
   const clamp=(x,a,b)=>max(a,min(b,x));
   const p={x:0,y:0,z:37,yaw:0,phase:0,move:0,speed:0,flying:false,grounded:true};
   const rig={yaw:0,tilt:.251,distance:5.82};
+  const skyway=createSkyway(env,p,rig);
   const radius=.34, height=1.82;
   let vx=0,vy=0,vz=0,jumpHeld=false,grace=0,buffered=0;
   let arm=rig.distance,elapsed=0,lift=0;
@@ -60,6 +61,7 @@ window.createTravelerControl = function createTravelerControl(env) {
     return env.blocked(x,z,radius,y) || overhead(x,z,radius,y,y+height);
   }
   function reset(x,y,z) {
+    skyway.cancel();
     p.x=x; p.y=y; p.z=z;
     p.speed=p.phase=p.move=0; p.grounded=true; p.flying=false;
     vx=vy=vz=grace=buffered=lift=elapsed=0;
@@ -85,13 +87,16 @@ window.createTravelerControl = function createTravelerControl(env) {
     return place(0,37);
   }
   function turn(dx,dy) {
+    if(dx||dy)skyway.manual();
     if (Number.isFinite(dx)) rig.yaw+=dx;
     if (Number.isFinite(dy)) rig.tilt=clamp(rig.tilt+dy,-.36,1.23);
   }
   function zoom(delta) {
+    if(delta)skyway.manual();
     if (Number.isFinite(delta)) rig.distance=clamp(rig.distance+delta,1.14,14);
   }
   function fly() {
+    skyway.cancel(true);
     p.flying=!p.flying;
     vy=p.flying&&p.grounded?3.5:0;
     p.grounded=false;grace=buffered=0;
@@ -162,6 +167,10 @@ window.createTravelerControl = function createTravelerControl(env) {
   function step(dt,input={}) {
     if (!Number.isFinite(dt)||dt<=0) return p;
     dt=min(.25,dt); elapsed=min(.25,elapsed+dt);
+    if(skyway.step(dt,input)){
+      vx=vy=vz=buffered=grace=0;jumpHeld=!!input.jump;
+      return p;
+    }
     const f=input.forward||0, r=input.right||0, s=sin(rig.yaw),c=cos(rig.yaw);
     const boost=Number.isFinite(input.boost)?clamp(input.boost,0,3):1;
     const base=p.flying?(input.sprint?18:12):(input.sprint?9:5);
@@ -201,14 +210,14 @@ window.createTravelerControl = function createTravelerControl(env) {
     return distance;
   }
   function camera(focal) {
-    const yaw=rig.yaw,tilt=rig.tilt;
+    const yaw=rig.yaw,tilt=skyway.eyeTilt(rig.tilt);
     const dx=-sin(yaw)*cos(tilt),dz=cos(yaw)*cos(tilt),dy=sin(tilt);
     // Zoom deliberately towards the face, independent of wall avoidance.
     const close=clamp((4.45-rig.distance)/2.9,0,1);
     const portrait=close*close*(3-2*close);
     const t=clamp((1.91-rig.distance)/.77,0,1);
     const macro=t*t*(3-2*t);
-    const pivot=p.y+1.08+.29*portrait+.322*macro;
+    const pivot=p.y+skyway.correction+1.08+.29*portrait+.322*macro;
     const nominal=sweep(pivot,dx,dy,dz,rig.distance);
     // Raise the pivot smoothly above the hood if backed right up to a wall.
     // Base the lift on the original sweep so lifting cannot trigger a loop.
@@ -245,5 +254,5 @@ window.createTravelerControl = function createTravelerControl(env) {
     return cam;
   }
   home();
-  return {p,rig,step,camera,turn,zoom,home,place,fly};
+  return {p,rig,skyway,step,camera,turn,zoom,home,place,fly};
 };

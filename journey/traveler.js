@@ -517,29 +517,32 @@
 
   // A tailor's continuous outline runs from the shoulder through the
   // elbow and cuff to the palm. Hands have a thumb and four curled fingers.
-  function sleeve(q,s,stride,m,t,soaring){
-    const pull=-stride*s;
+  function sleeve(q,s,stride,m,t,soaring,aura){
+    const azure='#378dd1',iris='#4456aa',blue='#5eadde',glove='#4e488f',frost='#acebff';
+    const spread=soaring?0:aura*(.91+.09*cos(t*2.23+s));
+    const pull=-stride*s*(1-.72*spread);
     const shoulder=[.183*s,1.437,.006];
     // Two joint angles maintain the reach of both sleeves as the arm
     // swings. Keep the wrist relaxed at rest and bent in toward the hip.
     const up=.155+.724*pull,down=.482+.44*m-.661*pull,drift=.008*sin(2.1*t+s);
     const elbow=soaring?[s*.43,1.318,.099]:[
-      s*(.268+.026*max(0,pull)+drift),1.437-.248*cos(up),.006+.248*sin(up)];
+      s*(.268+.026*max(0,pull)+drift+.088*spread),1.437-(.248-.047*spread)*cos(up),.006+.248*sin(up)];
     const wrist=soaring?[s*.67,1.27,.166]:[
-      s*(.319-.038*m+.035*pull+drift),elbow[1]-.249*cos(down),elbow[2]-.249*sin(down)];
+      s*(.319-.038*m+.035*pull+drift+.264*spread),
+      elbow[1]-(.249-.15*spread)*cos(down),elbow[2]-(.249-.134*spread)*sin(down)];
     const ring=(A,B,f,r,c,ratio=1)=>[...between(A,B,f),r,r*ratio,c];
     const top=(...a)=>ring(shoulder,elbow,...a),bot=(...a)=>ring(elbow,wrist,...a);
-    sweep(q,10,[top(-.19,.013,red),top(-.132,.053,red),top(.061,.077,red),top(.19,.079,red),
-      top(.31,.072,red),top(.327,.071,gilt),top(.413,.069,wine),top(.44,.069,gilt),
-      top(.49,.066,wine),top(.62,.064,navy),top(.896,.052,navy),top(1,.055,'#1e203a'),
-      bot(.088,.058,navy),bot(.187,.063,'#262648'),
-      bot(.317,.059,navy),bot(.512,.048,navy),bot(.55,.049,gilt),bot(.594,.051,wine),
-      bot(.623,.049,gilt),bot(.731,.05,red),bot(.788,.057,red),bot(.83,.064,pale),
-      bot(.928,.062,fur),bot(.995,.048,fur),bot(1,.034,boot)],red,1,soaring?2:0);
+    sweep(q,10,[top(-.19,.013,azure),top(-.132,.053,azure),top(.061,.077,azure),top(.19,.079,azure),
+      top(.31,.072,azure),top(.327,.071,frost),top(.413,.069,iris),top(.44,.069,frost),
+      top(.49,.066,iris),top(.62,.064,blue),top(.896,.052,blue),top(1,.055,'#1e203a'),
+      bot(.088,.058,blue),bot(.187,.063,'#262648'),
+      bot(.317,.059,blue),bot(.512,.048,blue),bot(.55,.049,frost),bot(.594,.051,iris),
+      bot(.623,.049,frost),bot(.731,.05,azure),bot(.788,.057,azure),bot(.83,.064,pale),
+      bot(.928,.062,fur),bot(.995,.048,fur),bot(1,.034,glove)],azure,1,soaring?2:0);
     // A raised enamel star sits in each band of velvet.
     const crest=between(shoulder,elbow,.358);
     badge(q.local(crest[0]+s*.042,crest[1]+.008,crest[2]-.059,PI-.6*s),0,0,0,.026,flax,glint,4);
-    // Brass petals on the fitted sleeve turn with the upper arm.
+    // Silver petals on the fitted sleeve turn with the upper arm.
     if(!soaring){
       function dart(k,x,r,o){
         const [a,b,c]=between(shoulder,elbow,k);
@@ -547,28 +550,28 @@
       }
       for(const side of both){
         sweep(q,4,[dart(.429,side*.039,.058,.0036),dart(.534,side*.03,.063,.004),
-          dart(.647,side*.011,.065,.0024),dart(.794,0,.063,.0007)],gilt);
+          dart(.647,side*.011,.065,.0024),dart(.794,0,.063,.0007)],frost);
         q.tri(dart(.503,0,.072),dart(.598,.012*side,.067),dart(.716,0,.065),side===1?cream:flax);
         const w=dart(.64,side*.028,.06);
         diamond(q,w[0],w[1],w[2],.004,.009,glint);
       }
     }
     // Slim glove, embossed leather and a brass star on the wrist.
-    const dir=soaring?[.954*s,-.286,.087]:[-.072*s,-cos(down*.777),-sin(down*.777)];
+    const dir=soaring?[.954*s,-.286,.087]:[s*(.792*spread-.072),-(1-.42*spread)*cos(down*.777),-sin(down*.777)];
     const finger=(u,v,w=0)=>[wrist[0]+dir[0]*v+(soaring?0:s*w),
       wrist[1]+dir[1]*v+(soaring?w:u*dir[2]),
       wrist[2]+dir[2]*v+(soaring?u:-u*dir[1])];
     const hand=material(q,'fabric');
     sweep(hand,8,[[...finger(0,-.019),.024,.034],[...finger(0,.019),.023,.033],
-      [...finger(0,.057),.021,.037],[...finger(0,.076),.018,.033]],boot,1,soaring?2:0);
+      [...finger(0,.057),.021,.037],[...finger(0,.076),.018,.033]],glove,1,soaring?2:0);
     for(let i=0;i<4;i++){
       const u=(i-1.5)*.015,v=.122-.008*abs(i-1.2);
       sweep(hand,5,[[...finger(u,.062),.011],[...finger(u,.09,-.005),.009],
-        [...finger(u*1.08,v,-.018-.009*m),.008],[...finger(u*1.04,v+.005,-.027-.016*m),.003]],boot,1,soaring?2:0);
+        [...finger(u*1.08,v,-.018-.009*m),.008],[...finger(u*1.04,v+.005,-.027-.016*m),.003]],glove,1,soaring?2:0);
     }
     sweep(hand,6,[[...finger(-.015,.021),.016],[...finger(-.036,.035,-.009),.014],
-      [...finger(-.044,.069,-.015),.011],[...finger(-.042,.078,-.018),.004]],boot,1,soaring?2:0);
-    // A fitted gold-edged dart turns with each lower sleeve.
+      [...finger(-.044,.069,-.015),.011],[...finger(-.042,.078,-.018),.004]],glove,1,soaring?2:0);
+    // A fitted silver-edged dart turns with each lower sleeve.
     const angle=Math.atan2(elbow[2]-wrist[2],elbow[1]-wrist[1]);
     const cuff=(k,x,d,r)=>{
       const a=between(elbow,wrist,k);
@@ -583,13 +586,13 @@
     }
     for(const side of both){
       const p=finger(-.007,.017,.024),b=finger(-.007+side*.018,.041,.019),a=finger(-.007,.073,.02);
-      q.tri(p,b,a,side===1?gilt:flax);
+      q.tri(p,b,a,side===1?frost:flax);
     }
     const joint=between(elbow,wrist,.552);
     badge(q.local(joint[0]+.049*s,joint[1],joint[2],-s*PI*.5),0,0,0,.028,flax,gold,4);
   }
 
-  // A curved leather boot, flared cuff and articulated two-link leg.
+  // A curved leather glove, flared cuff and articulated two-link leg.
   function leg(g,s,sway,bob,stride,swing,m,soaring){
     const X=s*(.086-.021*m),Z=.374*stride*s+(soaring ? .224:.028*s*(1-m));
     const lift=.227*max(0,-s*swing)**1.4+.057*abs(stride)+(soaring?(s===1 ? .119:.037):0);
@@ -599,7 +602,7 @@
     const knee=[X,(hip[1]+heel[1])*.5+dz*bend,(hip[2]+Z)*.5-dy*bend];
     const thigh=(k,r,c)=>[...between(hip,knee,k),r,r*1.05,c];
     const calf=(k,r,c,d=1)=>[...between(knee,heel,k),r,r*d,c];
-    const leather='#532d48',stocking='#282741',deep='#30213a';
+    const leather='#422e7f',stocking='#252d51',deep='#262055';
     sweep(g,11,[thigh(.02,.082,stocking),thigh(.366,.078,stocking),
       thigh(.624,.066,stocking),thigh(.748,.062,stocking),thigh(.926,.056,stocking),
       thigh(1,.056,stocking),calf(.067,.056,stocking),calf(.107,.06,stocking),
@@ -710,48 +713,91 @@
     material(g,'glass').ell(.111,1.165,-.184,.012,.015,.009,teal,7,4);
   }
 
-  function dress(g,knees,lean,m,t){
-    // Alternating folds anchored at the waist, lifted on the leading thigh.
-    const recoil=k=>max(0,-k[2]-.036)*.76;
-    const front=knees.map(recoil);
-    function pleat(u,v,i){
-      const d=front[u<0?0:1],b=front[u<0?1:0],n=max(d,b*(1-Math.min(1,abs(u)*2.2)));
-      const fall=i===0?0:1-i/11,fold=cos(Math.atan2(v,u)*12+.37*sin(3*t+u)*fall);
-      return [u*.023*fall*fold,.011*fold*fall+.51*n*fall*max(0,-v)-.058*v*fall+.011*fall*sin(3*t+u*2),
-        v*fall*(.021*fold+(v<0?n:.04*m))];
+  // The lower train has fourteen godets. Every panel, embroidery stitch
+  // and crystal follows the same moving seam, including the lifted front.
+  function train(g,knees,m,t,aura){
+    const front=knees.map(k=>max(0,-k[2]-.048));
+    const count=84,fan=14;
+    const lift=max(...front);
+    function hem(a,v,bias=0){
+      const u=sin(a),b=cos(a),r=v*v,k=sin(2.57*t-4.53*v+1.99*u);
+      // Carry part of the leading knee's displacement across the centre seam.
+      const rise=front[u<0?0:1],knee=max(rise,lift*max(0,1-abs(u)*.68));
+      const pleat=cos(fan*a-.49*k*v),swirl=.029*v*pleat+.009*sin(6*a+2*v-2*t)*r;
+      const fore=max(0,-b),tail=max(0,b);
+      const width=.166+.132*v+.124*r+swirl+.034*m*r+bias;
+      const length=.133+.147*v+.119*r+swirl+.106*r*tail+.225*m*r*tail+bias;
+      const fit=Math.min(1,2.55*v)*(1-.078*v);
+      return [
+        width*u+.044*r*sin(1.88*t-2*v)+.034*v*r*k,
+        1.075-.874*v+r*(.019*k-.022*pleat+.073*tail+.168*fore+.216*m+.27*knee*fore+.055*aura),
+        b*length+.132*r+.166*m*r+.022*v*k-1.02*knee*fore*fit-.148*m*fore*v
+      ];
     }
-    shell(g,60,[[.745,.159,.137,ink],[.698,.263,.205,navy],[.714,.264,.206,fur],
-      [.731,.262,.204,'#296891'],[.74,.26,.201,gilt],[.779,.249,.198,wine],[.793,.242,.19,gilt],
-      [.831,.232,.183,'#262449'],[.902,.206,.161,'#302953'],[.972,.189,.143,navy],[1.035,.166,.126,navy],[1.127,.123,.101,navy]],
-      (p,u,v,i)=>{const [x,y,z]=pleat(u,v,i);p[0]+=x;p[1]+=y;p[2]+=z;});
-    for(let j=0;j<17;j++){
-      const a=(j+1)*PI/18,u=cos(a),v=-sin(a);
-      const [x,y,z]=pleat(u,v,4.5);
-      badge(g.local(.263*u+x,.76+y,.207*v+z,a+PI/2),0,0,0,j%3?.008:.016,flax,glint,4);
+    let prev,last;
+    const stages=[0,.087,.16,.241,.329,.408,.49,.587,.666,.738,.784,.816,.852,.888,.924,.946,.972,.984,1];
+    for(const v of stages){
+      const row=[],color=[];
+      for(let i=0;i<count;i++){
+        const a=i*2*PI/count,p=hem(a,v);
+        row.push(g.p(...p));
+        const taffeta=.81+.19*cos(a*fan+.59*v)+.065*sin(7*a-v*4+t);
+        const frost=.5-.5*cos(v*5.93-.42);
+        const wave=sin(a*4+t*.89-3*v);
+        const dusk=Math.min(1,v*1.62);
+        const flicker=aura*Math.max(0,sin(a*7-6.8*v+2.77*t));
+        color.push([(29+48*dusk+28*wave+24*flicker)*taffeta,
+          (148-104*dusk+81*frost+41*flicker+19*wave)*taffeta,
+          (197+20*frost+19*dusk)*taffeta]);
+      }
+      if(prev)for(let i=0;i<count;i++){
+        const j=(i+1)%count;
+        if(v===.946||v===.984||v===1){
+          g.face(prev[i],row[i],row[j],prev[j],v===1?'#dbecff':v===.984?'#5695ef':'!b2f1ff');
+        }else{
+          g.sink.add(prev[i],row[i],row[j],last[i],color[i],color[j],g.kind);
+          g.sink.add(prev[i],row[j],prev[j],last[i],color[j],last[j],g.kind);
+        }
+      }
+      prev=row;last=color;
     }
-    // A pair of metallic arcs lie across each velvet skirt pleat.
-    for(let j=0;j<6;j++){
-      let prev;
-      for(let h=0;h<=8;h++){
-        const a=(j+h/8)*PI/6,u=cos(a),v=-sin(a);
-        const i=6.5+1.14*(1-sin(h*PI/8));
-        const [x,y,z]=pleat(u,v,i);
-        const p=[u*(.253-.018*(i-6.5))+x,.808+.063*(i-6.5)+y,v*(.206-.016*(i-6.5))+z];
-        const edge=[p[0],p[1]+.005,p[2]];
-        if(prev)g.quad(prev[0],prev[1],edge,p,gilt);
-        if(h===0||h===4)diamond(g,...p,h?.008:.012,h?.012:.025,flax);
-        prev=[p,edge];
+    for(let i=0;i<fan;i++){
+      const a=i*2*PI/fan,b=2*PI/fan;
+      const P=(x,v,d=.015)=>hem(a+x*b,v,d);
+      let arch;
+      for(let j=0;j<=12;j++){
+        const h=j/12,v=.893-.113*sin(h*PI);
+        const row=[P(h,v),P(h,v+.008)];
+        if(arch)g.quad(...arch,row[1],row[0],j%6?'#d0eaff':ice);
+        arch=row;
+      }
+      for(const s of both){
+        g.tri(P(.5,.68),P(.5+s*.144,.808),P(.5,.882),s<0?'#50b0ff':'#acfbff');
+        g.tri(P(.5,.751,.013),P(.5+s*.074,.806,.013),P(.5,.851,.013),s<0?'#4936ad':'#478af9');
+        g.tri(P(.5,.857,.022),P(.5+s*.063,.88,.022),P(.5,.915,.022),ice);
+        g.tri(P(.056*s,.897,.015),P(0,.879,.016),P(0,.928,.016),flax);
+      }
+      for(let j=0;j<7;j++){
+        const u=.5+.258*sin(j*13.29+i*1.82),v=.314+.472*(.5+.5*cos(j*1.78+i*6.889));
+        const spark=.003+.011*max(0,cos(2*t+4*j+i))**4;
+        const tip=P(u,v,.013);
+        const gem=g.local(...tip,-a-u*b);
+        diamond(gem,0,0,0,spark*.52,spark,j%3?ice:glint);
       }
     }
+  }
+  function dress(g,knees,lean,m,t,aura){
+    const azure='#0c80b6',indigo='#344780',navy='#28438d',frost='#a5ecff';
+    train(g,knees,m,t,aura);
     sash(g,t,m);
     const q=g.local(0,0,-lean);
-    shell(q,18,[[.891,.222,.187,wine,lean],[.914,.217,.182,gilt,lean],
-      [1.002,.195,.155,red,lean],[1.082,.155,.117,red,lean*.85],
-      [1.142,.137,.107,red,lean*.77],[1.155,.136,.108,gilt,lean*.73],
-      [1.203,.131,.102,navy,lean*.674],[1.213,.133,.101,gilt,lean*.651],
+    shell(q,18,[[.891,.222,.187,indigo,lean],[.914,.217,.182,frost,lean],
+      [1.002,.195,.155,azure,lean],[1.082,.155,.117,azure,lean*.85],
+      [1.142,.137,.107,azure,lean*.77],[1.155,.136,.108,frost,lean*.73],
+      [1.203,.131,.102,navy,lean*.674],[1.213,.133,.101,frost,lean*.651],
       [1.262,.143,.109,fur,lean*.49],[1.316,.157,.125,fur,lean*.33-.005],
       [1.37,.175,.136,fur,lean*.21-.016],[1.401,.18,.129,fur,lean*.12-.01],
-      [1.442,.194,.104,fur],[1.474,.171,.093,red],[1.491,.135,.086,wine],
+      [1.442,.194,.104,fur],[1.474,.171,.093,azure],[1.491,.135,.086,indigo],
       [1.527,.054,.052,rose]],(p,u,v,i)=>{
         if(i<4){
           const flare=1-i/4;
@@ -774,7 +820,7 @@
         const a=curve(seam,j/3),b=curve(lapel,j/3);
         a[0]*=s;b[0]*=s;
         const row=[a,between(a,b,.14),between(a,b,.87),b];
-        if(prev)for(let k=0;k<3;k++)q.quad(prev[k],row[k],row[k+1],prev[k+1],k===1?red:gilt);
+        if(prev)for(let k=0;k<3;k++)q.quad(prev[k],row[k],row[k+1],prev[k+1],k===1?azure:frost);
         prev=row;
       }
       sweep(q,5,[[s*.056,1.16,-.102+lean*.77,.004],[s*.091,1.078,-.132+lean*.88,.005],
@@ -785,11 +831,11 @@
         [.154*s,1.42,-.138,.004],[.214*s,1.488,-.107,.002]],flax,3,2);
       badge(q.local(s*.157,1.418,-.141,PI),0,0,0,.024,flax,glint,4);
       sweep(q,4,[[s*.016,1.195,-.119+lean*.7,.003],[s*.023,1.133,-.115+lean*.82,.003],
-        [s*.059,1.059,-.164+lean*.94,.004],[s*.143,.974,-.158+lean,.002]],gilt,2);
+        [s*.059,1.059,-.164+lean*.94,.004],[s*.143,.974,-.158+lean,.002]],frost,2);
     }
     for(let i=0;i<3;i++){
       const z=-.163+.017*i+lean*(.27+i*.158);
-      badge(q.local(0,1.329-.047*i,z,PI),0,0,0,.015,wine,gilt,4);
+      badge(q.local(0,1.329-.047*i,z,PI),0,0,0,.015,indigo,frost,4);
     }
     const fleece=material(q,'fur');
     shell(fleece,48,[[1.39,.209,.143,fur],[1.407,.247,.157,'#d5cde1'],[1.444,.263,.169,'#f1e9ef'],
@@ -799,12 +845,12 @@
         p[0]+=k*u;p[1]+=k+.035*u*u-.044*(1-i/7)*max(0,-v)**4;p[2]+=k*v;
       });
     // Gathered scarf with a rolled, gold-edged bottom sitting on the fur.
-    shell(q,28,[[1.481,.105,.113,wine],[1.501,.14,.145,wine],[1.525,.151,.147,'#92122f'],
-      [1.535,.151,.147,gilt],[1.555,.146,.135,red],[1.564,.128,.12,wine],
-      [1.581,.105,.105,ruby],[1.587,.074,.071,wine]],(p,u,v,i)=>{
+    shell(q,28,[[1.481,.105,.113,indigo],[1.501,.14,.145,indigo],[1.525,.151,.147,'#293981'],
+      [1.535,.151,.147,frost],[1.555,.146,.135,azure],[1.564,.128,.12,indigo],
+      [1.581,.105,.105,ruby],[1.587,.074,.071,indigo]],(p,u,v,i)=>{
         p[1]+=.021*u*u-.016*v*v+.009*cos(i*.35+u*4);
       });
-    badge(q.local(0,1.40,-.184,PI),0,0,0,.068,glint,gilt,6);
+    badge(q.local(0,1.40,-.184,PI),0,0,0,.068,glint,frost,6);
     material(q,'glass').ell(0,1.4,-.195,.019,.028,.015,teal,10,5);
     diamond(q,0,1.181,-.118+lean*.711,.046,.046,flax);
     diamond(q,0,1.181,-.121+lean*.711,.034,.032,teal);
@@ -812,7 +858,8 @@
     diamond(q,0,1.183,-.127+lean*.711,.011,.017,ice);
     return q;
   }
-  function mantle(q,t,m,stride){
+  function mantle(q,t,m,stride,aura){
+    const azure='#3583db',indigo='#3841a0',frost='#90e6ff',silk='!8bf4ff';
     // Map the folds, piping and appliqué to the same moving surface.
     // The hem catches each gust a little after the collar.
     function weave(u,v){
@@ -827,18 +874,18 @@
       const wave=.021*k+.015*sin(6.23*u-1.3*v)+.018*sin(2*t-5.3*v);
       const inset=max(0,1-v*8);
       return [
-        u*(.216+.125*v+.047*w+.013*w*groove)+v*(.057+wind)+w*.035-.028*u*inset,
-        1.493-.94*v+w*(arc+.033*k+.166*m+.016*groove),
-        .163+v*(.165+.441*m)+.052*w-(.062+.091*v)*u*u+
+        u*(.216+.073*v+.012*w+.013*w*groove)+v*(.03+wind)+w*.012-.028*u*inset,
+        1.493-.838*v+w*(arc+.033*k+.144*m+.016*groove+.054*aura),
+        .163+v*(.226+.481*m)+.072*w-(.062+.091*v)*u*u+
           v*wave+(.007+.034*sail)*groove+d-.064*inset
       ];
     }
     const fleece=material(q,'fur'),trim=material(q,'gold');
     const n=40;
     let row,last;
-    for(const [v,c] of [[0,wine],[.07,wine],[.119,red],[.173,red],[.186,gilt],[.199,wine],
-      [.27,red],[.34,red],[.41,red],[.48,red],[.55,red],[.62,red],[.69,red],[.76,red],[.818,red],
-      [.851,red],[.864,flax],[.907,wine],[.921,gilt],[.945,wine],[.956,fur],[.97,fur],[.988,fur],[1,fur]]){
+    for(const [v,c] of [[0,indigo],[.07,indigo],[.119,azure],[.173,azure],[.186,frost],[.199,indigo],
+      [.27,azure],[.34,azure],[.41,azure],[.48,azure],[.55,azure],[.62,azure],[.69,azure],[.76,azure],[.818,azure],
+      [.851,azure],[.864,silk],[.907,indigo],[.921,frost],[.945,indigo],[.956,fur],[.97,fur],[.988,fur],[1,fur]]){
       const next=[],tone=[];
       for(let j=0;j<=n;j++){
         const u=2*j/n-1,k=weave(u,v),p=point(u,v,c===fur ? .022*sin((v-.946)*58):0,k);
@@ -847,14 +894,17 @@
         // Silk highlights and darker seams follow the folds.
         const highlight=max(0,k)**3;
         const glow=.83+.19*k+.081*highlight-.21*abs(u)**5-.21*max(0,1-v*3.2);
-        tone.push([234*glow,21+20*highlight+8*k,61+21*highlight+6*k]);
+        const aurora=.5+.5*sin(6.8*u+v*3.6+t*1.32),sheen=v*v*1.43;
+        tone.push([(22+52*sheen+24*aurora)*glow,
+          (63+82*aurora+55*sheen+26*aura)*glow,
+          (179+31*highlight+47*v)*glow]);
       }
       if(row)for(let j=0;j<n;j++){
-        const col=(j===0||j===n-1)&&c===red?wine:c;
-        if(col===red){
+        const col=(j===0||j===n-1)&&c===azure?indigo:c;
+        if(col===azure){
           q.sink.add(row[j],next[j+1],row[j+1],last[j],tone[j+1],last[j+1],q.kind);
           q.sink.add(row[j],next[j],next[j+1],last[j],tone[j],tone[j+1],q.kind);
-        }else (c===fur?fleece:c===gilt?trim:q).face(row[j],row[j+1],next[j+1],next[j],col,[-q.b,0,q.a]);
+        }else (c===fur?fleece:c===frost?trim:q).face(row[j],row[j+1],next[j+1],next[j],col,[-q.b,0,q.a]);
       }
       row=next;last=tone;
     }
@@ -865,8 +915,8 @@
         const v=.047+.911*j/16;
         const next=[point(side,v),point(1.015*side,v,-.019),point(.91*side,v,-.035)];
         if(old){
-          q.quad(old[0],old[1],next[1],next[0],wine);
-          q.quad(old[1],old[2],next[2],next[1],'#3e1e47');
+          q.quad(old[0],old[1],next[1],next[0],indigo);
+          q.quad(old[1],old[2],next[2],next[1],'#29296f');
         }
         old=next;
       }
@@ -876,13 +926,13 @@
       const u=i/16-1,v=.202+.106*(1-u*u)+.01*weave(u,.28);
       const r=[point(u,.011,.01),point(u,v-.027,.029),point(u,v-.019,.032),point(u,v,.023)];
       if(prev)for(let j=0;j<3;j++)
-        q.quad(prev[j],r[j],r[j+1],prev[j+1],j===0?'#991432':j===1?gilt:'#79122f');
-      if(i%4===0&&i&&i<32)diamond(q,...point(u,v-.015,.036),.008,.017,flax);
+        q.quad(prev[j],r[j],r[j+1],prev[j+1],j===0?'#2674bf':j===1?frost:'#323389');
+      if(i%4===0&&i&&i<32)diamond(q,...point(u,v-.015,.036),.008,.017,silk);
       prev=r;
     }
     // Brocade embroidered in cloth coordinates, so the snow-star follows
     // each fold. Its six satellites brighten when the cape turns.
-    const star=(x,y)=>point(.109+x/.307+.191*y,.571-y/.941,.014);
+    const star=(x,y)=>point(.109+x/.261+.191*y,.604-y/.865,.014);
     function stitch(x,y,X,Y,w,c){
       const a=Math.atan2(X-x,Y-y),dx=w*cos(a),dy=-w*sin(a);
       const n=Math.ceil(Math.hypot(X-x,Y-y)/.031);
@@ -895,11 +945,11 @@
     }
     for(let i=0;i<6;i++){
       const a=i*PI/3,x=sin(a),y=cos(a);
-      stitch(.018*x,.018*y,.169*x,.169*y,.005,flax);
+      stitch(.018*x,.018*y,.169*x,.169*y,.005,silk);
       for(const s of both){
         stitch(.098*x,.098*y,.134*x+.037*s*y,.134*y-.037*s*x,.0045,glint);
-        stitch(.062*x,.062*y,.078*x+.026*s*y,.078*y-.026*s*x,.004,flax);
-        q.tri(star(.132*x,.132*y),star(.16*x+.014*s*y,.16*y-.014*s*x),star(.187*x,.187*y),s>0?glint:flax);
+        stitch(.062*x,.062*y,.078*x+.026*s*y,.078*y-.026*s*x,.004,silk);
+        q.tri(star(.132*x,.132*y),star(.16*x+.014*s*y,.16*y-.014*s*x),star(.187*x,.187*y),s>0?glint:silk);
         // Each arc passes through a teardrop and returns below the star point.
         let p;
         for(let j=0;j<=6;j++){
@@ -912,7 +962,7 @@
       const b=a+PI/6;
       const p=star(.145*sin(b),.145*cos(b));
       diamond(q,...p,.008,.016,glint);
-      stitch(.072*x,.072*y,.072*sin(a+PI/3),.072*cos(a+PI/3),.0028,flax);
+      stitch(.072*x,.072*y,.072*sin(a+PI/3),.072*cos(a+PI/3),.0028,silk);
     }
     for(const s of both){
       let prev;
@@ -920,60 +970,118 @@
         const v=.169+.69*i/22,u=(.9-.176*sin(v*3.4)+.022*sin(13*v))*s;
         const next=[point(u-.011,v,.009),point(u+.011,v,.009),point(u+.082*s,v,.009),point(u+.093*s,v,.009)];
         if(i){
-          q.quad(prev[0],next[0],next[1],prev[1],flax);
-          q.quad(prev[2],next[2],next[3],prev[3],gilt);
+          q.quad(prev[0],next[0],next[1],prev[1],silk);
+          q.quad(prev[2],next[2],next[3],prev[3],frost);
         }
         if(i%5===1)diamond(q,...point(u,v,.014),.012,.022,glint);
         prev=next;
       }
     }
-    // Tiny gilt lozenges around the scalloped lower braid.
+    // Tiny flecks of frost around the scalloped lower braid.
     for(let j=0;j<21;j++){
       const u=(j-10)*.09;
-      q.quad(point(u-.026,.886,.01),point(u,.873,.01),point(u+.026,.886,.01),point(u,.899,.01),j%2?gilt:cream);
+      q.quad(point(u-.026,.886,.01),point(u,.873,.01),point(u+.026,.886,.01),point(u,.899,.01),j%2?frost:cream);
     }
     const [x,y,z]=star(0,0);
-    badge(q,x,y,z,.053,flax,glint,6);
+    badge(q,x,y,z,.053,silk,glint,6);
     material(q,'glass').ell(x,y,z+.015,.02,.033,.014,teal,10,5);
     diamond(q,x-.005,y+.013,z+.029,.003,.007,ice);
-    q.glow(x,y,z+.023,'#ffe9a4',.108);
-    // Two silk tails open in the breeze. The opposing colours make their
-    // twisting silhouette legible against both light and dark terrain.
-    for(let i=0;i<2;i++){
-      let prev;
-      for(let j=0;j<=22;j++){
-        const v=j/22,u=sin(t*3.48+1.31*i-v*6.74);
-        const x=-.126-v*(.421-.119*i)+.074*v*u;
-        const y=1.49-v*(.63+.177*i)+(.087*u+.317*m)*v-.066*sin(4.33*v);
-        const z=.066+v*(.467+.113*i+.479*m)+.067*cos(t*2.83-v*7.1)*v;
-        const edge=.043+.017*sin(9*v);
-        const row=[-1,-.81,.08,.82,1].map(k=>[
-          x+k*edge*(.51+.15*u),y-k*edge*(.71+.093*i)+(j===22?.042*(1-abs(k)):0),z+k*edge*u+.013*k*k]);
-        if(prev)for(let a=0;a<4;a++)q.quad(prev[a],row[a],row[a+1],prev[a+1],
-          j===21?flax:a===0||a===3?gilt:i?a===1?wine:red:a===1?'#17577a':'#2a8faa');
-        prev=row;
+    q.glow(x,y,z+.023,'#9aeaff',.133+.05*aura);
+    // Two outer veils. Open seams let the dress and landscape show through
+    // the mesh, with narrow silver selvages and beaded drops on the points.
+    for(const s of both){
+      const tip=1+.061*s,wave=.8*sin(1.89*t+s);
+      function veil(w,v){
+        const f=sin(PI*v),k=sin(t*2.83-5.88*v+.72*s+w*.8);
+        const drop=sin(PI*w);
+        const x=.194+.081*f+v*(.166+.05*m+.083*aura)+w*(.057+.138*v+.062*f)+v*.066*k;
+        const y=1.464-tip*v*(.903+.227*drop-.131*w)+v*(.072*k+.293*m+.058*wave+.091*aura);
+        const z=.066+.095*f+v*(.492+.589*m+.159*aura)+.041*v*sin(6.1*w+v*4-t)+.057*k*v;
+        return [x*s+.06*v*wave,y,z];
       }
-      const p=prev[2];
-      const y=p[1]-.048+.018*m;
-      sweep(q,4,[[...p,.003],[p[0],y,p[2]+.038*m,.002]],gilt);
-      diamond(q,p[0],y,p[2]+.038*m,.012,.022,flax);
+      let prev,previousColor;
+      const ribs=[0,.021,.096,.19,.291,.389,.471,.514,.543,.603,.713,.854,.974,1];
+      for(let i=0;i<=23;i++){
+        const v=i/23;
+        const row=[],color=[];
+        for(const w of ribs){
+          const r=veil(w,v),fold=.5+.5*sin(10.4*w+6.11*v-t*2.19+.42*s);
+          const flash=fold**4*.33+.71+.15*v;
+          const silver=.83*(1-4*w*(1-w));
+          row.push(q.p(...r));
+          color.push([(36+95*v*v+69*silver+16*aura)*flash,
+            (87+111*sin(v*2.73)+52*silver+23*aura)*flash,
+            (197+61*v+24*silver)*flash]);
+        }
+        if(prev)for(let j=0;j<ribs.length-1;j++){
+          if(j===6||j===8||j===1)continue;
+          const k=j+1;
+          if(j===0||j===7||j===12||i===23){
+            q.face(prev[j],row[j],row[k],prev[k],i===23?pearl:ice);
+          }else{
+            q.sink.add(prev[j],row[j],row[k],previousColor[j],color[j],color[k],q.kind);
+            q.sink.add(prev[j],row[k],prev[k],previousColor[j],color[k],previousColor[k],q.kind);
+          }
+        }
+        if(i%3===1){
+          const p=veil(.532,v);
+          diamond(q,p[0],p[1],p[2]+.013,.007,.018,glint);
+        }
+        if(v>.33){
+          const p=veil(.271+.115*cos(i*6.86),v);
+          const k=.005+.011*max(0,cos(t*2.15-i*.79+s))**6;
+          diamond(q,p[0],p[1],p[2]+.01,.47*k,k,i%3?ice:glint);
+        }
+        prev=row;previousColor=color;
+      }
+      const [x,y,z]=veil(.51,1);
+      q.beam([x,y,z],[x,y-.048,z+.042*m],.002,.003,silk,4,false);
+      diamond(q,x,y-.063,z+.042*m,.014,.029,ice);
+      const plume=veil(.79,.762);
+      badge(q,...plume,.029,ice,glint,4);
     }
   }
 
-  function voyager(mesh,phase,m,t,soaring){
+  // A fan of frosted laurel leaves rises from the circlet at the hairline.
+  function crystalComb(h,t,aura){
+    const metal=h.mat('glass');
+    const point=(u,v,r)=>[sin(u)*r,1.881+v-.045*sin(u)**2,-cos(u)*r];
+    for(let i=-3;i<=3;i++){
+      const a=i*.376,y=.124+.024*cos(i*PI)+.037*(1-abs(i)/3);
+      const foot=point(a,0,.159),peak=point(a*1.1,y,.17);
+      const crest=point(a,.061,.178);
+      for(const s of both){
+        const wing=point(a+s*.143,.059,.152);
+        metal.tri(foot,wing,crest,s===1?'#167ec4':'#4dcce6');
+        metal.tri(wing,crest,peak,s===1?'#59cbff':'#ddffff');
+        h.beam(wing,peak,.0027,.0014,s===1?ice:glint,4,false);
+      }
+      h.beam(foot,peak,.0023,.001,ice,4,false);
+      if(i%2===0)metal.ell(...crest,.009,.019,.01,'#6d5edf',7,4);
+      if(i<3)h.beam(crest,point(a+.376,.061,.178),.0016,.0016,ice,4,false);
+      const shine=i===0?1:aura;
+      if(shine>0){
+        diamond(h,...peak,.006*shine,.013*shine,glint);
+        h.glow(...peak,'#71f7ff',.079*shine*(.75+.25*cos(i+2*t)));
+      }
+    }
+  }
+
+  function voyager(mesh,phase,m,t,soaring,aura){
     const stride=soaring ? .18+.09*sin(t*2):sin(phase)*m,swing=soaring?0:cos(phase)*m;
     const breath=sin(2.27*t),sway=.021*stride+.007*sin(t*1.58);
     const bob=.004*breath+.046*abs(swing)-.054*m;
     const g=material(mesh,'fabric');
     const knees=both.map(s=>leg(g,s,sway,bob,stride,swing,m,soaring));
     const pelvis=g.local(sway,bob,0,-.108*stride);
-    const q=dress(pelvis,knees,soaring ? .103:.097*m,m,t);
-    for(const s of both)sleeve(q,s,stride,m,t,soaring);
+    const q=dress(pelvis,knees,soaring ? .103:.097*m,m,t,aura);
+    for(const s of both)sleeve(q,s,stride,m,t,soaring,aura);
     const wind=soaring ? .87:m;
-    mantle(q,t,wind,stride);
+    mantle(q,t,wind,stride,aura);
     const h=q.local(-sway*.27,.004*breath,-.029*m,.067*stride+.071*sin(t*1.35));
     portrait(h,t);
     hairdo(h,t,wind,stride);
+    crystalComb(h,t,aura);
   }
 
   // Two overlapping fans. Each vane has an arched spine, folded edges
@@ -1035,8 +1143,9 @@
     function atRibbon(r){const p=between(r[1],r[2],.18);p[2]+=.003;return p;}
   };
 
-  window.drawTraveler=function drawTraveler(g,phase,move,time,variant=0,soaring=false){
-    if(!variant)return voyager(g,phase,move,time,soaring);
+  // ascend blends in the stair pose, lit comb and trailing fabric.
+  window.drawTraveler=function drawTraveler(g,phase,move,time,variant=0,soaring=false,ascend=0){
+    if(!variant)return voyager(g,phase,move,time,soaring,ascend);
     const [coat,trim,hair,scarf,leggings,skin]=people[variant]||people[1];
     const elder=variant===1, floral=variant===2, pilot=variant===3;
     const stride=sin(phase)*move, swing=cos(phase)*move, idle=sin(time*2.42);

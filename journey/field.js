@@ -1,7 +1,7 @@
 // Every resident has its own home range. Encounters happen in the 3D world.
 window.createField=function(env,ctrl,notify) {
   'use strict';
-  const {p}=ctrl,{sin,cos,atan2,PI,abs,min,max,hypot,random,floor}=Math;
+  const {p,skyway}=ctrl,{sin,cos,atan2,PI,abs,min,max,hypot,random,floor}=Math;
   const species=[
     ['雪铃狐','村口的雪地','在铃风镇等你出发的小狐狸。它的铃声会引来星光。','#7bddee'],
     ['桃绒兔','村北花圃、桃花亭','爱在花丛里捉迷藏。总会把最甜的果子留给朋友。','#ff96af'],
@@ -48,7 +48,7 @@ window.createField=function(env,ctrl,notify) {
   function save(){
     try{localStorage.setItem(key,JSON.stringify({ally:state.ally,fruit:state.fruit,friends:[...friends],bells:[...bells],
       presents:[...presents],starlit:state.starlit,picked:fruit.map(expiry),resting:wildlife.map(expiry),
-      x:p.x,z:p.z,yaw:ctrl.rig.explorationYaw??ctrl.rig.yaw}));}
+      x:skyway.saved?.x??p.x,z:skyway.saved?.z??p.z,yaw:skyway.saved?.yaw??ctrl.rig.explorationYaw??ctrl.rig.yaw}));}
     catch{
       if(!state.unsaved)notify('浏览器禁止存档，进度仅在本页有效');
       state.unsaved=true;
@@ -116,6 +116,11 @@ window.createField=function(env,ctrl,notify) {
     a.move+=(Number(moving)-a.move)*min(1,dt*9);
   }
   function follow(dt) {
+    if(skyway.onIce){
+      const q=skyway.locate(-.97,1.16);
+      buddy.x=q.x;buddy.z=q.z;buddy.y=q.y+.03;buddy.angle=q.yaw;buddy.move=p.move;
+      return;
+    }
     const c=cos(p.yaw),s=sin(p.yaw),o=state.ally===3&&env.lake(p.x,p.z)?1.45:.32;
     const X=p.x-c*1.29+s*o,Z=p.z-s*1.29-c*o;
     let dx=X-buddy.x,dz=Z-buddy.z;
@@ -160,11 +165,13 @@ window.createField=function(env,ctrl,notify) {
         a.sleep=75;state.fruit++;winterMusic.chime(3);notify('拾到星莓  +1');save();
       }
     }
-    state.near=nearby();
+    state.near=skyway.mode?null:nearby();
   }
   const shadow=trails.shadow;
   function draw(g,cam,t){
+    skyway.draw(g,cam,t);
     trails.draw(g,cam);
+    drawSnowPair(g,p,cam,t,1,skyway.locate);
     wings.draw(g,cam,t);
     drawSleigh(g,t);
     drawWishes(g,cam,t);
@@ -188,7 +195,7 @@ window.createField=function(env,ctrl,notify) {
     if(hypot(cam.x-p.x,cam.z-p.z,cam.y-p.y-1)>.94){
       if(!cam.focus)shadow(g,p.x,p.z,p.y,.42);
       const hero=g.local(p.x,p.y+.014,p.z,p.yaw);
-      drawTraveler(hero,p.phase,p.grounded?p.move:p.flying?.15:.56,t,0,p.flying);
+      drawTraveler(hero,p.phase,p.grounded?p.move:p.flying?.15:.56,t,0,p.flying,skyway.sparkle);
       if(p.flying)drawGlider(hero,t);
     }
     const b=buddy;
@@ -235,6 +242,7 @@ window.createField=function(env,ctrl,notify) {
     }
   }
   function region(){
+    if(skyway.onIce)return skyway.mode==='crown'?'星月台':'月光冰阶';
     const {x,z}=p;
     if(abs(x)<37&&z<-45&&z>-103)return '星霜城';
     if(z>23&&z<81&&abs(x)<38)return '铃风镇';

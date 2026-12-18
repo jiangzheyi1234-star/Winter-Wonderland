@@ -9,7 +9,8 @@ global.localStorage = {
 };
 global.winterMusic = { chime(note) { notes.push(note); } };
 for (const script of ['drawing', 'trees', 'town', 'citadel', 'isles', 'starfir', 'festival', 'snow', 'valley',
-                      'spirits', 'traveler', 'control', 'trails', 'moonwings', 'lanterns', 'sleigh', 'field']) {
+                      'spirits', 'traveler', 'snowpath', 'royalfriends', 'crown', 'treads', 'skyway',
+                      'control', 'trails', 'moonwings', 'lanterns', 'sleigh', 'field']) {
   require('../journey/' + script + '.js');
 }
 
@@ -116,6 +117,75 @@ for(const [x,z,yaw,X,Z] of [[-5.24,22.68,2.59,-7.55,18.6],[0,56.39,0,0,60]]){
   assert.ok(parts.every(part=>!part.parcel||!eye.behindFirCut(...part.parcel)));
 }
 console.log('Verified clear views through both holiday firs.');
+
+// Start near the holiday tree as an existing player would. Follow the
+// whole path at normal speed, including the walk back off the balcony.
+{
+  const control=createTravelerControl(env),{p:q,skyway,rig}=control;
+  assert.ok(control.place(-5.24,22.68));
+  skyway.toggle();
+  assert.equal(skyway.mode,'walk');
+  for(let i=0;i<300&&skyway.mode==='walk';i++){
+    control.step(dt);
+    assert.ok(!env.blocked(q.x,q.z,.34,q.y));
+  }
+  assert.equal(skyway.mode,'steps');
+  assert.equal(distance(q,spawn),0);
+  let frames=0;
+  const renderChecks=new Set();
+  while(skyway.mode==='steps'&&frames<1500){
+    const y=q.y,level=skyway.level;
+    control.step(dt);
+    assert.ok(q.y>=y&&q.y-y<.08&&skyway.level>=level);
+    assert.ok(skyway.growth>=Math.min(104,skyway.level));
+    assert.equal(distance(skyway.saved,spawn),0);
+    const eye=control.camera(540);
+    finite(eye.x,eye.y,eye.z,eye.yaw,eye.pitch);
+    const n=Math.floor(skyway.level);
+    if([2,52,98,109].includes(n)&&!renderChecks.has(n)){
+      renderChecks.add(n);
+      const scene=artist();
+      skyway.draw(scene,eye,frames*dt);
+      drawSnowPair(scene,q,eye,frames*dt,1,skyway.locate);
+      mesh(scene.build());
+    }
+    frames++;
+  }
+  assert.equal(renderChecks.size,4);
+  assert.ok(frames*dt>42&&frames*dt<44);
+  assert.equal(skyway.mode,'crown');
+  assert.ok(abs(q.y-24.96)<.001);
+  for(let i=0;i<24;i++)control.step(dt,{right:1});
+  assert.ok(q.x>2);
+  skyway.toggle();
+  assert.equal(skyway.mode,'return');
+  for(let i=0;i<1100&&skyway.mode;i++){
+    const last={...q};
+    control.step(dt);
+    assert.ok(distance(q,last)<.12&&q.y<=last.y);
+  }
+  assert.equal(skyway.mode,'');
+  assert.ok(q.grounded&&q.y===0&&distance(q,spawn)<.01);
+  control.home();
+  skyway.toggle();
+  for(let i=0;i<330;i++)control.step(dt);
+  skyway.toggle();
+  const savedLevel=skyway.level;
+  control.turn(1,.11);
+  const yaw=rig.yaw;
+  for(let i=0;i<30;i++)control.step(dt);
+  assert.equal(skyway.level,savedLevel);
+  assert.equal(rig.yaw,yaw);
+  control.step(dt,{forward:-1});
+  assert.ok(skyway.level<savedLevel);
+  skyway.toggle();
+  for(let i=0;i<30;i++)control.step(dt);
+  assert.ok(skyway.level>savedLevel);
+  assert.ok(control.fly()&&q.y>4);
+  assert.equal(skyway.mode,'');
+  assert.equal(skyway.saved,null);
+  console.log('Verified 104 rising steps, royal companions, balcony, descent, pause, orbit and flight.');
+}
 
 for(const [x,z,plane] of [[0,37,null],[8,-17,-.39],[0,-63,.093]]){
   const rig={...ctrl.camera(540),x,z};

@@ -9,7 +9,7 @@
     clearTimeout(timeout);$('notice').textContent=text;
     timeout=setTimeout(()=>{$('notice').textContent='';},duration);
   }
-  const env=buildValley(),ctrl=createTravelerControl(env),{p,rig}=ctrl;
+  const env=buildValley(),ctrl=createTravelerControl(env),{p,rig,skyway}=ctrl;
   const field=createField(env,ctrl,notify),{sites,species,state,fixed}=field;
   const parcels=fixed.filter(a=>a.type==='gift'),tree=parcels[0];
   let festivalTime=-99,watchStar=false;
@@ -237,6 +237,12 @@
     rig.yaw=p.yaw+PI;rig.tilt=.075;rig.distance=1.14;
     $('closeup').textContent='恢复视角';
   }
+  function iceStair(){
+    restoreOrbit();watchStar=false;release();
+    const text=skyway.toggle();
+    notify(text,2400);refresh();
+  }
+  $('ascent').onclick=iceStair;
   function home(){restoreOrbit();dismiss();body.classList.remove('walking');ctrl.home();refresh();field.save();notify('回到了铃风镇');}
   $('festive').onclick=()=>{
     const a=parcels.find(p=>!state.presents.has(p.id))||tree;
@@ -279,7 +285,7 @@
     $(id).onpointerdown=e=>{e.preventDefault();$(id).setPointerCapture(e.pointerId);advance();actions[id]=true;};
     $(id).onlostpointercapture=()=>{advance();actions[id]=false;};
   }
-  const commands={KeyQ:bloom,KeyV:portrait,KeyM:map,KeyH:guide,KeyB:journal,KeyE:()=>encounter(state.near),KeyR:home,KeyF:flight,KeyN:music,KeyP:()=>body.classList.toggle('clean')};
+  const commands={KeyT:iceStair,KeyQ:bloom,KeyV:portrait,KeyM:map,KeyH:guide,KeyB:journal,KeyE:()=>encounter(state.near),KeyR:home,KeyF:flight,KeyN:music,KeyP:()=>body.classList.toggle('clean')};
   window.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey)return;
     if(panel.open){
@@ -559,7 +565,7 @@
       }
     }
     ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
-    if(body.classList.contains('clean')||meeting)return;
+    if(body.classList.contains('clean')||meeting||skyway.mode)return;
     for(const a of fixed){
       if(field.dist(a)>13||!['npc','letter','gift'].includes(a.type)||a.type==='gift'&&state.presents.has(a.id))continue;
       const pt=project(a,(a.type==='npc'?2.26:1.95)+.068*sin(t*3));
@@ -568,7 +574,17 @@
       ctx.fillStyle='#ffdd67';ctx.strokeStyle='#794126';ctx.lineWidth=1.8;ctx.fillRect(-6,-6,12,12);ctx.strokeRect(-6,-6,12,12);ctx.restore();
     }
   }
+  let previousAscent='';
   function hud(){
+    const mode=skyway.mode;
+    const name=!mode?'唤起冰阶':mode==='walk'?'停止引路':mode==='crown'?'漫步下阶':skyway.auto?'停步赏景':mode==='return'?'继续下阶':'继续登阶';
+    if(previousAscent!==name){
+      $('ascent').querySelector('span').textContent=name;
+      $('ascent').classList.toggle('raised',!!mode);
+      if(mode==='crown'){notify('星月台 · 自由漫步，或展翼飞向城堡',3100);reward();}
+      if(previousAscent==='停止引路'&&skyway.onIce)notify('冰阶正在绽放 · 拖动可环视');
+      previousAscent=name;
+    }
     const a=state.near;
     $('interact').hidden=!a;
     if(a)$('interact').lastElementChild.textContent=({gift:a===tree?'查看 ':'打开 ',wild:'靠近 ',npc:'交谈 · ',chime:'敲响 ',letter:'打开 ',wish:'许愿 · '}[a.type])+a.name;
@@ -594,7 +610,7 @@
     const ease=u=>clamp(u)**2*(3-2*clamp(u));
     // Use a slightly off-centre view at the village gate on narrow screens.
     // This leaves room for the fir without changing the player's direction.
-    const opening=ease((.69-stage.clientWidth/stage.clientHeight)*4.45)
+    const opening=(skyway.onIce?0:1)*ease((.69-stage.clientWidth/stage.clientHeight)*4.45)
       *ease(1-hypot(p.x,p.z-37)/7)*ease((cos(next.yaw)-.5)*2);
     next.yaw-=.124*opening;
     // The crown is high overhead at the gift table. Follow the light up,

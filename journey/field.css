@@ -212,3 +212,11 @@ body.walking #hint{opacity:0}
 body.looking #hud{opacity:.12}
 body.looking #notice{top:auto;bottom:10%}
 @media(prefers-reduced-motion:reduce){#hud,#hint{transition:none}}
+
+#ascent{position:absolute;right:var(--right);top:calc(var(--top) + 61px);padding:0 10px 0 12px;height:40px;border:1px solid #beebff;box-shadow:inset 0 0 14px #77d6f438,0 2px 9px #08174070;background:linear-gradient(120deg,#203267eb,#155985ec);gap:8px;font-size:14px;letter-spacing:.067em;color:#fffbeb}
+#ascent svg{width:22px;height:22px;color:#abf6ff;filter:drop-shadow(0 0 4px #70edfe)}
+#ascent.raised{background:linear-gradient(110deg,#2c225bea,#4c549ce8);border-color:#f9dca3}
+#ascent.raised svg{color:#ffdc94}
+@media(pointer:coarse){#ascent kbd{display:none}}
+@media(max-width:660px){#ascent{top:calc(var(--top) + 39px);right:calc(var(--right) + 58px);height:30px;gap:5px;font-size:12px;padding:0 9px}#ascent svg{width:16px;height:16px}#ascent kbd{display:none}}
+@media(max-height:510px) and (min-width:661px){#ascent{top:calc(var(--top) + 52px);height:33px}}

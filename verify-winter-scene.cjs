@@ -113,6 +113,20 @@ async function verify(browser, mode) {
     assert.equal(await page.locator('#entries button').count(),8);
     await snap('journal');
     await tap('close');
+    if(!software){
+      if(mobile)await page.setViewportSize({width:390,height:844});
+      await page.keyboard.press('r');
+      const toggleStair=()=>mobile?tap('ascent'):page.keyboard.press('t');
+      await toggleStair();
+      await page.waitForFunction(()=>document.getElementById('zone').textContent==='月光冰阶',null,{timeout:20000});
+      await page.waitForTimeout(3200);
+      await toggleStair();
+      await page.getByText('继续登阶',{exact:true}).waitFor({timeout:20000});
+      await snap('stair');
+      await toggleStair();
+      await page.getByText('停步赏景',{exact:true}).waitFor({timeout:20000});
+      console.log('Verified',mode,'ice stair controls.');
+    }
     assert.deepEqual(errors,[]);
     console.log('Verified',mode,'game with map, HUD and journal.');
   }catch(error){

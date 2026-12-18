@@ -142,7 +142,8 @@ window.createTrails=function(env){
   function bloom(p){
     if(rime.some(a=>a.big&&a.age<.46))return false;
     for(let i=rime.length-1;i>=0;i--)if(rime[i].big)rime.splice(i,1);
-    rime.push({x:p.x,z:p.z,y:p.y,high:!p.grounded,angle:p.yaw+.29,big:true,age:0});
+    const raised=p.grounded&&p.y>env.height(p.x,p.z)+.12;
+    rime.push({x:p.x,z:p.z,y:p.y,high:!p.grounded,raised,angle:p.yaw+.29,big:true,age:0});
     return true;
   }
   function iceFlower(g,r){
@@ -154,7 +155,7 @@ window.createTrails=function(env){
     const spark='!f0ffff',edge='!8ffaff',blue='!4bafff';
     // Split long strokes where the ground slopes. Never bridge a cliff
     // or draw huge triangles between an elevated step and the water.
-    const floor=(X,Z)=>high?y-.1:env.height(X,Z)+.033;
+    const floor=(X,Z)=>high?y-.1:r.raised?y+.048:env.height(X,Z)+.033;
     const gem=g.mat('ice');
     for(let i=0;i<6;i++){
       const a=angle+i*PI/3,u=cos(a),v=sin(a);
