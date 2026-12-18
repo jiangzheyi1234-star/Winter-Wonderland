@@ -436,8 +436,21 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     uniform vec3 slope;
     uniform vec3 eye;
     uniform vec3 lens;
+    uniform vec4 spell;
     uniform float macro;
     uniform sampler2D reflection;
+    // Use the same angular folds as sky.js at the reflected elevation.
+    // A single soft lobe is enough on brushed, rippled ice.
+    vec3 reflectedCurtain(vec3 ray,float ripples){
+      float a=atan(ray.x,-ray.z),t=lens.y*.37;
+      float v=a+.021*sin(11.*a+.83*t)+.018*cos(6.*a-.65*t);
+      float rim=.389+.084*sin(6.*v-.36+.52*sin(t*.63))-.042*cos(10.*v+.27*t)+.023*sin(3.*v+t*.55);
+      float h=asin(clamp(-normalize(ray).y,0.,1.))+.008*ripples;
+      float dh=(h-rim)*(h<rim?20.:6.5);
+      float silk=.68+.17*sin(37.*v-1.21*t)+.12*cos(81.*v+t);
+      float hue=.5+.5*cos(5.*v+1.18-.62*t);
+      return mix(vec3(.61,.19,.84),vec3(.02,.82,.77),hue)*silk*exp(-dh*dh);
+    }
     // The carpet stays matte. The inlaid medallion and the surrounding
     // polished tiles catch a soft image of the lights and passing figures.
     vec3 frostGlass(vec3 c,vec3 ray,float d,vec2 pixel){
@@ -456,6 +469,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       vec2 r=pixel*(lake?vec2(1.,2.2):vec2(1.,1.));
       vec4 shine=.5*texture(reflection,at)+.25*(texture(reflection,at+r)+texture(reflection,at-r));
       vec3 tint=lake?vec3(.17,.33,.69):vec3(.26,.44,.77);
+      if(lake&&shine.a<.997)tint+=reflectedCurtain(ray,ripples);
       vec3 ghost=shine.rgb+(1.-shine.a)*tint;
       float floorAngle=1.-abs(normalize(ray).y);
       float strength=lake?.29+.28*floorAngle:.2+.24*floorAngle;
@@ -502,6 +516,77 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       }
       float altar=beam(ray,d,vec3(.0,7.91,-82.92),vec3(.0,-.68045,.73279),2.25);
       return vec3(.075,.141,.208)*light+vec3(.061,.216,.297)*altar;
+    }
+    // Recover snow, mist and the aurora from the same world-space ray.
+    // The light stays on the ground while the camera circles the traveler.
+    float pool(vec2 v,float radius){
+      float falloff=1./(1.+dot(v,v)*radius);
+      return falloff*falloff;
+    }
+    vec3 winterLight(vec3 rgb,vec3 ray,float depth){
+      vec3 pos=eye+ray*depth;
+      float t=lens.y;
+      float light=smoothstep(.58,1.,max(rgb.r,rgb.g));
+      float snowy=smoothstep(.04,.26,rgb.b-rgb.r+.14);
+      float low=1.-smoothstep(.12,3.5,pos.y);
+      float distanceFog=smoothstep(8.,148.,depth);
+      float shimmer=sin(.27*pos.x-.18*pos.z+.27*t+1.68*sin(.32*pos.z+.17*t));
+      float current=.5+.5*sin(.52*pos.x+.42*pos.z+.96*shimmer-.38*t);
+      float outside=max(smoothstep(-56.,-48.,pos.z),1.-smoothstep(-108.,-93.,pos.z))+smoothstep(7.,11.,abs(pos.x));
+      outside=min(1.,outside);
+      // Keep the cream whites of the wool and the lights in the windows.
+      float shade=(1.-light)*(.52+.48*snowy);
+      rgb*=1.-shade*vec3(.186,.205,.089);
+      rgb+=vec3(.052,.021,.089)*max(0.,1.-rgb.g*1.43);
+      float nearGround=low*outside*snowy*(1.-smoothstep(.59,.87,rgb.g)*.45);
+      if(nearGround>.002){
+        vec2 p=pos.xz;
+        float cold=.5+.5*shimmer;
+        float lace=smoothstep(.63,1.,current);
+        float ice=1.-smoothstep(.12,.55,abs(pos.y+.39));
+        vec3 aurora=mix(vec3(.49,.085,.57),vec3(.024,.52,.60),cold);
+        float splash=(.095+.37*lace)*(.6+.4*cold+.44*ice);
+        vec3 local=vec3(0.);
+        if(abs(p.x)<28.&&p.y>0.&&p.y<82.){
+          float gold=pool(p-vec2(-4.76,32.2),.118)+pool(p-vec2(4.84,31.36),.105)
+            +pool(p-vec2(-3.8,51.),.11)+pool(p-vec2(3.7,55.),.088)
+            +pool(p-vec2(4.31,21.),.098)+pool(p-vec2(7.9,25.),.064)
+            +pool(p-vec2(-11.,60.),.11)+pool(p-vec2(12.,61.),.11);
+          float rose=pool(p-vec2(-7.55,18.6),.036)+pool(p-vec2(0.,60.),.041);
+          local=vec3(.78,.328,.088)*gold+vec3(.76,.236,.25)*rose;
+        }
+        vec3 player=pos-eye+fromCenter;
+        local+=pool(player.xz,.94)*(1.-smoothstep(.3,2.,abs(player.y)))*vec3(.058,.134,.182)*(.77+.23*shimmer)*(1.-smoothstep(.22,.96,pos.y));
+        rgb=rgb*(1.-nearGround*vec3(.186,.202,.11))+
+          nearGround*(aurora*splash+local)*(1.-.43*rgb);
+      }
+      // The lamps' warm bloom is distinct from the light cast by the spell.
+      if(spell.w>0.){
+        vec3 r=pos-spell.xyz;
+        float a=spell.w;
+        float radius=length(r.xz);
+        float crest=radius-a*(5.1-.88*a)+.135*shimmer;
+        float wave=1./(1.+crest*crest*5.);
+        float fade=(1.-smoothstep(.21,1.95,a))*(1.-smoothstep(.08,.94,abs(r.y)));
+        rgb+=mix(vec3(.62,.19,.97),vec3(.12,.95,1.),smoothstep(-.46,.28,crest))*
+          (wave+.38*pool(r.xz,.16))*fade*(1.-.54*rgb);
+      }
+      float drift=smoothstep(6.,44.,depth)*(1.-smoothstep(.24,6.2,pos.y+.58*shimmer));
+      float veil=distanceFog*.50+drift*(.24+.11*current);
+      vec3 mist=mix(vec3(.45,.55,.945),vec3(.84,.61,.996),.52+.35*sin(.034*pos.x+.038*pos.z+t*.066));
+      mist+=drift*vec3(.03,.14,.08);
+      float foothills=1.-smoothstep(3.,41.,pos.y);
+      mist+=vec3(.22,.084,.012)*foothills*distanceFog;
+      rgb=mix(rgb,mist,veil*(1.-light*.63)*mix(.42,1.,outside));
+      // Moonbeams spread from a common direction, disappearing at close range.
+      vec3 sky=normalize(ray);
+      float dx=sky.x-.235;
+      float dy=.36-sky.y;
+      float fan=dx*.59+dy*.24;
+      float scatter=1./(1.+16.*dx*dx+5.*dy*dy+14.*max(0.,sky.z));
+      float rays=.49+.22*sin(fan*57.+.16*t)+.12*sin(fan*111.-.12*t);
+      rgb+=vec3(.596,.662,.997)*scatter*rays*smoothstep(4.,43.,depth)*.48*outside*(1.-.61*rgb);
+      return rgb;
     }
     out vec4 result;
     float luma(vec4 c){return dot(c.rgb,vec3(.299,.587,.114));}
@@ -563,9 +648,17 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         vec3 tint=shafts(normalize(ray),d*length(ray));
         c.rgb+=tint*(1.-c.rgb*.69)*lens.z*(1.-smoothstep(8.,15.,abs(eye.x)));
       }
-      vec3 light=textureLod(glow,uv,.9).rgb*.37+textureLod(glow,uv,2.4).rgb*.52+textureLod(glow,uv,3.5).rgb*.49;
-      c.rgb=c.rgb*(1.+.035*c.rgb)-.011*c.a;
-      c.rgb+=light*(1.-c.rgb*.58);
+      if(c.a>.68&&d<619.){
+        vec3 ray=(vec3(uv*2.-1.,1.)*slope)*orientation;
+        c.rgb=mix(c.rgb,winterLight(c.rgb,ray,d),smoothstep(.68,.96,c.a));
+      }
+      vec3 core=textureLod(glow,uv,.9).rgb*.26+textureLod(glow,uv,2.2).rgb*.54;
+      vec3 haze=textureLod(glow,uv,3.36).rgb*.83+textureLod(glow,uv,4.32).rgb*.84;
+      vec3 diffuse=haze*vec3(1.16,.87,.93)+haze.rbb*vec3(.02,.09,.15)+haze.ggr*vec3(.12,.08,.14);
+      c.rgb=c.rgb*(1.+.035*c.rgb)-.009*c.a;
+      c.rgb+=(core+diffuse)*(1.-c.rgb*.71);
+      vec2 edges=uv*(1.-uv);
+      c.rgb*=mix(vec3(.817,.793,.941),vec3(1.),smoothstep(0.,.80,16.*edges.x*edges.y));
       result=vec4(c.rgb,max(c.a,max(c.r,max(c.g,c.b))));
     }`);
   const targets=[];
@@ -626,8 +719,10 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,reflection.color);
     gl.uniform1i(gl.getUniformLocation(grade,'reflection'),7);
     gl.uniform3f(gl.getUniformLocation(grade,'eye'),cam.x,cam.y,cam.z);
+    const cast=cam.spell;
+    gl.uniform4f(gl.getUniformLocation(grade,'spell'),cast?.x||0,cast?.y||0,cast?.z||0,cast?.age||0);
     gl.uniform1f(gl.getUniformLocation(grade,'macro'),cam.macro||0);
-    gl.uniform3f(gl.getUniformLocation(grade,'lens'),cam.mirrorLevel||0,cam.time||0,cam.mirrorWeight||0);
+    gl.uniform3f(gl.getUniformLocation(grade,'lens'),cam.mirrorLevel||0,cam.calm?0:cam.time||0,cam.mirrorWeight||0);
     gl.uniform3f(gl.getUniformLocation(grade,'fromCenter'),cam.x-p.x,cam.y-p.y,cam.z-p.z);
     gl.uniform3f(gl.getUniformLocation(grade,'slope'),frame.width*.5/cam.focal,frame.height*.5/cam.focal,1);
     gl.uniformMatrix3fv(gl.getUniformLocation(grade,'orientation'),false,rotation);
@@ -707,9 +802,10 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     void main(){
       vec2 q=gl_PointCoord*2.-1.;
       float r=length(q);
-      float beam=max(0.,1.-min(abs(q.x)*1.57,abs(q.y))*52.)*max(0.,1.-r*1.68);
+      vec2 star=abs(q)*vec2(1.35,1.);
+      float beam=max(0.,1.-min(star.x,star.y)*(17.+r*58.))*max(0.,1.-length(star)*1.32);
       float strength=pow(max(0.,1.-r),3.)*.82+.44*max(0.,1.-r*7.);
-      vec3 rgb=light.rgb*strength+vec3(1.,.92,.67)*beam*light.a;
+      vec3 rgb=light.rgb*strength+mix(vec3(1.,.96,.79),light.rgb,.22)*beam*light.a;
       result=vec4(rgb,max(rgb.r,max(rgb.g,rgb.b)));
     }`);
   gl.linkProgram(bloom);
@@ -889,10 +985,15 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
           const band=.5+.5*Math.cos(1.33*t[i]+.97*t[i+2]-.63*t[i+1]);
           r+=band*8;g+=band*38+edge*34+8;b+=band*38+edge*39+14;
         }
-        if(ground||m===3||m===4){r*=.91;g*=.929;b*=.947;}
+        if(ground||m===3||m===4){r*=.82;g*=.836;b*=.944;}
+        if(ground){
+          const lane=.5+.5*Math.sin(.36*t[i]+.41*t[i+2]);
+          r+=17*(1-lane);g+=23*lane;b+=17;
+        }
       }
+      fog=min(.95,fog*1.16);
       const f=1-fog;
-      return 0xff000000|min(255,r*f+104*fog+.5)|(min(255,g*f+142*fog+.5)<<8)|(min(255,b*f+211*fog+.5)<<16);
+      return 0xff000000|min(255,r*f+148*fog+.5)|(min(255,g*f+151*fog+.5)<<8)|(min(255,b*f+235*fog+.5)<<16);
     }
     function batch(chunk) {
       const t=chunk.data,n=chunk.surface,actor=!!chunk.dynamic;

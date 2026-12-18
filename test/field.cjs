@@ -9,7 +9,7 @@ global.localStorage = {
 };
 global.winterMusic = { chime(note) { notes.push(note); } };
 for (const script of ['drawing', 'trees', 'town', 'citadel', 'isles', 'starfir', 'festival', 'snow', 'valley',
-                      'spirits', 'traveler', 'control', 'trails', 'sleigh', 'field']) {
+                      'spirits', 'traveler', 'control', 'trails', 'moonwings', 'lanterns', 'sleigh', 'field']) {
   require('../journey/' + script + '.js');
 }
 
@@ -113,13 +113,38 @@ for(const [x,z,plane] of [[0,37,null],[8,-17,-.39],[0,-63,.093]]){
   const ice=artist();
   for(const step of [.37,.9,3.7]){
     trail.tick(walker,step);
-    ice.reset();trail.draw(ice);mesh(ice.build());
+    ice.reset();trail.draw(ice,rig);mesh(ice.build());
   }
   trail.tick(walker,1);
-  ice.reset();trail.draw(ice);
+  ice.reset();trail.draw(ice,rig);
   assert.equal(ice.build().data.length,0);
 }
 console.log('Verified mirror frusta and ice flower growth and expiry.');
+
+// New lights are world geometry. They move with time but stay out of portraits.
+{
+  const camera=ctrl.camera(540),wings=createMoonWings(env);
+  for(const effect of ['lanterns','wings']){
+    function frame(t,cam=camera){
+      const painter=artist();
+      if(effect==='lanterns')drawWishes(painter,cam,t);
+      else {wings.tick(p,dt,t);wings.draw(painter,cam,t);}
+      return painter.build();
+    }
+    const first=frame(0),second=frame(1);
+    mesh(first);mesh(second);
+    assert.notDeepEqual(first.data,second.data);
+    assert.equal(frame(2,portrait).data.length,0);
+  }
+  const wake=createTrails(env),pilot={...p,y:4,flying:true,grounded:false};
+  for(let i=0;i<18;i++){pilot.z-=.35;wake.tick(pilot,dt);}
+  const dust=artist();
+  wake.draw(dust,camera);mesh(dust.build());
+  pilot.z-=80;wake.tick(pilot,dt);
+  dust.reset();wake.draw(dust,camera);
+  assert.equal(dust.build().data.length,0,'teleport left a streak across the valley');
+  console.log('Verified floating lanterns, moonwings, portrait exclusion and flight trail reset.');
+}
 
 // Verify a live ecosystem without moving the player, including turns and idle animation.
 const wild = field.visible().map(a => ({a, x: a.x, z: a.z}));

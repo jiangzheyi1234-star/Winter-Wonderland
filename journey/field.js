@@ -34,6 +34,7 @@ window.createField=function(env,ctrl,notify) {
   const friends=new Set([0]),bells=new Set(),presents=new Set();
   if(Array.isArray(saved.presents))for(const n of saved.presents)if([0,1,2,3].includes(n))presents.add(n);
   const trails=createTrails(env);
+  const wings=createMoonWings(env);
   if(Array.isArray(saved.friends))for(const n of saved.friends)if(Number.isInteger(n)&&species[n])friends.add(n);
   if(Array.isArray(saved.bells))for(const n of saved.bells)if([0,1,2].includes(n))bells.add(n);
   const state={ally:friends.has(saved.ally)?saved.ally:0,fruit:Number.isInteger(saved.fruit)?min(99,max(saved.fruit,0)):3,
@@ -147,6 +148,7 @@ window.createField=function(env,ctrl,notify) {
   }
   function tick(dt,t){
     trails.tick(p,dt);
+    wings.tick(p,dt,t);
     follow(dt);
     for(const a of wildlife){
       if(a.sleep>0){a.sleep-=dt;continue;}
@@ -162,8 +164,10 @@ window.createField=function(env,ctrl,notify) {
   }
   const shadow=trails.shadow;
   function draw(g,cam,t){
-    trails.draw(g);
+    trails.draw(g,cam);
+    wings.draw(g,cam,t);
     drawSleigh(g,t);
+    drawWishes(g,cam,t);
     if(state.starlit){
       // A companion light, deliberately offset from the shoulder and fox.
       const x=p.x+.58*cos(p.yaw)+.072*sin(t*1.46),z=p.z+.58*sin(p.yaw)+.12;

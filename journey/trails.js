@@ -16,6 +16,129 @@ window.createTrails=function(env){
   // unfold into clusters of faceted petals. All points live in world space.
   const rime=[];
   const smooth=t=>clamp(t)**2*(3-2*clamp(t));
+  // Sample the traveler's actual path in metres. Each sample keeps its
+  // direction and age even when the camera circles around the trail.
+  const calm=!!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  const history=[],period=1/40;
+  const mint=[123,254,244],lilac=[219,172,255],white=[255,251,222];
+  let py,direction,flight,clock=0,emission=0,sample=0;
+  function stream(p,dt){
+    if(calm)return;
+    const travel=hypot(p.x-px,p.z-pz,p.y-py);
+    if(dt>0&&Number.isFinite(dt))clock+=dt;
+    if(py===undefined||!(dt>0)||dt>.3||travel>dt*33+.13||flight!==p.flying){
+      history.length=0;emission=0;
+    }else{
+      while(history.length&&clock-history[0].time>.76)history.shift();
+      if(travel>dt*.63){
+        const yaw=p.yaw-direction,delta=Math.atan2(sin(yaw),cos(yaw));
+        const power=p.flying?1:!p.grounded?.89:.43+.47*smooth((travel/dt-5)*.24);
+        const n=Math.floor((emission+dt)/period+1e-8);
+        for(let j=1;j<=n;j++){
+          const offset=period*j-emission,f=offset/dt;
+          history.push({x:px+(p.x-px)*f,y:py+(p.y-py)*f,z:pz+(p.z-pz)*f,
+            angle:direction+f*delta,time:clock-dt+offset,power,id:sample++});
+        }
+        emission=max(0,emission+dt-n*period);
+      }else emission=0;
+    }
+    py=p.y;direction=p.yaw;flight=p.flying;
+  }
+  // View-aligned cross section keeps the strands thin at glancing angles.
+  // Colours are interpolated in the same depth-tested pass as the snow.
+  function silk(g,cam){
+    const yaw=cam?.yaw||0,tilt=cam?.pitch||0;
+    const c=cos(yaw),s=sin(yaw),u=cos(tilt),v=sin(tilt);
+    function visibility(x,y,z){
+      if(!cam)return 1;
+      return smooth((((x-cam.x)*s-(z-cam.z)*c)*u+(y-cam.y)*v-.45)/1.53);
+    }
+    function spark(a,r,col){
+      if(r<.003)return;
+      const pt=(x,y)=>[a[0]+r*(x*c-y*s*v),a[1]+y*r*u,a[2]+r*(x*s+y*c*v)];
+      const m=pt(-.2,0),n=pt(.2,0),p=pt(0,-.14),q=pt(0,.14);
+      for(const k of [-1,1]){
+        g.sink.add(m,n,pt(0,1.35*k),white,white,col,13);
+        g.sink.add(p,q,pt(k,0),white,white,col,13);
+      }
+    }
+    function stroke(points){
+      let l,r,last;
+      for(let i=0;i<points.length;i++){
+        const a=points[i],b=points[max(0,i-1)],d=points[min(points.length-1,i+1)];
+        const dx=d[0]-b[0],dy=d[1]-b[1],dz=d[2]-b[2];
+        const tx=dx*c+dz*s,ty=dy*u+(dz*c-dx*s)*v;
+        const k=a[3]/max(.0001,hypot(tx,ty));
+        const x=(-ty*c-tx*s*v)*k,y=tx*u*k,z=(-ty*s+tx*c*v)*k;
+        const L=[a[0]+x,a[1]+y,a[2]+z],R=[a[0]-x,a[1]-y,a[2]-z],ink=a[4];
+        if(i){
+          g.sink.add(l,L,R,last,ink,ink,13);g.sink.add(l,R,r,last,ink,last,13);
+        }
+        l=L;r=R;last=ink;
+      }
+      points.length=0;
+    }
+    return {spark,stroke,visibility};
+  }
+  function wake(g,fx){
+    for(const side of [-1,1]){
+      const path=[],tint=side<0?mint:lilac;
+      let stamp=0;
+      for(const b of history){
+        const age=clock-b.time,f=age/(.39+b.power*.36);
+        if(f>=1)continue;
+        if(b.time-stamp>period*1.65)fx.stroke(path);
+        stamp=b.time;
+        const turn=clock*3.1+f*5+side*.88;
+        const reach=flight?1.806:.29;
+        const width=side*(reach+f*(.47+.34*sin(turn))+.065*sin(f*8));
+        const lift=flight?1.323+.233*sin(3.65*b.time-.58):.833;
+        const back=flight?.575:.14;
+        const c=cos(b.angle),s=sin(b.angle);
+        const x=b.x+c*width-s*back,z=b.z+s*width+c*back;
+        const y=b.y+lift+f*(.12+.28*cos(turn))-.28*f*f;
+        const k=b.power*smooth((1-f)*1.86)*fx.visibility(x,y,z);
+        if(k<.005){fx.stroke(path);continue;}
+        const opacity=k*(.54+.46*smooth(age*18));
+        path.push([x,y,z,.012*opacity+.0003,mix(tint,white,.46*(1-f))]);
+        if(b.id%2===0){
+          const pulse=.6+.4*sin(b.id*4.81+clock*8);
+          const scatter=.05+.19*f;
+          const star=[x+scatter*cos(b.id*3.97),y+scatter*sin(b.id*9.26)+age*.25,z];
+          fx.spark(star,k*(.019+.037*pulse),tint);
+          if(b.id%4===0)g.glow(x,y,z,side<0?'#73f4fa':'#dd9aff',.32*k);
+        }
+      }
+      fx.stroke(path);
+    }
+  }
+  // After the ice flowers open, three loose curls rise from alternate
+  // stamens. Each head draws a short tapering filament behind it.
+  function plume(g,r,fx){
+    const {x,y,z,age:t}=r;
+    for(let i=0;i<3;i++){
+      const tip=(t-.71-.15*i)/2.8;
+      if(tip<=0||tip>1.54)continue;
+      const tint=i===1?lilac:mint,path=[];
+      for(let j=0;j<=27;j++){
+        const f=tip-j*.02;
+        if(f<=0||f>=1)continue;
+        const a=r.angle+i*2*PI/3+4.14*f+.47*sin(PI*2*f);
+        const d=2.16+.47*sin(2*PI*f)-.77*f;
+        const X=x+cos(a)*d,Z=z+sin(a)*d,Y=y+.42+f*(1.77+1.53*f)+.17*sin(7*f);
+        const k=sin(PI*f)**.55*(1-j/28)*fx.visibility(X,Y,Z);
+        if(k<.005){fx.stroke(path);continue;}
+        path.push([X,Y,Z,.018*k+.0002,mix(tint,white,1-j/27)]);
+        if(j%3===0){
+          const phase=j*13.93+t*4;
+          const star=[X+.129*sin(phase),Y+.22*cos(phase),Z+.09*cos(phase*1.8)];
+          fx.spark(star,k*(j===0?.122:.061),tint);
+          g.glow(X,Y,Z,i===1?'#d392ff':'#6defff',k*(j===0?.74:.39));
+        }
+      }
+      fx.stroke(path);
+    }
+  }
   function bloom(p){
     if(rime.some(a=>a.big&&a.age<.46))return false;
     for(let i=rime.length-1;i>=0;i--)if(rime[i].big)rime.splice(i,1);
@@ -118,6 +241,7 @@ window.createTrails=function(env){
     }
   }
   function tick(p,dt){
+    stream(p,dt);
     for(let i=rime.length-1;i>=0;i--)if((rime[i].age+=dt)>(rime[i].big?5.6:2.55))rime.splice(i,1);
     for(let i=marks.length-1;i>=0;i--)if((marks[i].age+=dt)>6)marks.splice(i,1);
     for(let i=dust.length-1;i>=0;i--)if((dust[i].age+=dt)>dust[i].vy/5.3)dust.splice(i,1);
@@ -139,7 +263,12 @@ window.createTrails=function(env){
   // A slightly wider rounded toe, an inset heel, and a narrow bright lip.
   const sole=[[-.041,.135],[-.055,.042],[-.071,-.079],[-.052,-.148],[.016,-.165],
     [.067,-.124],[.067,-.045],[.049,.017],[.044,.127]];
-  function draw(g){
+  function draw(g,cam){
+    if(!calm&&!(cam?.macro>.15)&&(history.length||rime.length)){
+      const fx=silk(g,cam);
+      if(history.length)wake(g,fx);
+      for(const r of rime)if(r.big)plume(g,r,fx);
+    }
     for(const r of rime)iceFlower(g,r);
     for(const m of marks){
       const fade=clamp((6-m.age)*.5),size=.58+.42*fade;

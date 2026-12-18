@@ -211,9 +211,13 @@
     if(musicOn){winterMusic.stop();musicOn=false;}else musicOn=await winterMusic.start();
     $('sound').setAttribute('aria-pressed',String(musicOn));notify(musicOn?'已开启山谷音乐':'已关闭山谷音乐');
   }
+  let frostWave;
   function bloom(){
     if(previous)restoreOrbit();
-    if(field.bloom())winterMusic.chime(1);
+    if(field.bloom()){
+      winterMusic.chime(1);
+      if(!calm)frostWave={x:p.x,y:p.y,z:p.z,start:gameTime};
+    }
   }
   $('frost').onclick=bloom;
   function flight(){
@@ -409,7 +413,7 @@
       const lightUp=treeLight&&state.presents.has(0);
       const beat=sin(t*2.68+seed);
       const sweep=treeLight&&pulse?max(0,1-abs((sceneTime*5)%16-1-l.y)/3):0;
-      const strength=(l.twinkle?.51+.16*beat:.251)+(lightUp?.17:0)+sweep*.58;
+      const strength=(l.twinkle?.474+.157*beat:.213)+(lightUp?.17:0)+sweep*.58;
       ctx.globalAlpha=min(1,strength)*clamp(d*.6);
       if(view.gpu){
         const star=l.twinkle?clamp(max((beat-.81)*4,sweep)):0;
@@ -430,7 +434,7 @@
     for(const l of live.lights){
       const pt=project(l);
       if(!pt)continue;
-      if(view.gpu)view.dot(pt[0]/W,pt[1]/H,pt[3],min(.12,pt[2]*l.r/H),l.c,.57,.15,.16+.5*l.r);
+      if(view.gpu)view.dot(pt[0]/W,pt[1]/H,pt[3],min(.12,pt[2]*l.r/H),l.c,.38,.105,.16+.5*l.r);
       else if(!view.occluded(pt[0]/W,pt[1]/H,pt[3],l.r))halo(pt[0],pt[1],min(H*.12,pt[2]*l.r),l.c);
     }
     // Ice dust belongs to the nave, so turning the camera reveals the
@@ -448,6 +452,59 @@
         if(view.gpu)view.dot(pt[0]/W,pt[1]/H,pt[3],r/H,'#bef8ff',pulse*1.4,pulse*.7,.012);
         else if(!view.occluded(pt[0]/W,pt[1]/H,pt[3],.05)){
           ctx.globalAlpha=pulse;halo(pt[0],pt[1],r,'#bef8ff');
+        }
+      }
+    }
+    // Two currents of fireflies wind through the snow. The world coordinates
+    // and depth test make them pass behind the traveler and between the firs.
+    if(!calm&&!(cam.macro>.45)){
+      function mote(x,y,z,color,brightness,radius,star){
+        const pt=project({x,y,z});
+        if(!pt||pt[3]>54||pt[3]<.65)return;
+        const [sx,sy,scale,d]=pt;
+        const r=clamp(scale*radius,3.1,H*.062);
+        const fade=clamp((d-.65)*.68)*clamp((54-d)/21)*brightness;
+        if(view.gpu)view.dot(sx/W,sy/H,d,r/H,color,fade,star*fade,.018);
+        else if(!view.occluded(sx/W,sy/H,d,.04)){
+          ctx.globalAlpha=clamp(fade);halo(sx,sy,r,color);
+          if(star>.51)spark(sx,sy,r*.31);
+        }
+      }
+      if(abs(p.x)<43&&p.z> -115&&p.z<114){
+        for(let i=0;i<490;i++){
+          const n=i*2.399963,side=i%2?1:-1;
+          const z=70-((i*.618034+t*.009)%1)*156;
+          if(abs(cam.z-z)>49)continue;
+          const w=.42*z+side*1.85+.58*sin(z*.66-t*.45)+t*.21;
+          const stream=sin(z*.29+t*.49);
+          const x=side*(3.4+1.32*cos(w)+.67*sin(n)+stream*.56)+.23*sin(n*15+t);
+          const y=.36+.84*(1+sin(w))+.18*cos(n+t*.61)+.13*sin(n*5.11);
+          const glow=.52+.48*cos(n*6.31+2.3*t);
+          const hue=side>0?(i%7?'#78eaff':'#ffb8ed'):(i%7?'#ffbf5c':'#f9f8ff');
+          mote(x,y,z,hue,.16+glow*.65,.09+.085*glow,i%4?.12:glow);
+        }
+      }
+      // A spiral of gold dust rises from the skirts of both Christmas firs.
+      function swirl(x,z,height,width){
+        if(hypot(x-cam.x,z-cam.z)>44)return;
+        for(let i=0;i<132;i++){
+          const v=(i*.381966+t*.041)%1,a=v*14.3-t*.86+.27*sin(i);
+          const r=width*(1.28-v)+.52+.24*sin(i*4.2+t*.34);
+          const pulse=.5+.5*sin(t*2.2+i*1.38);
+          mote(x+r*cos(a),height*v+.33+.21*cos(i*1.29),z+r*sin(a),
+            i%6?'#ffb540':'#fff0bb',(.35+.62*pulse)*sin(v*PI),.25+.22*pulse,i%3?.12:pulse);
+        }
+      }
+      swirl(-7.55,18.6,12.85,3.84);swirl(0,60,8.55,3.55);
+      // Glints are pinned to the ice rather than to the screen.
+      if(p.z<26&&p.z> -76&&abs(p.x)<82){
+        for(let i=0;i<370;i++){
+          const a=i*2.399963,r=Math.sqrt(i/370);
+          const x=2+51*r*cos(a),z=-18+13.5*r*sin(a)-sin(x*.12)*2;
+          if(abs(x)<4.1||abs(x-cam.x)>43)continue;
+          const k=.5+.5*cos(i*4.35+t*1.52+.39*x);
+          mote(x,-.344+.18*k+.31*cos(a*31)**4,z,i%4?'#92f5ff':'#ffbaff',
+            k*k*.98,.175+.13*k,k*k*.98);
         }
       }
     }
@@ -471,9 +528,24 @@
       const [a,b,m,k]=flakes[i],r=.5+H*.0021*m;
       const x=W*wrap(a+.031*sin(k+t*.54)-cam.yaw*.5-p.x*m*.009);
       const y=H*wrap(b+(.02+.038*m)*t+cam.pitch*.9+p.z*.017*m+p.y*.025);
-      ctx.globalAlpha=.28+.21*sin(k+1.4*t);
+      ctx.globalAlpha=.38+.29*sin(k+1.4*t);
       if(i%9===0){halo(x,y,r*6,'#ffd897');spark(x,y,r*2.12);}
       else {ctx.fillStyle='#fffcea';ctx.beginPath();ctx.arc(x,y,r,0,2*PI);ctx.fill();}
+    }
+    // Soft out-of-focus snow drifts across the edges of the lens.
+    if(!calm){
+      for(let i=0;i<36;i++){
+        const [a,b,m,k]=flakes[i];
+        const x=wrap(a+.053*sin(k+t*.34)-cam.yaw*.43-p.x*.022);
+        const y=wrap(b+(.033+.038*m)*t+cam.pitch*.85+p.z*.028+p.y*.026);
+        const edge=clamp((abs(x-.5)-.14)*3+abs(y-.5)*.72);
+        const fade=clamp(min(x,y,1-x,1-y)*18);
+        const r=H*(.007+.025*m*m);
+        ctx.globalAlpha=edge*fade*(.15+.24*(.5+.5*sin(k+.85*t)));
+        halo(x*W,y*H,r*1.74,i%4===0?'#ffbc72':i%3?'#89dcff':'#ffb1ee');
+        ctx.globalAlpha*=.46;
+        halo(x*W,y*H,r*.69,'#fbf4ff');
+      }
     }
     const phase=gameTime-burstAt;
     if(phase>=0&&phase<2.1){
@@ -552,6 +624,12 @@
     }
     animateSky(sky,t);
     cam.focal=focal*world.height/stage.clientHeight;cam.time=t;cam.focus=view.gpu?p:null;
+    if(frostWave){
+      const age=gameTime-frostWave.start;
+      if(age>=1.95)frostWave=null;
+      else cam.spell={...frostWave,age};
+    }
+    cam.calm=calm;
     if(moved)staticChunks=env.visible(cam,world.width,world.height);
     if(view.gpu)env.mirrors(cam,world.width,world.height);
     live.reset();field.draw(live,cam,gameTime);
