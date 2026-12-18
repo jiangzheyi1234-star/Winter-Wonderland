@@ -271,10 +271,10 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       // foot of the tree, the far boughs, the scene and the traveler intact.
       if(firSight.w>0.&&pos.y>.138){
         float along=dot(-v,firSight.xyz);
-        float width=1.58+max(0.,firSight.w-along)*.81;
+        float width=1.58+max(0.,firSight.w-along)*1.55;
         if(along<firSight.w+.19){
           float side=dot(v,v)-along*along;
-          float erase=1.-smoothstep(width*width,(width+.44)*(width+.44),side);
+          float erase=1.-smoothstep(width*width,(width+.82)*(width+.82),side);
           erase*=1.-smoothstep(firSight.w,firSight.w+.19,along);
           if(erase>hash(gl_FragCoord.xy))discard;
         }

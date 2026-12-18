@@ -14,13 +14,6 @@ window.createTravelerControl = function createTravelerControl(env) {
   // The field's wall footprints handle the ground. These raised solids let
   // us walk under open roofs and land on them from above without tunneling.
   const spires=env.citadelSpires||[],arcs=env.citadelArcs||[];
-  // Walking uses the narrow trunks. The orbit also needs to clear the
-  // overhanging layers of branches on the snowy village firs.
-  const trees=(env.walls||[]).filter(w=>w.tree).map(w=>{
-    const y=env.terrain(w.x,w.z);
-    return {x:w.x,z:w.z,y,h:w.h-y};
-  });
-  const boughs=[];
   function overhead(x,z,r,lo,hi) {
     if (hi<3.7) return false;
     const a=abs(x),d=-z;
@@ -231,14 +224,8 @@ window.createTravelerControl = function createTravelerControl(env) {
     return p;
   }
   // Sweep an eye volume down the camera boom, including under the vaults.
-  function occluded(x,y,z,t){
-    for(const w of boughs){
-      const h=(y-w.y)/w.h;
-      if(h<.035||h>1.14)continue;
-      const reach=min(.455*w.h+.28,(1.16-h)*w.h*.61+.21,t*.75);
-      if((x-w.x)**2+(z-w.z)**2<reach*reach)return true;
-    }
-    return y<env.height(x,z)+.28||env.blocked(x,z,.15,y-.12,t>1,true)||
+  function occluded(x,y,z){
+    return y<env.height(x,z)+.28||env.blocked(x,z,.15,y-.12,true)||
            overhead(x,z,.17,y-.14,y+.14);
   }
   function sweep(base,x,y,z,distance) {
@@ -246,13 +233,13 @@ window.createTravelerControl = function createTravelerControl(env) {
     for (let i=1;i<=n;i++) {
       const t=distance*i/n;
       const X=p.x+t*x,Y=base+t*y,Z=p.z+t*z;
-      if (occluded(X,Y,Z,t)) {
+      if (occluded(X,Y,Z)) {
         // Refine the impact to a few millimetres so that backing toward an
         // oblique wall does not step the lens in and out in 17 cm increments.
         let lo=distance*(i-1)/n,hi=t;
         for(let j=0;j<5;j++){
           const u=(lo+hi)*.5,X=p.x+u*x,Y=base+u*y,Z=p.z+u*z;
-          if(occluded(X,Y,Z,u))hi=u;
+          if(occluded(X,Y,Z))hi=u;
           else lo=u;
         }
         return max(0,lo-.036);
@@ -271,11 +258,6 @@ window.createTravelerControl = function createTravelerControl(env) {
     const lag=settled?clamp(floorY-p.y,-.45,.45)*(1-portrait):0;
     const pivot=p.y+skyway.correction+1.08+.29*portrait+.322*macro+lag;
     const distance=rig.distance+.47*pace*(1-portrait);
-    boughs.length=0;
-    for(const w of trees){
-      const d=distance+.44*w.h+.32;
-      if(abs(w.x-p.x)<d&&abs(w.z-p.z)<d)boughs.push(w);
-    }
     const probe=(a,d)=>sweep(pivot,sx*cos(a),sin(a),sz*cos(a),d);
     const nominal=probe(requested,distance);
     // If backed into a corner, use the vertical space above the traveller.
@@ -285,7 +267,7 @@ window.createTravelerControl = function createTravelerControl(env) {
     const target=clamp((room-nominal)/room,0,1);
     const gain=1-exp(-elapsed*6.9);
     // The boom always respects the solid boundary, but a tapering scroll
-    // past a tree or lamp must not whip the view vertically in a single frame.
+    // past a pillar or lamp must not whip the view vertically in a single frame.
     if(!settled)lift=target;
     else if(target>lift)lift+=min(target-lift,elapsed*3.1);
     else lift+=(target-lift)*gain;
@@ -308,19 +290,18 @@ window.createTravelerControl = function createTravelerControl(env) {
     const cam={x:p.x+arm*dx,y:base+arm*dy,z:p.z+arm*dz,
       yaw,pitch:-tilt+(.22-.182*portrait-.02*macro)*(1-.92*lift),
       focal:focal*(1+.74*macro)*(1-.04*pace*(1-portrait)-.105*lift),macro};
-    // Open a sightline to the traveler through the near side of either
-    // Christmas fir. The camera and walking direction remain independent.
-    if(p.y<24&&(hypot(p.x+7.55,p.z-18.6)<arm+6||hypot(p.x,p.z-60)<arm+5)){
-      const stop=arm+.13;
-      cam.firSight=[-dx,-dy,-dz,stop];
-      cam.behindFirCut=(x,y,z)=>{
-        if(y<=.138)return false;
-        const u=x-cam.x,v=y-cam.y,w=z-cam.z;
-        const depth=-u*dx-v*dy-w*dz;
-        const width=1.58+max(0,stop-depth)*.81;
-        return depth<stop&&u*u+v*v+w*w-depth*depth<width*width;
-      };
-    }
+    // Tree silhouettes extend well beyond the trunk. Keep the full orbit
+    // and fade just the branches and ornaments between the lens and hero.
+    // The same test handles the village, courtyard and mountain forests.
+    const stop=arm+.13;
+    cam.firSight=[-dx,-dy,-dz,stop];
+    cam.behindFirCut=(x,y,z)=>{
+      if(y<=.138)return false;
+      const u=x-cam.x,v=y-cam.y,w=z-cam.z;
+      const depth=-u*dx-v*dy-w*dz;
+      const width=1.58+max(0,stop-depth)*1.55;
+      return depth<stop&&u*u+v*v+w*w-depth*depth<width*width;
+    };
     return cam;
   }
   home();

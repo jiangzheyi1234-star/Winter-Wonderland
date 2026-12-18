@@ -58,13 +58,13 @@ window.buildValley=function() {
   function block(x,z,r,fir=false){walls.push({x,z,r,fir,h:height(x,z)+8});}
   function wall(x,z,w,d){walls.push({x,z,w:w/2,d:d/2,h:height(x,z)+14});if(w>3&&d>3)houses.push({x,z,w,d});}
   function step(x,z,w,d,y){steps.push({x,z,w:w/2,d:d/2,y});}
-  function blocked(x,z,r=.32,y=0,cam=false,orbit=false){
+  function blocked(x,z,r=.32,y=0,orbit=false){
     if(abs(x)>130-r||z>124-r||z< -136+r)return true;
     for(let j=walls.length-1;j>=0;j--){
       const w=walls[j],a=abs(w.x-x);
       if(a>40||y>w.h+.02||(orbit&&w.fir))continue;
       if(w.r){
-        const range=w.r+r+(cam&&w.tree&&y>w.h-4?1.05:0);
+        const range=w.r+r;
         if(a<range&&a*a+(z-w.z)**2<range*range)return true;
       }else if(a<r+w.w&&abs(z-w.z)<r+w.d)return true;
     }
@@ -230,7 +230,7 @@ window.buildValley=function() {
       }
     }
   }
-  // Draw the decorated firs separately so the orbit can pass through their
+  // Draw tree crowns and ornaments separately so the orbit can pass through their
   // low branches. The full mesh still casts shadows and appears in the lake.
   const firs=artist(true),parcels=[];
   // Keep each wrapped present intact when its bow crosses the sightline.
@@ -242,7 +242,7 @@ window.buildValley=function() {
   buildTown(g,env,firs);
   buildStarFir(firs,env);
   trees.push({x:-7.55,z:18.6,type:'christmas'});
-  buildCitadel(g,env);
+  buildCitadel(g,env,firs);
   buildIsles(g,env);
   // Ridge and northern sanctuary.
   for(const [x,z] of sites.slice(3)){
@@ -264,10 +264,9 @@ window.buildValley=function() {
   function plant(x,z,type,s){
     const y=terrain(x,z);
     const seed=round(random()*999999);
-    tree(g.local(x,y,z,random()*6,s),type,seed);
+    tree(firs.local(x,y,z,random()*6,s),type,seed);
     trees.push({x,z,type});
-    block(x,z,(type==='rose'?.47:.36)*s);const w=walls.at(-1);w.h=y+5.2*s;w.tree=true;
-
+    block(x,z,(type==='rose'?.47:.36)*s,true);walls.at(-1).h=y+5.2*s;
   }
   for(const [x,z,k,s] of [[-8.07,31.5,'hero',1.23],[-9.8,36,'snow',1.21],[7.7,16.1,'hero',1.32],[18.5,31,'fir',1.8],[-15,11,'fir',1.65],[14,5,'snow',1.46],[-22,17,'fir',1.2],[-8.5,8,'fir',1.4],[8.6,5,'fir',1.3],[-12.3,9.1,'snow',1.33],[-18,-1,'fir',1.55],[17.5,-3,'fir',1.32],[-12,50,'rose',1.3],[13,49,'green',1.4],[-14,67,'fir',1.1],[14,66,'rose',1.21],[-8.8,-41,'snow',1.1],[9.2,-42,'snow',1.3]])plant(x,z,k,s);
   for(let i=0;i<565;i++){

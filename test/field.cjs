@@ -117,6 +117,30 @@ for(const [x,z,yaw,X,Z] of [[-5.24,22.68,2.59,-7.55,18.6],[0,56.39,0,0,60]]){
   assert.ok(parts.every(part=>!part.parcel||!eye.behindFirCut(...part.parcel)));
 }
 console.log('Verified clear views through both holiday firs.');
+// The north-east spruce has low, projecting branches outside its trunk
+// collider. Test a restored orbit with the lens inside its lower crown.
+{
+  const orbit=createTravelerControl(env);
+  assert.ok(orbit.place(31.44,-100.9));
+  orbit.rig.yaw=-2.63;
+  const eye=orbit.camera(550);
+  assert.ok(hypot(eye.x-orbit.p.x,eye.z-orbit.p.z)>5.5);
+  assert.ok(eye.behindFirCut(32.97,1.96,-103.64));
+  assert.ok(!eye.behindFirCut(29,1.96,-97));
+  assert.ok(env.blocked(36.645,-104.046,.34,0));
+  const parts=env.visible(eye,1024,580);
+  let needles=0;
+  for (const part of parts) {
+    const {data,surface}=part;
+    for(let i=0,j=3;i<data.length;i+=6,j+=4){
+      if(surface[j]!==8||hypot(data[i]-33,data[i+1]-2,data[i+2]+104)>1.6)continue;
+      assert.ok(part.fir,'forest canopy missing from sightline pass');
+      needles++;
+    }
+  }
+  assert.ok(needles>0);
+  console.log('Verified restored view under the spruce behind the castle.');
+}
 // Turn into a low bough, and then back into a narrow window alcove.
 // Camera avoidance shouldn't orphan the targets for contact shadows.
 {

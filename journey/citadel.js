@@ -1,6 +1,6 @@
 // The Moonwell.  Local plans use positive distance north of the lake (d = -z).
 // All openings at street level are physical, including the side cloisters.
-window.buildCitadel = function buildCitadel(g, env) {
+window.buildCitadel = function buildCitadel(g, env, firs) {
   'use strict';
   const { PI, cos, sin, min, abs } = Math;
   const mat=(a,finish)=>a.mat(finish);
@@ -1279,8 +1279,8 @@ window.buildCitadel = function buildCitadel(g, env) {
     g.glow(gx,2.93,gz,s<0?'#70ffff':'#ffaece',3.24);
     for(const [x,d,h] of [[13,58.65,5.62],[15.97,60.96,3.62],[26.11,58.4,4.52],
       [11.94,71.34,4.25],[13.72,74.04,3.94],[26.67,72.5,3.32]]) {
-      const a=g.local(s*x,0,-d,0,h);
-      env.block(s*x,-d,.73);
+      const a=(firs||g).local(s*x,0,-d,0,h);
+      env.block(s*x,-d,.73,true);
       a.disc(0,.025,0,.3,.3,'#7690b8',8);
       tree(a.local(0,.036,0,d,.13),'fir',Math.round(x*2309+d));
       const trim=a.mat('gold');
