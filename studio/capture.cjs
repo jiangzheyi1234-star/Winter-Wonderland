@@ -11,7 +11,7 @@ const width=(full||still)?1920:1152,height=width*9/16;
 const prime=[34,-6,-.163];
 const shots=[
   ['cove',66,prime],
-  ['wind',96,prime],
+  ['wind',240,prime],
   ['walk',176,[21,-11,0]],
   ['run',72,[25,-14,-.91]],
   ['town',84,[0,37,0]],
@@ -50,7 +50,12 @@ function install({width,height,shot,origin,mode,fps}){
         cam.firSight=null;cam.behindFirCut=null;
       }
       if(shot==='cove')orbit(base+.018*(u-.5),8.39-.88*u,2.5-.28*u,2.99-.33*u,.78+.024*u,-.006);
-      if(shot==='wind')orbit(base-PI+.65-.31*u,1.68-.23*u,1.69+.023*u,1.586+.037*u,1.89+.29*u,.125-.057*u,1.);
+      if(shot==='wind'){
+        // Let the in-game portrait view drive gaze, breath and expression.
+        const angle=base-PI-.38+.32*u;
+        c.rig.yaw=angle;
+        orbit(angle,1.59-.26*u,1.691+.015*u,1.633+.028*u,1.78+.13*u,-.021-.017*u,1.);
+      }
       // "walk" is the playable tracking view, with no camera override.
       if(shot==='run')orbit(base+.51-.19*u,6.28+.68*u,1.16+.77*u,1.71+.75*u,1.14-.056*u,-.071);
       if(shot==='town')orbit(base+.035-.061*u,5.7+.34*u,2.399-.24*u,2.231-.24*u,.93+.04*u,.014);
@@ -72,7 +77,7 @@ function install({width,height,shot,origin,mode,fps}){
       key('KeyP',true);key('KeyP',false);
       for(let i=0;i<9;i++)next();
       if(shot==='walk'){key('KeyJ',true);key('KeyJ',false);next()}
-      if(shot==='wind'){for(let i=0;i<34;i++)next()}
+      if(shot==='wind'){key('KeyV',true);key('KeyV',false)}
       if(shot==='stairs'){
         key('KeyT',true);key('KeyT',false);
         for(let i=0;i<66;i++)next();
@@ -121,7 +126,8 @@ function install({width,height,shot,origin,mode,fps}){
       const start=count,frames=[];
       let last;
       for(let i=0;i<n;i++){
-        const capture=full||inspect||i===0||i===n-1||i===Math.floor(.53*n);
+        const capture=full||inspect||i===0||i===n-1||i===Math.floor(.53*n)||
+          (shot==='wind'&&[13,44,87,103,106,151,215].includes(i));
         const result=await page.evaluate(args=>roll.sample(...args),[i,n,capture]);
         if(errors.length)throw Error(errors[0]);
         if(capture){
@@ -139,4 +145,3 @@ function install({width,height,shot,origin,mode,fps}){
     console.log(dir,count);
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
-

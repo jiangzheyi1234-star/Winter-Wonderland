@@ -226,6 +226,7 @@
   function bloom(){
     if(previous)restoreOrbit();
     if(field.bloom()){
+      spellLook=1;
       winterMusic.chime(1);
       if(!calm)frostWave={x:p.x,y:p.y,z:p.z,start:gameTime};
     }
@@ -235,7 +236,13 @@
     restoreOrbit();body.classList.remove('walking');ctrl.fly();refresh();
     notify(p.flying?(touch?'展翼飞行 · 用箭头升降':'展翼飞行 · 空格上升，C 下降'):'已收起羽翼');
   }
-  let previous=null,sideSaved=null;
+  let previous=null,sideSaved=null,spellLook=0;
+  const expression=createSnowActing();
+  p.acting=expression.pose;
+  const strip=createPortraitBar({
+    select(name){expression.set(name);},
+    close(){restoreOrbit();}
+  });
   function restoreOrbit(){
     if(sideSaved){
       rig.tilt=sideSaved.tilt;rig.distance=sideSaved.distance;
@@ -244,6 +251,8 @@
       $('trackingShot').textContent='侧面跟拍';
     }
     if(!previous)return;
+    strip.hide();body.classList.remove('portrait-mode');
+    expression.set('auto');
     Object.assign(rig,previous);previous=null;delete rig.explorationYaw;
     $('closeup').textContent='人物近景';
   }
@@ -252,7 +261,9 @@
     if(previous){restoreOrbit();return;}
     restoreOrbit();
     previous={...rig};rig.explorationYaw=rig.yaw;
-    rig.yaw=p.yaw+PI+.434;rig.tilt=.06;rig.distance=1.14;
+    // Look past the shoreline tree toward the sunlit ridge.
+    rig.yaw=p.yaw+PI-.23;rig.tilt=.046;rig.distance=1.14;
+    body.classList.add('portrait-mode');strip.sync('auto');strip.show();
     $('closeup').textContent='恢复视角';
   }
   function profile(){
@@ -284,7 +295,7 @@
     rig.yaw=p.yaw=yaw;
     body.classList.remove('walking');field.tick(0,gameTime);lastChart=-1;
     refresh();field.save();
-    
+
   }
   $('garden').onclick=visitGarden;
   $('festive').onclick=()=>{
@@ -332,6 +343,7 @@
   const commands={KeyG:visitGarden,KeyT:iceStair,KeyQ:bloom,KeyV:portrait,KeyJ:profile,KeyM:map,KeyH:guide,KeyB:journal,KeyE:()=>encounter(state.near),KeyR:home,KeyF:flight,KeyN:music,KeyP:()=>body.classList.toggle('clean')};
   window.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey)return;
+    if(e.code==='Space'&&e.target.closest?.('#portraitBar button'))return;
     if(panel.open){
       if((e.code==='KeyM'&&!$('region').hidden)||(e.code==='KeyB'&&!$('catalog').hidden)||(e.code==='KeyH'&&!$('guide').hidden))dismiss();
       return;
@@ -403,6 +415,11 @@
         jump:actions.up||keys.has('Space'),down:actions.down||keys.has('KeyC'),sprint:keys.has('ShiftLeft')||keys.has('ShiftRight')||joy.sprint,
         boost:state.ally===2?1.16:state.ally===4&&p.flying?1.27:1});
       field.tick(dt,gameTime);
+      const angle=rig.yaw-p.yaw-PI;
+      const viewer=previous?clamp(-1.14*sin(angle),-.48,.48)*clamp((cos(angle)-.19)*2.15):0;
+      expression.tick(dt,{portrait:!!previous,viewer,walk:p.move,run:p.steps?.run,air:p.steps?.air,
+        near:!!state.near,flight:p.flying,spell:spellLook,calm});
+      spellLook=0;
     }
   }
   let slowFrames=0,reduced=false;
@@ -674,7 +691,8 @@
     const narrow=ease((1.35-stage.clientWidth/stage.clientHeight)*1.35);
     if(previous){
       next.yaw+=.065*(1-.83*narrow)*next.macro;
-      next.pitch-=.031*next.macro;
+      next.pitch-=.014*next.macro;
+      next.focal*=1+(.128-.058*narrow)*next.macro;
     }
     if(sideSaved)next.yaw+=.069*(1-.72*narrow);
     const lakeside=ease((14-env.garden.distance(p.x,p.z))/10)*ease((rig.distance-3.4)/2.3);
@@ -719,6 +737,11 @@
       else cam.spell={...frostWave,age};
     }
     cam.calm=calm;
+    // The head is a single painted 3D surface. Only refresh the facial
+    // texture when a face, including a profile, can actually be seen.
+    if(!cam.speaker&&(sin(p.yaw)*(cam.x-p.x)-cos(p.yaw)*(cam.z-p.z)>-.36||previous)){
+      cam.expression=p.acting;
+    }
     if(moved)staticChunks=env.visible(cam,world.width,world.height);
     if(view.gpu)env.mirrors(cam,world.width,world.height);
     const idle=cam.speaker&&!calm?max(0,t-dialogueStart):0;
@@ -739,6 +762,9 @@
     requestAnimationFrame(tick);
   }
   for(const event of ['pointermove','pointerdown','keydown','wheel','focusin'])addEventListener(event,wake,{passive:true});
-  refresh();field.tick(0,0);draw(performance.now());
+  refresh();field.tick(0,0);
+  // Open the same reversible camera as V without changing the saved pose.
+  if(new URLSearchParams(location.search).get('view')==='portrait')portrait();
+  draw(performance.now());
   $('load').remove();body.dataset.ready='yes';requestAnimationFrame(tick);
 })();

@@ -9,7 +9,7 @@ global.localStorage = {
 };
 global.winterMusic = { chime(note) { notes.push(note); } };
 for (const script of ['drawing', 'trees', 'town', 'citadel', 'isles', 'starfir', 'festival', 'snow', 'shore', 'icegarden', 'valley',
-                      'spirits', 'traveler', 'snowpath', 'royalfriends', 'crown', 'treads', 'skyway',
+                      'spirits', 'acting', 'features', 'locks', 'traveler', 'snowpath', 'royalfriends', 'crown', 'treads', 'skyway',
                       'footwork','control', 'trails', 'moonwings', 'lanterns', 'sleigh', 'field']) {
   require('../journey/' + script + '.js');
 }

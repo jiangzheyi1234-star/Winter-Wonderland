@@ -103,6 +103,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     uniform vec3 eye;
     uniform float time;
     uniform bool actors;
+    uniform vec3 crown;
     uniform vec4 firSight;
     uniform sampler2DShadow atlas;
     uniform sampler2D grain;
@@ -225,12 +226,18 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       float top=clamp(n.y*.5+.5,0.,1.);
       float gray=dot(c,vec3(.25,.64,.11));
       if(m==16){
-        float tile=floor(color.b*255./64.+.5);
-        vec2 atlasUV=(color.xy+vec2(mod(tile,2.),floor(tile*.5)))*.5;
-        vec3 skin=texture(facePaint,atlasUV).rgb;
+        vec3 skin=texture(facePaint,clamp(color.xy,.001,.999)).rgb;
         float soft=smoothstep(-.37,.46,dot(n,vec3(-.5,.57,-.645)));
         float wrap=.49*soft+.33*smoothstep(-.08,.03,nl)+.18*flake;
-        c=skin*mix(vec3(.948,.914,.926),vec3(1.01,.986,.977),wrap);
+        // Use the continuous face chart to keep the broad cel shadow
+        // smooth across the jaw and keep the white of an eye neutral.
+        float oval=abs(color.x-.5);
+        float turn=smoothstep(.26,.43,oval);
+        float throat=smoothstep(.79,.966,color.y+.16*oval);
+        float under=smoothstep(.84,.952,color.y+.29*oval);
+        vec3 rose=mix(vec3(1.,.996,1.),vec3(.94,.812,.855),under*.81+turn*.12);
+        c=skin*rose*mix(vec3(.962,.943,.963),vec3(1.003,.983,.974),wrap);
+        c+=vec3(.003,.006,.01)*throat;
         c+=rim*vec3(.011,.009,.005)+vec3(.004,.003,.003);
       }else if(m==15){
         c=mountains(c,n,d,nl);
@@ -258,6 +265,25 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         c*=.96+.042*top;
       }else if(m==14){
         c=c*vec3(.977,.967,.957)+.012;
+        // The drawn planes form the line art. Model the large masses with
+        // one uninterrupted wash, independent of the tiny facet normals.
+        if(actors){
+          vec3 a=pos-crown;
+          float height=a.y;
+          float root=1.-smoothstep(.126,.226,length(a));
+          float sunset=smoothstep(-.075,.089,dot(a,vec3(.428,.714,-.843)));
+          float enameled=smoothstep(.175,.39,c.r);
+          float high=smoothstep(-.029,.137,height);
+          float offside=smoothstep(.055,.141,dot(a,vec3(.74,.79,-.44)));
+          float softRim=smoothstep(.087,.149,length(a-v*dot(a,v)))*root;
+          float sunline=softRim*sunset*(.55+.45*high);
+          vec3 skyFill=vec3(.008,.011,.031)*(1.-sunset)*(.3+.7*high);
+          float band=1.-smoothstep(.005,.026,abs(height-.056-.12*a.x+.019*sin(a.z*17.)));
+          c+=skyFill+vec3(.069,.028,.007)*offside*enameled;
+          c+=vec3(.047,.026,.027)*band*enameled*root*(.36+.64*sunset);
+          c+=vec3(.143,.082,.044)*sunline*(.61+.39*enameled);
+          c+=vec3(.036,.018,.005)*sunset*root*high;
+        }
         if(!actors&&abs(pos.x)<37.&&pos.z< -44.){
           float high=smoothstep(6.,21.,pos.y+.18*pos.x);
           float edgeWarm=smoothstep(.2,.86,n.x+.22*top-.31*n.z);
@@ -292,6 +318,9 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         }
         if(!actors&&m!=8)c=hue(c,.867);
         if(actors&&m==4)c=hue(c,.752);
+        if(actors&&m==1&&c.r>c.b*1.74&&c.g<c.r*.51){
+          c=hue(c,.90)*vec3(.965,.984,1.035);
+        }
         c=c*shade+vec3(.021,.027,.039)*(1.-gray);
         float back=pow(max(0.,dot(-v,sunDir)),2.);
         float rimLight=vis*(.16+.84*back)*smoothstep(-.54,.39,nl);
@@ -335,6 +364,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
   gl.enable(gl.DEPTH_TEST);
   gl.disable(gl.CULL_FACE);
   const eye=gl.getUniformLocation(program,'eye');
+  const crown=gl.getUniformLocation(program,'crown');
   const view=gl.getUniformLocation(program,'view');
   const projection=gl.getUniformLocation(program,'projection');
   const firSight=gl.getUniformLocation(program,'firSight');
@@ -383,6 +413,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
   const small=window.matchMedia?.('(pointer: coarse)').matches;
   const size=Math.min(small?2048:3072,gl.getParameter(gl.MAX_TEXTURE_SIZE));
   const movingFbo=gl.createFramebuffer(),side=small?384:768;
+  let faceSheet,faceVersion=-1;
   function prepare(chunks){
     gl.useProgram(program);
     const target=gl.TEXTURE_2D,texture=gl.createTexture();
@@ -430,10 +461,13 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Actor shadows unavailable');
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     gl.activeTexture(gl.TEXTURE6);
-    gl.bindTexture(target,gl.createTexture());
+    faceSheet=gl.createTexture();gl.bindTexture(target,faceSheet);
     gl.useProgram(program);
     gl.uniform1i(gl.getUniformLocation(program,'facePaint'),6);
-    gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,snowPortrait());
+    const expression=snowPortrait();
+    gl.texImage2D(target,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,expression);faceVersion=expression.serial;
+    gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     gl.generateMipmap(target);
@@ -826,6 +860,15 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
   }
   function draw(cam,chunks) {
     const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
+    if(cam.expression&&faceSheet){
+      const image=snowPortrait(cam.expression);
+      if(image.serial!==faceVersion){
+        gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,faceSheet);
+        gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,image);
+        gl.generateMipmap(gl.TEXTURE_2D);faceVersion=image.serial;
+        gl.activeTexture(gl.TEXTURE2);
+      }
+    }
     gl.useProgram(program);gl.uniform1f(clock,cam.time||0);gl.uniform1i(actors,0);
     gl.viewport(0,0,w,h);
     fit(w,h);
@@ -835,6 +878,8 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     rotation[3]=0; rotation[4]=q;    rotation[5]=p;
     rotation[6]=s; rotation[7]=c*p;  rotation[8]=-c*q;
     gl.uniform3f(eye,cam.x,cam.y,cam.z);
+    const origin=cam.crown;
+    if(origin)gl.uniform3fv(crown,origin);else gl.uniform3f(crown,0,1000,0);
     gl.uniformMatrix3fv(view,false,rotation);
     gl.uniform4f(projection,2*cam.focal/w,2*cam.focal/h,
       (far+near)/(far-near),-2*near*far/(far-near));
@@ -964,11 +1009,15 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     }
     // Half-open spans, always walking shared edges top to bottom. This keeps
     // arbitrary adjacent triangles watertight without an extra coverage mask.
-    let facePixels;
+    let facePixels,paintVersion=-1;
+    function updatePaint(img){
+      if(img.serial===paintVersion&&facePixels)return;
+      facePixels=img.getContext('2d').getImageData(0,0,1024,1024).data;
+      paintVersion=img.serial;
+    }
     function portraitSample(u,v,l){
-      if(!facePixels)facePixels=snowPortrait().getContext('2d').getImageData(0,0,1024,1024).data;
-      const tile=l>>6;
-      const j=((u*2.0078|0)+512*(tile&1)+((v*2.0078|0)+512*(tile>>1))*1024)*4;
+      if(!facePixels)updatePaint(snowPortrait());
+      const j=(max(0,min(1023,u*4.01176|0))+max(0,min(1023,v*4.01176|0))*1024)*4;
       const k=.73+.005*(l&63);
       return 0xff000000|min(255,(k+.07)*facePixels[j])|(min(255,k*facePixels[j+1])<<8)|(min(255,(k+.035)*facePixels[j+2])<<16);
     }
@@ -1342,6 +1391,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     }
     let yaw,pitch;
     function draw(cam,chunks) {
+      if(cam.expression)updatePaint(snowPortrait(cam.expression));
       if (canvas.width!==w||canvas.height!==h) resize();
       let same=valid&&ex===cam.x&&ey===cam.y&&ez===cam.z&&yaw===cam.yaw&&pitch===cam.pitch&&f===cam.focal;
       let count=0;

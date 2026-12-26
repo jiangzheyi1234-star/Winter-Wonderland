@@ -317,10 +317,13 @@
         const eye=head.local(s*.11,.002,-.208,s*.69);
         const open=detail?1-.917*ease(clamp((sin(1.63*t)-.967)*34)):1;
         eye.ell(0,0,0,.039,.037*open,.018,'#332529',detail?10:6,detail?5:3);
-        if(detail&&open>.36){
-          eye.ell(0,-.012,-.009,.027,.02*open,.013,'#a86634',9,5);
-          eye.ell(-s*.003,.005,-.016,.021,.025*open,.01,'#221d24',9,5);
-          eye.ell(-s*.01,.014*open,-.025,.008,.008,.004,'#fffbeb',7,4);
+        if(detail&&(open>.36||gait?.keepEyeMesh)){
+          // Shape keys need the same corners on every frame. Park the
+          // omitted iris and glint inside the closed eye during export.
+          const k=open>.36?1:.001;
+          eye.ell(0,-.012*k,-.009*k,.027*k,.02*open*k,.013*k,'#a86634',9,5);
+          eye.ell(-s*.003*k,.005*k,-.016*k,.021*k,.025*open*k,.01*k,'#221d24',9,5);
+          eye.ell(-s*.01*k,.014*open*k,-.025*k,.008*k,.008*k,.004*k,'#fffbeb',7,4);
         }
         if(detail){
           eye.beam([s*.021,.008*open,-.004],[s*.061,.028*open,.014],.013,0,'#433033',6,false);

@@ -12,11 +12,15 @@ bpy.ops.wm.open_mainfile(filepath=str(job/'shore.blend'))
 sc=bpy.context.scene
 frame=json.loads((job/'frame.json').read_text(encoding='utf-8'))
 takes=json.loads((job/'takes.json').read_text(encoding='utf-8'))
+atlas=json.loads((job/'expressions.json').read_text(encoding='utf-8'))
+columns,tile,gutter=(atlas[k] for k in ('columns','tile','gutter'))
+rows=math.ceil(len(atlas['cells'])/columns)
 cx,cy,cz,yaw=(frame[k] for k in ('x','y','z','yaw'))
 ct,st=cos(yaw),sin(yaw)
 V=Vector
 sc.frame_start=1;sc.frame_end=takes[-1]['frame']
-sc.render.fps=24
+assert atlas['poseFrames']==[s['frame'] for s in takes],'Motion stream and expression sheet differ'
+sc.render.fps=atlas['fps']
 sc.render.fps_base=1
 sc.render.film_transparent=False
 sc.render.resolution_percentage=100
@@ -39,6 +43,12 @@ def picture(name,title):
     return im
 sky=picture('dome','01  北国群山 • dawn panorama')
 face=picture('face','02  面部手绘 • expression atlas')
+assert tuple(face.size)==(columns*tile,rows*tile) and len(atlas['order'])==sc.frame_end
+face['Columns']=columns;face['Cell pixels']=tile;face['Gutter pixels']=gutter
+face['Source frames']=[cell['frame'] for cell in atlas['cells']]
+# These are references for hand editing, not a runtime script. Retain the
+# recorded frame numbers and normalized eye / lip targets inside the file.
+bpy.data.texts.new('01   表情采样  |  Poses.json').write(json.dumps(atlas,indent=2))
 def col(name,parent=None):
     a=bpy.data.collections.new(name)
     (parent or sc.collection).children.link(a)
@@ -73,26 +83,44 @@ def tint(name,power=.18,rough=.89,tex=False):
     bs.inputs['Specular IOR Level'].default_value=.106
     bs.inputs['Emission Strength'].default_value=power
     if tex:
-        src=t.nodes.new('ShaderNodeTexImage');src.image=face
-        uv=t.nodes.new('ShaderNodeTexCoord');uv.location=(-822,0)
+        src=t.nodes.new('ShaderNodeTexImage');src.image=face;src.extension='EXTEND'
+        uv=t.nodes.new('ShaderNodeTexCoord');uv.location=(-1040,0)
+        # Preserve a full-size editable UV island. Convert to atlas coordinates
+        # in this material, leaving the half-texel border inside each gutter.
+        size=t.nodes.new('ShaderNodeVectorMath');size.operation='MULTIPLY';size.location=(-825,0)
+        size.name='Portrait Size';size.label='画幅  |  Cell scale'
+        span=tile-2*gutter-1
+        size.inputs[1].default_value=(span/face.size[0],span/face.size[1],1.)
+        t.links.new(uv.outputs['UV'],size.inputs[0])
         delta=t.nodes.new('ShaderNodeVectorMath');delta.operation='ADD';delta.location=(-603,0)
-        delta.label='表情格  |  Blink'
-        t.links.new(uv.outputs['UV'],delta.inputs[0]);t.links.new(delta.outputs[0],src.inputs[0])
+        delta.name='Portrait Tile';delta.label='表情格  |  Expression offset'
+        t.links.new(size.outputs[0],delta.inputs[0]);t.links.new(delta.outputs[0],src.inputs[0])
         shift=delta.inputs[1];last=None
-        for f in range(sc.frame_start,sc.frame_end+1):
-            blink=abs(((1.52+(f-1)/24+.28)%4.79)-.152)
-            tile=0 if blink>.109 else 1 if blink>.074 else 2 if blink>.035 else 3
-            if tile!=last:
-                shift.default_value=(.5*(tile%2),-.5*(tile//2),0)
-                shift.keyframe_insert('default_value',frame=f)
-                last=tile
+        for f,cell in enumerate(atlas['order'],1):
+            if cell==last:continue
+            row,col=divmod(cell,columns)
+            shift.default_value=((col*tile+gutter+.5)/face.size[0],
+                                 1.-((row+1)*tile-gutter-.5)/face.size[1],0)
+            for axis in (0,1):shift.keyframe_insert('default_value',index=axis,frame=f)
+            last=cell
+        t.animation_data.action.name='旅人 • 眼神与笑容  |  Facial timing'
         for fc in t.animation_data.action.fcurves:
             for k in fc.keyframe_points:k.interpolation='CONSTANT'
     else:
         src=t.nodes.new('ShaderNodeVertexColor');src.layer_name='Paint'
     src.location=(-303,0)
-    t.links.new(src.outputs['Color'],bs.inputs['Base Color'])
-    t.links.new(src.outputs['Color'],bs.inputs['Emission Color'])
+    tint_color=src.outputs['Color']
+    if tex:
+        # Warm reflection from the scarf on a face in open blue shade.
+        src.location=(-332,0)
+        bounce=t.nodes.new('ShaderNodeMixRGB');bounce.location=(-114,0)
+        bounce.name='Scarf bounce';bounce.label='雪地反光与围巾暖色'
+        bounce.blend_type='MULTIPLY';bounce.inputs[0].default_value=1.
+        bounce.inputs[2].default_value=(1.18,.99,.867,1.)
+        t.links.new(tint_color,bounce.inputs[1])
+        tint_color=bounce.outputs[0]
+    t.links.new(tint_color,bs.inputs['Base Color'])
+    t.links.new(tint_color,bs.inputs['Emission Color'])
     t.links.new(bs.outputs[0],out.inputs[0]);return a
 materials=[tint('Stone & wool  |  漫反射'),tint('Figure  |  角色底色',.36),tint('Face  |  面部',.48,.93,True),
     tint('Amber panes  |  灯光',1.82),tint('Painted glass  |  彩色玻璃',.41),tint('Powder  |  雪',.061)]
@@ -182,18 +210,32 @@ def colour_attr(me,colors):
     rgba=np.ones((len(colors),4),dtype='f4');rgba[:,:3]=np.clip(colors,0.,1.)
     a.data.foreach_set('color_srgb',rgba.ravel())
     me.color_attributes.active_color=a
+def animated_corners(frames,take):
+    # Merge only corners that remain together in every pose. Two strands
+    # touching on the first frame may separate during a much later gust.
+    # Successively split the ambiguous groups without holding the complete
+    # trajectory of each corner in memory.
+    ref=frames[0]['p'][take]
+    _,ix,inv=np.unique(ref,return_index=True,return_inverse=True,axis=0)
+    inv=inv.ravel()
+    for sample in frames[1:]:
+        xyz=sample['p'][take]
+        if np.array_equal(xyz,xyz[ix][inv]):continue
+        key=np.column_stack((inv,xyz))
+        _,ix,inv=np.unique(key,return_index=True,return_inverse=True,axis=0)
+        inv=inv.ravel()
+    return ix,inv
 def mesh_part(name,group,data,mask,parent=None,frames=None):
     global triangles
     ids=np.flatnonzero(mask)
     if ids.size==0:return
     take=(ids[:,None]*3+np.array([0,1,2])).ravel()
     a=data[take];p=convert(a['p']);m=a['m'].astype('i')
-    key=np.rint(p*100000).astype('i4')
-    if parent:
-        # Points coincident at the starting pose can separate in the wind.
-        other=next((convert(f['p'][take]) for f in frames[50:] if len(f)==len(data)),None)
-        if other is not None:key=np.column_stack((key,np.rint(other*100000).astype('i4')))
-    _,ix,inv=np.unique(key,return_index=True,return_inverse=True,axis=0)
+    if frames:
+        ix,inv=animated_corners(frames,take)
+    else:
+        key=np.rint(p*100000).astype('i4')
+        _,ix,inv=np.unique(key,return_index=True,return_inverse=True,axis=0)
     vert=p[ix];inv=inv.reshape((-1,3)).astype('i')
     keep=(inv[:,0]!=inv[:,1])&(inv[:,0]!=inv[:,2])&(inv[:,1]!=inv[:,2])
     faces=inv[keep]
@@ -202,12 +244,21 @@ def mesh_part(name,group,data,mask,parent=None,frames=None):
     corners=np.repeat(keep,3);a=a[corners];m=m[corners]
     normals=localnorm(a['n'].astype('f4')/127.)
     colors=(a['c']/255.).astype('f4')
-    # Use the face-paint tile as UVs, not as RGB.
+    # Material 16 encodes the current single portrait as [255*u,255*v,0].
+    # Canvas has its origin at top left, Blender at bottom left.
     isface=m==16
     if isface.any():
-        tiles=np.rint(a['c'][:,2]/64.)
-        uvs=np.stack(((colors[:,0]+tiles%2)*.5,1.-(colors[:,1]+np.floor(tiles*.5))*.5),axis=1).astype('f4')
+        assert (np.abs(colors[isface,2])<1.e-6).all(),'Expected single-portrait UVs'
+        uvs=np.stack((colors[:,0],1.-colors[:,1]),axis=1).astype('f4')
         colors[isface]=[1.,.814,.738]
+    if parent==girl:
+        hair=(m==3)|(m==14)
+        # This colour stays attached to each painted strand through the take.
+        reach=np.clip((p[:,2]-1.53)/.35,0.,1.)
+        light=(reach**2*np.clip(.46+3.8*p[:,0],0.,1.))[:,None]
+        colors[hair]+=light[hair]*np.array([.103,.056,.03])
+        red=(m==1)&(colors[:,0]>colors[:,2]*1.65)&(colors[:,1]<colors[:,0]*.55)
+        colors[red]=colors[red]*np.array([.89,1.,1.08])+np.array([0.,.018,.022])
     colors[m==11]=[.44,.652,.758]
     glow=m==13
     if glow.any():
@@ -234,7 +285,7 @@ def mesh_part(name,group,data,mask,parent=None,frames=None):
     if len(faces)<52000:me.normals_split_custom_set(normals.tolist())
     colour_attr(me,colors)
     if isface.any():
-        uv=me.uv_layers.new(name='Expression atlas')
+        uv=me.uv_layers.new(name='Portrait UV')
         uv.data.foreach_set('uv',uvs.ravel())
     ob=obj(group,name,me)
     if parent:ob.parent=parent
@@ -244,7 +295,6 @@ def mesh_part(name,group,data,mask,parent=None,frames=None):
         ob.shape_key_add(name='Basis',from_mix=False)
         prev=1;held=[]
         for i,sample in enumerate(frames[1:],1):
-            if len(sample)!=len(data):continue
             where=convert(sample['p'][take[ix]])-positions[parent][i]
             at=takes[i]['frame']
             key=ob.shape_key_add(name=('Breeze ' if at<=97 else 'Step ')+'%03d'%at,from_mix=False)
@@ -260,18 +310,35 @@ def mesh_part(name,group,data,mask,parent=None,frames=None):
             for k in fc.keyframe_points:k.interpolation='LINEAR'
     return ob
 
+def actor_samples(prefix):
+    frames=[read(prefix+str(i)) for i in range(len(takes))]
+    # Check every triangle corner before converting a single shape key.
+    # UVs must retain the same order even when the jaw and cheeks move.
+    m=frames[0]['m']
+    face=m==16
+    uv=frames[0]['c'][face]
+    for i,sample in enumerate(frames):
+        if not np.array_equal(sample['m'],m) or not np.array_equal(sample['c'][face],uv):
+            raise ValueError('%s topology or UVs changed at frame %d'%(prefix,takes[i]['frame']))
+        if not np.isfinite(sample['p']).all():
+            raise ValueError('%s contains invalid coordinates at frame %d'%(prefix,takes[i]['frame']))
+    return frames
 def actors():
-    frames=[read('hero%d'%i) for i in range(len(takes))]
+    frames=actor_samples('hero')
     data=frames[0];m=data['m'][::3]
+    # The shell uses material 3. The contour lines, glints and complete
+    # swept strands following it use the game's flat paint material 14.
+    # Keep them editable together while retaining both material slots.
+    hair=(m==3)|((m==14)&(np.arange(len(m))>np.flatnonzero(m==16)[-1]))
     for label,mask in (
       ('01   表情  |  Face',m==16),
       ('02   面颊与手  |  Skin',m==2),
-      ('03   发束  |  Hair',m==3),
-      ('04   线条与色块  |  Accents',m==14),
+      ('03   发束  |  Hair',hair),
+      ('04   线条与色块  |  Accents',(m==14)&~hair),
       ('05   外套与衣褶  |  Wool dress',m==1),
       ('06   配饰  |  Findings',~np.isin(m,[1,2,3,14,16]))):
         mesh_part(label,costume,data,mask,girl,frames)
-    frames=[read('fox%d'%i) for i in range(len(takes))]
+    frames=actor_samples('fox')
     data=frames[0];m=data['m'][::3]
     mesh_part('01   雪狐  |  White fox',animal,data,np.ones_like(m,dtype=bool),fox,frames)
 actors()
@@ -345,8 +412,8 @@ def look(ob,frame,origin,target,angle,focus=8.,stop=9.):
 cam=sc.camera
 look(cam,1,(0,-8.234,2.468),(0,20,4.134),1.138)
 look(cam,54,(.23,-7.54,2.265),(-.26,20,3.92),1.108)
-look(cam,55,(.724,1.25,1.687),(-.106,.008,1.59),.56,1.331,3.65)
-look(cam,97,(.477,1.135,1.711),(-.075,.001,1.63),.538,1.126,3.8)
+look(cam,55,(.792,1.209,1.687),(-.114,.008,1.622),.503,1.331,3.65)
+look(cam,97,(.609,1.073,1.711),(-.07,.001,1.658),.50,1.126,3.8)
 angle=-2.113;shift=.069
 for i,sample in enumerate(takes):
     if sample['frame']<98:continue
@@ -356,13 +423,14 @@ for i,sample in enumerate(takes):
     target=eye+V((sin(angle+shift)*d,cos(angle+shift)*d,-d*.049))
     look(cam,sample['frame'],eye,target,.761,d,4.62)
 linear(cam);linear(cam.data)
-closeup=lens('04   微风 • Portrait',(.52,1.15,1.684),(-.051,0,1.608),.567)
+closeup=lens('04   微风 • Portrait',(.614,1.092,1.684),(-.051,0,1.608),.567)
 closeup.data.dof.use_dof=True
 closeup.data.dof.focus_distance=1.158;closeup.data.dof.aperture_fstop=3.7
 medium=lens('05   冰上 • Side view',(3.6,-.25,1.26),(-.66,.295,1.034),.709)
 lake=lens('06   清晨 • Horizon',(-1.5,-3.1,.83),(-14.,68.,12.),.86)
 sc.camera=cam
-for frame,name in [(1,'湖畔  |  First light'),(55,'微风  |  Breeze'),(98,'跟拍  |  Tracking'),
+for frame,name in [(1,'湖畔  |  First light'),(55,'微风  |  Breeze'),(63,'回望  |  Glance'),
+                   (75,'微笑  |  Smile'),(85,'闭眼  |  Laugh'),(95,'睁眼  |  Reopen'),(98,'跟拍  |  Tracking'),
                    (107,'起步  |  Walk'),(179,'轻跑  |  Run'),(237,'收步  |  Settle')]:
     sc.timeline_markers.new(name,frame=frame)
 sc.frame_set(1)
@@ -370,7 +438,7 @@ sc['Animation']='1–264 @ 24fps. Lake, portrait, tracking, walk, run and stop.'
 sc['Game triangles']=triangles
 sc['Paintings']='Original painted panoramas. Source plates and art notes are in the source archive.'
 brief=bpy.data.texts.new('00   阅读说明  |  Start here.txt')
-brief.write("""星铃物语  ·  雪晴          After the snow
+brief.write("""星铃物语  ·  雪晴  |  风与雪          After the snow
 ────────────────────────────────────────
 用空格键预览 11 秒的动画。第 1 至 54 帧湖面推进，第 55 至 97 帧是人物近景。
 第 98 至 264 帧切到侧面，人物和雪狐起步、加速奔跑、放慢后收步。
@@ -380,7 +448,11 @@ brief.write("""星铃物语  ·  雪晴          After the snow
 
 01–03   原生可改的白桦、积雪、芦苇与木船。局部原点在旅人的脚下。
 04      两个十字形父物体控制旅人和雪狐的轨迹，可编辑位置关键帧。
-        形态键记录了游戏输出的姿态，含发束、围巾、呼吸与迈步。眨眼在面部材质中。
+        形态键记录发束、围巾、转头、呼吸与迈步。第 63 帧回望，75 帧微笑，
+        85 帧闭眼笑，95 帧睁眼。切换到材质预览后查看这些动作。
+        面部网格保留完整 UV。在面部材质的 Portrait Tile 节点调整表情关键帧。
+        贴图每行六格，从左上开始排列。要改表情时可解包图片后重绘相应格子。
+        01 表情采样记录每格的来源帧和动作值，供查阅。每格保留四像素外边。
 05–09   从同一游戏版本导出的实景网格。可独立编辑，未绑定到网页的导出逻辑。
 10      原创绘景天球。它给远山着色，近景的城堡与树木为三维建模。
 90      六个可切换机位与太阳光。

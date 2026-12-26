@@ -1,18 +1,21 @@
-# 星铃物语 · 雪晴
+# 星铃物语 · 雪晴 | 风与雪
+
+[开始旅程](https://jiangzheyi1234-star.github.io/Winter-Wonderland/)　·　[看她抬头望雪](https://jiangzheyi1234-star.github.io/Winter-Wonderland/?view=portrait)
 
 和雪铃狐从白桦湾出发，穿过冰湖上的晨光。向西北沿尖塔的倒影走，可以抵达星霜城。按 **G** 则能直接回到铃风镇。
 
-这是 [Winter Wonderland](https://github.com/jiangzheyi1234-star/Winter-Wonderland/tree/6414f9aec2257f385a32134f7f4ad6c8462c6b58) 的本地改版。角色、建筑和近景均为实时三维模型。三张原创远山绘景由内置图像生成工具生成，原图、提示词及封装方法见 [绘景记录](studio/paintings/PROMPTS.md)。
+角色、建筑和近景均为实时三维模型。三张原创远山绘景由内置图像生成工具生成，原图、提示词及封装方法见 [绘景记录](studio/paintings/PROMPTS.md)。
 
-## 从这三个视角开始
+## 看人物与动作
 
-- **V** 贴近旅人。拖动到侧面，观察脸部线条、眨眼、碎发和发束。再按 V 或移动回到探索视角。
+- **V** 贴近旅人。等一会儿，看她抬眼望雪、闭眼笑、垂眸，再看向你。拖到侧面能看到风拂起鬓发和长发。再按 V、Esc 或移动可回到探索视角。
+- 近景中按 **1–7** 或点屏幕下方的图标选择神态。1 自然，2 浅笑，3 欢喜，4 惊叹，5 害羞，6 低落，7 专注。选「自然」恢复自动表演。系统开启「减少动态效果」时，可以手动切换。
 - **J** 切到侧面跟拍。在湖边按住 **W** 前行，按住 **Shift** 加速，松开 Shift 放慢，再松开 W 收步。再次按 J 退出跟拍。
 - **P** 隐藏界面。可以继续移动和转动镜头，按 P 或轻点空白处恢复。进入村庄后，走到居民身旁按 **E**，镜头会切向说话的人。
 
 ## 游玩
 
-在支持 WebGL 2 的 Chrome 或 Edge 中打开 `星铃物语-雪晴.html` 即可离线游玩。如果拿到的是源码，按下方方法生成单文件，或直接打开源码中的 `index.html`，保持它与 `journey` 文件夹相邻。首次进入从白桦湾开始，已有存档则恢复上次位置。
+在支持 WebGL 2 的 Chrome 或 Edge 中打开 `星铃物语-风与雪.html` 即可离线游玩。如果拿到的是源码，按下方方法生成单文件，或直接打开源码中的 `index.html`，保持它与 `journey` 文件夹相邻。首次进入从白桦湾开始，已有存档则恢复上次位置。
 
 | 操作 | 键盘与鼠标 |
 | --- | --- |
@@ -53,6 +56,7 @@ python -m http.server 8000 --bind 127.0.0.1 --directory dist
 Node.js 22 或以上可运行下列检查。场景测试覆盖地形和互动，步态测试覆盖受力脚、急转、刹停、斜坡和跳跃，服装测试检测袖子与披肩三角面的实际相交，冰阶测试包含中途多次停走。
 
 ```sh
+node test/acting.cjs
 node test/field.cjs
 node test/gait.cjs
 node test/cape.cjs --all
@@ -65,14 +69,16 @@ node test/treads.cjs
 npm install --no-save --no-package-lock playwright@1.58.2
 $env:WINTER_BASE_URL = 'http://127.0.0.1:8000/'
 $env:WINTER_CHROME = '1'
+node test/portrait.cjs
 node verify-winter-scene.cjs
 ```
 
-截图位于 `winter-visual-report/`。检查包括桌面、模拟手机与强制兼容渲染。若要改用 Playwright 自带的 Chromium，可先执行 `npx playwright install chromium` 并清除 `WINTER_CHROME` 环境变量。
+完整场景的截图位于 `winter-visual-report/`。检查包括桌面、模拟手机与强制兼容渲染。若要改用 Playwright 自带的 Chromium，可先执行 `npx playwright install chromium` 并清除 `WINTER_CHROME` 环境变量。
 
 ## 美术与动作
 
-- `journey/traveler.js` 构造人物、表情图集、头发、披肩与围巾。`footwork.js` 计算迈步、着地、脚掌翻转和重心转移。`treads.js` 处理冰阶。
+- `journey/acting.js` 决定视线、眨眼、头部转动与面部动作的时序。`features.js` 绘制虹膜、眼睑、眉毛、唇形和泛红，`portrait-bar.js` 管理近景选择。
+- `journey/traveler.js` 构造脸部、下颌、披肩与围巾。`locks.js` 以三维引导曲线控制刘海、鬓发和长发，网页与 Blender 共用。`footwork.js` 计算迈步、着地、脚掌翻转和重心转移。`treads.js` 处理冰阶。
 - `journey/control.js` 管理移动、镜头避障和对话机位。`game.js` 连接键鼠、触屏、相机与界面。
 - `journey/sky.js` 拼接雪山远景，`render.js` 负责面部、雪地、景深、阴影和冰面反射。`shore.js` 是 Blender 导出的白桦湾近景。
 - [Blender 场景、动作与影片制作](studio/README.md) 说明如何编辑和重新导出。工具脚本位于 `studio/`，游戏运行时无需安装 Blender。

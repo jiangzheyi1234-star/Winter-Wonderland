@@ -292,4 +292,3 @@ window.footwork=function footwork(env,p,raised){
   }
   return {tick,reset,state:stride};
 };
-

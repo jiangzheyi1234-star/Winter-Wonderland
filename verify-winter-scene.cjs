@@ -9,9 +9,37 @@ const base = process.env.WINTER_BASE_URL || 'http://127.0.0.1:4173/Winter-Wonder
 const report = process.env.WINTER_REPORT_DIR || 'winter-visual-report';
 mkdirSync(report,{recursive:true});
 execFileSync(process.execPath,[require.resolve('./test/field.cjs')],{stdio:'inherit'});
+execFileSync(process.execPath,[require.resolve('./test/acting.cjs')],{stdio:'inherit'});
 execFileSync(process.execPath,[require.resolve('./test/gait.cjs')],{stdio:'inherit'});
 execFileSync(process.execPath,[require.resolve('./test/cape.cjs')],{stdio:'inherit'});
 execFileSync(process.execPath,[require.resolve('./test/treads.cjs')],{stdio:'inherit'});
+
+// SwiftShader can queue several costly full-screen passes during a single
+// screenshot. Drive the desktop and mobile game with Playwright's browser
+// clock so only the requested animation frames compete with the capture.
+// Chrome, 2D fallback, holiday and both reflection runs retain live timing.
+const chrome=process.env.WINTER_CHROME==='1';
+async function cameraClock(page,enabled) {
+  if(enabled){
+    const start=Date.now();
+    await page.clock.install({time:start});
+    await page.clock.pauseAt(start+60000);
+  }
+  return {
+    // Commit the next HUD and scene after input, before checking or saving it.
+    frame:async()=>{if(enabled)await page.clock.fastForward(80);},
+    // advance() accepts at most 450 ms of motion per render. Keep each slice
+    // smaller so walking, flight and stair physics see the full elapsed time.
+    motion:async ms=>{
+      if(!enabled)return page.waitForTimeout(ms);
+      while(ms>0){
+        const slice=Math.min(400,ms);
+        await page.clock.fastForward(slice);
+        ms-=slice;
+      }
+    }
+  };
+}
 
 // Exercise the normal save hook without having to wait for an autosave.
 const readSave = (page,flush=false)=>page.evaluate(flush=>{
@@ -42,12 +70,15 @@ async function verify(browser, mode) {
     };
   });
   const page=await context.newPage(),errors=[];
+  const paced=!chrome&&!software;
+  const clock=await cameraClock(page,paced);
   const el=id=>page.locator('#'+id);
   // A software WebGL capture can take an extra render while the ice stair
   // settles. Asset, shader and interaction assertions still run separately.
   const snap=name=>page.screenshot({path:join(report,mode+'-'+name+'.png'),timeout:75000});
   const ready=async(expected='铃风镇')=>{
     await page.waitForSelector('body[data-ready="yes"]',{timeout:40000});
+    await clock.frame();
     assert.equal(await page.locator('body').getAttribute('data-renderer'),software?'software':'webgl2');
     const zone=await el('zone').innerText();
     if(expected instanceof RegExp)assert.match(zone,expected);
@@ -57,6 +88,7 @@ async function verify(browser, mode) {
   const tap=async id=>mobile?el(id).tap():el(id).click();
   const travel=async zone=>{
     if(mobile)await tap('garden');else await page.keyboard.press('g');
+    await clock.frame();
     await page.waitForFunction(name=>document.getElementById('zone').textContent===name,zone);
   };
   page.on('pageerror',err=>{console.error(err);errors.push(err.message);});
@@ -78,28 +110,34 @@ async function verify(browser, mode) {
     assert.equal(await page.locator('#garden span').textContent(),'前往'+shore);
     const home=await readSave(page);
     assert.deepEqual([home.x,home.z,home.yaw],[0,37,0]);
+    // Let the village arrival notice expire in the browser's own timer.
+    if(paced)await page.clock.fastForward(2000);
     await el('notice').waitFor({state:'hidden'});
     await snap('start');
     console.log('Verified',mode,'fresh shoreline spawn and return to the village.');
     if(!mobile&&!software){
       await page.keyboard.press('v');
       assert.equal(await el('closeup').textContent(),'恢复视角');
+      await el('portraitBar').waitFor({state:'visible'});
+      assert.equal(await el('portraitBar').locator('button[data-mood]').count(),7);
+      assert.equal(await el('portraitBar').locator('[aria-pressed=true]').getAttribute('data-mood'),'auto');
       await page.keyboard.press('p');
       await el('hud').waitFor({state:'hidden'});
+      await clock.frame();
       await snap('portrait');
       await page.keyboard.press('v');
       assert.equal(await el('closeup').textContent(),'人物近景');
       await page.keyboard.press('j');
       assert.equal(await el('trackingShot').textContent(),'结束跟拍');
       await page.keyboard.down('w');
-      await page.waitForTimeout(850);
+      await clock.motion(850);
       await snap('tracking');
       await page.keyboard.up('w');
       await page.keyboard.press('j');
       assert.equal(await el('trackingShot').textContent(),'侧面跟拍');
       await page.keyboard.press('r');
       await page.keyboard.press('q');
-      await page.waitForTimeout(1200);
+      await clock.motion(1200);
       await snap('blossom');
       await page.keyboard.press('Escape');
       await el('hud').waitFor({state:'visible'});
@@ -128,6 +166,7 @@ async function verify(browser, mode) {
       if(mobile){
         await el('stick').waitFor({state:'visible'});
         await tap('frost');
+        await clock.frame();
         await el('up').waitFor({state:'visible'});
       }
       await tap('openMap');
@@ -141,20 +180,28 @@ async function verify(browser, mode) {
       await travel(shore);
       assert.equal(await el('flight').getAttribute('aria-pressed'),'false');
       await snap('garden');
+      // The first visit exercised the default resolution on both devices.
+      // Reopen on the game's lower setting and test the saved preference.
+      if(paced)await page.evaluate(()=>localStorage.setItem('starbell.detail','light'));
       await page.reload();
       await ready(shore);
+      if(paced)assert.equal(await el('detail').inputValue(),'light');
       await tap('garden');
+      await clock.frame();
       await page.waitForFunction(()=>document.getElementById('zone').textContent==='铃风镇');
       await tap('flight');
       console.log('Verified',mode,'garden travel, save and return.');
       if(mobile){
         await el('down').waitFor({state:'visible'});
         await page.setViewportSize({width:844,height:390});
+        await page.waitForFunction(()=>document.getElementById('world').width>document.getElementById('world').height);
+        await clock.frame();
         await snap('landscape');
       }else{
         await page.keyboard.down('w');
         await page.keyboard.down('Space');
         try {
+          if(paced)await clock.motion(1600);
           await page.waitForFunction(()=>document.getElementById('zone').textContent!=='铃风镇',null,{timeout:35000});
         } finally {
           await page.keyboard.up('Space');await page.keyboard.up('w');
@@ -162,6 +209,7 @@ async function verify(browser, mode) {
         await page.mouse.move(640,380);await page.mouse.down();
         await page.mouse.move(820,450,{steps:4});await page.mouse.up();
         await page.mouse.wheel(0,110);
+        await clock.frame();
         await snap('orbit');
       }
     }
@@ -172,10 +220,13 @@ async function verify(browser, mode) {
     if(!software){
       if(mobile)await page.setViewportSize({width:390,height:844});
       await page.keyboard.press('r');
-      const toggleStair=()=>mobile?tap('ascent'):page.keyboard.press('t');
+      const toggleStair=async()=>{
+        if(mobile)await tap('ascent');else await page.keyboard.press('t');
+        await clock.frame();
+      };
       await toggleStair();
       await page.waitForFunction(()=>document.getElementById('zone').textContent==='月光冰阶',null,{timeout:20000});
-      await page.waitForTimeout(3200);
+      await clock.motion(3200);
       await toggleStair();
       await page.getByText('继续登阶',{exact:true}).waitFor({timeout:20000});
       await snap('stair');
@@ -185,8 +236,12 @@ async function verify(browser, mode) {
       await tap('menu');
       await el('detail').selectOption('fine');
       assert.match(await el('detailHelp').textContent(),/清晰度/);
+      const longest=()=>el('world').evaluate(c=>Math.max(c.width,c.height));
+      const fine=await longest();
       await el('detail').selectOption('light');
       await tap('close');
+      await clock.frame();
+      assert.ok(fine>await longest(),'Light should reduce the actual drawing buffer');
       await page.waitForFunction(()=>document.getElementById('world').width<=1280,null,{timeout:15000});
       await snap('scaled');
       console.log('Verified',mode,'render resolution choices.');
@@ -203,7 +258,7 @@ async function verify(browser, mode) {
 (async()=>{
   // CI uses SwiftShader. Local testing can exercise the installed browser's
   // graphics driver as well. Both runs include a separate forced 2D context.
-  const browser=await chromium.launch(process.env.WINTER_CHROME==='1'
+  const browser=await chromium.launch(chrome
     ? {channel:'chrome'}
     : {args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
   try {

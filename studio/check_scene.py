@@ -1,8 +1,9 @@
 """Check portability, keys, walk path and basic shot continuity from a reopened .blend file."""
-import bpy, math, os
+import bpy, math, json, numpy as np
 from pathlib import Path
 sc=bpy.context.scene
 assert (sc.frame_start,sc.frame_end,sc.render.fps)==(1,264,24)
+assert sc.render.fps_base==1 and (sc.frame_end-sc.frame_start+1)/sc.render.fps==11
 packed=[im for im in bpy.data.images if im.source=='FILE']
 assert len(packed)==2
 for im in packed:
@@ -17,11 +18,92 @@ assert len(actors)>=4
 for ob in actors:
     assert len(ob.data.shape_keys.key_blocks)>90
     print('Animated part',ob.name,len(ob.data.vertices),'verts',len(ob.data.shape_keys.key_blocks),'keys')
+# Everything below is read from the reopened file. No PNGs, scripts or
+# takes.json beside the .blend are needed to evaluate the camera or acting.
+actor=next(o for o in actors if o.data.uv_layers.get('Portrait UV'))
+hair=next(o for o in actors if o.name.endswith('|  Hair'))
+nodes=actor.data.materials[0].node_tree
+atlas=json.loads(bpy.data.texts['01   表情采样  |  Poses.json'].as_string())
+im=next(n.image for n in nodes.nodes if n.type=='TEX_IMAGE')
+cells,order=atlas['cells'],atlas['order']
+columns,tile,gutter=(atlas[k] for k in ('columns','tile','gutter'))
+assert im.packed_file and tuple(im.size)==(6144,6144) and (columns,tile,gutter)==(6,1024,4)
+assert (atlas['fps'],atlas['hz'])==(sc.render.fps,5*sc.render.fps)
+keys_at=atlas['poseFrames']
+assert keys_at==sorted(set(keys_at)) and (keys_at[0],keys_at[-1])==(1,264)
+expected=['Basis']+[('Breeze ' if f<=97 else 'Step ')+'%03d'%f for f in keys_at[1:]]
+for ob in actors:
+    assert [k.name for k in ob.data.shape_keys.key_blocks]==expected,ob.name
+assert len(order)==264 and len(cells)==36 and len(set(order[54:97]))==25
+assert all(0<=v<len(cells) for v in order)
+assert list(im['Source frames'])==[c['frame'] for c in cells]
+for f in range(55,98):
+    src=cells[order[f-1]]['frame']
+    assert src in keys_at and 0<=f-src<=1,(f,src)
+    if f in range(81,84) or f in range(89,94):assert src==f,(f,src)
+for curve in nodes.animation_data.action.fcurves:
+    assert all(k.interpolation=='CONSTANT' for k in curve.keyframe_points)
+def pose(f):return cells[order[f-1]]['pose']
+assert pose(55)['surprise']>.4 and pose(55)['gazeX']-pose(65)['gazeX']>.4
+assert pose(75)['joy']>.8 and pose(75)['blinkL']<.03
+assert min(pose(85)['blinkL'],pose(85)['blinkR'])>.98 and pose(85)['smile']>.9
+assert max(pose(95)['blinkL'],pose(95)['blinkR'])<.03
+assert pose(202)['focus']>.7
+# Confirm there is actual drawing variation in the packed PNG. Reading
+# once in bulk avoids running a per-pixel RNA query on a 6K texture.
+def verify_paint():
+    data=np.empty(len(im.pixels),dtype=np.float32)
+    im.pixels.foreach_get(data)
+    pixels=data.reshape((im.size[1],im.size[0],4))[::-1]
+    def drawing(f):
+        row,col=divmod(order[f-1],columns)
+        return pixels[row*tile:(row+1)*tile:6,col*tile:(col+1)*tile:6,:3]
+    for a,b in [(55,75),(75,85),(85,95)]:
+        assert np.count_nonzero(np.abs(drawing(a)-drawing(b))>.04)>32,(a,b)
+verify_paint()
+def points(part,f):
+    keys=part.data.shape_keys.key_blocks
+    buf=np.empty(3*len(part.data.vertices),dtype=np.float32)
+    keys['Breeze %03d'%f].data.foreach_get('co',buf)
+    return buf.reshape((-1,3))
+for part in [actor,hair]:
+    motion=np.linalg.norm(points(part,55)-points(part,75),axis=1)
+    assert np.isfinite(motion).all() and motion.max()>.001,(part.name,motion.max())
+    print('Portrait motion',part.name,round(float(motion.max()),5),'m')
+# A rigid hair cap following the head can pass a displacement test. Fit
+# the head transform on the forehead, then measure only the free ends.
+def verify_breeze():
+    a,b=points(actor,55),points(actor,75)
+    top=a[:,2].max()
+    reference=a[:,2]>top-.072
+    p,q=a[reference].mean(axis=0),b[reference].mean(axis=0)
+    u,_,vt=np.linalg.svd((a[reference]-p).T@(b[reference]-q))
+    a,b=points(hair,55),points(hair,75)
+    tips=a[:,2]<top-.4
+    assert tips.sum()>100,'Missing long hair in the Hair object'
+    wind=np.linalg.norm((a[tips]-p)@(u@vt)+q-b[tips],axis=1)
+    drift=float(np.percentile(wind,90))
+    assert .002<drift<.65,drift
+    print('Hair motion relative to head',round(drift,5),'m')
+verify_breeze()
+uv=actor.data.uv_layers['Portrait UV']
+coords=np.empty(2*len(uv.data),dtype=np.float32)
+uv.data.foreach_get('uv',coords)
+assert coords.min()>=-.001 and coords.max()<=1.001
+assert (np.ptp(coords.reshape((-1,2)),axis=0)>.4).all()
+span=tile-2*gutter-1
+scale=nodes.nodes['Portrait Size'].inputs[1].default_value
+assert max(abs(scale[i]-span/im.size[i]) for i in (0,1))<1.e-6
+print('Verified packed face painting and animated hair.')
 hero=bpy.data.objects['旅人 • placement'];fox=bpy.data.objects['雪狐 • placement']
 cam=sc.camera
 origin=None;previous=None;speed=0.
 for f in range(1,265):
     sc.frame_set(f)
+    row,col=divmod(order[f-1],columns)
+    shift=nodes.nodes['Portrait Tile'].inputs[1].default_value
+    assert abs(shift[0]*im.size[0]-(col*tile+gutter+.5))<.001,f
+    assert abs((1.-shift[1])*im.size[1]-((row+1)*tile-gutter-.5))<.001,f
     if f==1:origin=hero.location.copy()
     d=hero.location-fox.location
     assert d.length>.8 and d.length<2.35

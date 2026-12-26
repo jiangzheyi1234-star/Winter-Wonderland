@@ -101,118 +101,20 @@
       prev=ring;A=P;P=B;
     }
   }
-  // Painted cels share an atlas on the sculpted face. Each blink redraws
-  // the eyelid and clips the iris against it, keeping the pupils round.
-  let expressions;
-  window.snowPortrait=function(){
-    if(expressions)return expressions;
-    const atlas=document.createElement('canvas');
-    atlas.width=atlas.height=1024;
-    const c=atlas.getContext('2d');
-    const ink=(paint,...path)=>{
-      c.beginPath();c.moveTo(...path[0]);
-      for(let i=1;i<path.length;i++){
-        const p=path[i];
-        if(p.length===6)c.bezierCurveTo(...p);
-        else if(p.length===4)c.quadraticCurveTo(...p);
-        else c.lineTo(...p);
-      }
-      c.fillStyle=paint;c.fill();
-    };
-    const oval=(x,y,w,h,paint,a=0)=>{
-      c.fillStyle=paint;c.beginPath();c.ellipse(x,y,w,h,a,0,2*PI);c.fill();
-    };
-    const wash=(x,y,w,h,rgb)=>{
-      c.save();c.translate(x,y);c.scale(w,h);
-      const g=c.createRadialGradient(0,0,0,0,0,1);
-      g.addColorStop(0,rgb);g.addColorStop(.52,rgb.slice(0,7)+'16');g.addColorStop(1,rgb.slice(0,7)+'00');
-      oval(0,0,1,1,g);c.restore();
-    };
-    function eye(s,k){
-      c.save();c.translate(512+174*s,487+1.5*s);c.scale(s,1);
-      const sepia='#422d2b',lash='#382627';
-      // A broken brush tip at the temples, a soft crease under the brow.
-      ink('#765044',[-116,-112],[-91,-115,-30,-129,22,-125],[60,-122,94,-110,121,-91],
-          [68,-116,10,-124,-53,-114],[-87,-109,-109,-103,-116,-112]);
-      ink('#67463c8f',[-103,-114],[-39,-128,46,-134,90,-108],[31,-126,-37,-127,-103,-114]);
-      ink('#b36a506d',[-77,-45],[-39,-80,44,-81,81,-51],[31,-74,-21,-76,-77,-45]);
-      const l=11+7*(1-k),r=1+7*(1-k),a=39-100*k,b=40-116*k;
-      const A=[-103,l],B=[-63,a,36,b,99,r];
-      if(k>.09){
-        const d=32+23*k;
-        ink('#fff9ea',A,B,[85,d-24,-17,d+9,-103,l]);
-        c.save();c.clip();
-        ink('#cfc1bb',[-112,12],[-54,-32,58,-47,111,8],[111,-80],[-113,-80]);
-        c.translate(-4,-2);
-        oval(0,0,47.5,48.5,sepia);
-        oval(0,0,43.5,46,'#795346');
-        ink('#483436',[-43,4],[-50,-61,57,-68,43,6],[24,-1,-18,-9,-43,4]);
-        ink('#ac7851',[-38,19],[-20,27,14,35,39,12],[26,49,-20,59,-38,19]);
-        oval(.3,-2,19.6,27,'#342529');
-        ink('#d5a873',[-21,32],[-3,35,8,37,22,29],[11,42,-12,43,-21,32]);
-        // One reflection of the overcast sky, shared by both eyes.
-        oval(17*s,-18,8.5,7.6,'#f7f5e6',-.35*s);
-        c.restore();
-        ink('#76463ddc',[12,d-13],[67,d-17,91,d-29,98,r-1],[92,d-27,68,d-11,12,d-13]);
-        ink('#a35e453f',[-55,d-19],[-20,d-9,26,d-9,54,d-23],[20,d-4,-25,d-5,-55,d-19]);
-      }
-      // Vary the pressure along the top contour. The outside corner
-      // rises a little as the eye closes.
-      ink(lash,[-104,l+2],[-62,a-8,36,b-11,98,r-9],
-          [105,r-4,112,r-6,122,r-14],[120,r-2,108,r+4,97,r+5],
-          [35,b+9,-60,a+4,-104,l+2]);
-      ink(lash,[64,r-22*k],[88,r-12*k,103,r-10,111,r-22],
-          [109,r-9,101,r-6,95,r-4],[84,r-6]);
-      if(k>.6){
-        ink('#704035',[81,5],[98,5,106,4,116,0],[108,8,96,9,82,9]);
-        ink('#814939',[67,26],[74,23,87,24,94,22],[85,27,76,27,67,26]);
-      }
-      c.restore();
-    }
-    for(const [index,k] of [1,.64,.31,0].entries()){
-      c.save();c.translate(index%2*512,(index>>1)*512);c.scale(.5,.5);
-      c.fillStyle='#f9d8bc';c.fillRect(0,0,1024,1024);
-      // Two cel tones beneath the parted fringe and each side of the jaw.
-      ink('#e9b39a',[0,0],[1024,0],[1024,871],[956,842],
-        [930,703,904,498,876,414],[770,408,709,379,675,358],
-        [686,375,698,392,722,410],[593,357,528,310,501,272],
-        [526,327,563,359,588,386],[470,343,424,273,388,220],
-        [371,311,346,348,276,388],[309,346,311,312,305,279],
-        [269,369,226,394,166,412],[152,521,128,670,103,767],[0,842]);
-      ink('#efbda3',[0,690],[197,835,311,922,487,932],[725,906,846,829,1024,664],
-        [1024,1024],[0,1024]);
-      for(const s of both){
-        wash(512+241*s,590,149,104,'#d97b5a2e');
-        eye(s,k);
-      }
-      // The bridge is modeled in profile. A small angled mark suffices
-      // in the front view. Leave a break in the smile at its thinnest.
-      ink('#cb8461',[511,631],[499,644,502,651,517,655],[496,652,492,644,511,631]);
-      ink('#aa644e',[521,655],[528,652,534,655],[528,654,525,657]);
-      ink('#774333',[419,754],[451,761,468,767,513,768],
-        [470,774,438,767,419,754]);
-      ink('#774333',[513,768],[545,765,577,758,598,745],[582,760,549,773,513,770]);
-      ink('#d99277',[490,789],[510,792,529,788,542,784],[537,792,505,799,490,789]);
-      c.restore();
-    }
-    return expressions=atlas;
-  };
-
-  function portrait(h,t,detail){
-    const blink=abs(((t+.28)%4.79)-.152);
-    const tile=blink>.109?0:blink>.074?1:blink>.035?2:3;
-    const gaze=.00158*Math.tanh(2.2*sin(.92*t)+.45*sin(2.4*t));
-    const smile=.0011*sin(1.28*t);
+  // Map the living portrait to the forehead, socket, lip, cheek and jaw surfaces.
+  function portrait(h,t,detail,act){
+    const drop=.0108*(act?.open||0)+.0027*(act?.surprise||0);
+    const cheekLift=.0027*(act?.joy||0);
     const levels=[
-      [1.592,.006,.015,-.085],[1.597,.023,.031,-.077],
-      [1.609,.046,.057,-.059],[1.625,.071,.079,-.042],
-      [1.651,.092,.095,-.031],[1.677,.106,.106,-.023],
-      [1.704,.111,.112,-.018],[1.736,.114,.114,-.015],
+      [1.588,.006,.015,-.09],[1.593,.021,.029,-.082],
+      [1.605,.041,.054,-.065],[1.624,.065,.079,-.044],
+      [1.651,.087,.095,-.032],[1.677,.102,.104,-.025],
+      [1.704,.109,.111,-.018],[1.736,.112,.114,-.015],
       [1.772,.118,.119,-.012],[1.803,.115,.119,-.01],
       [1.831,.108,.107,0],[1.863,.084,.082,0],[1.887,.014,.023,0]];
     let prev;
     const emit=(a,b,d)=>h.sink.add(a[0],b[0],d[0],a[1],b[1],d[1],16);
-    const n=detail?42:19,sectors=detail?40:22;
+    const n=detail?51:24,sectors=detail?48:24;
     for(let i=0;i<=n;i++){
       const [y,w,depth,center]=curve(levels,i*12/n);
       const row=[];
@@ -221,12 +123,13 @@
         const tip=Math.exp(-((x/.013)**2+((y-1.676)/.011)**2));
         const ridge=Math.exp(-((x/.013)**2+((y-1.692)/.026)**2));
         const socket=Math.exp(-(((abs(x)-.045)/.034)**2+((y-1.725)/.022)**2));
-        const nose=.0094*tip+.0052*ridge;
-        const cheek=.003*Math.exp(-(((abs(x)-.056)/.043)**2+((y-1.689)/.036)**2));
-        const lip=.0058*Math.exp(-((x/.034)**2+((y-1.642)/.012)**2));
-        const point=h.p(x,y,center-z*(depth+nose+cheek+lip-.002*socket));
-        const corner=Math.exp(-(((abs(x)-.021)/.015)**2+((y-1.643)/.016)**2));
-        row.push([point,[(.5-(x+gaze*socket)/.26)*255,max(.01,(1.86-y+smile*corner)/.29)*255,64*tile]]);
+        const nose=.0108*tip+.0047*ridge;
+        const shape=Math.exp(-(((abs(x)-.055)/.036)**2+((y-1.691)/.025)**2));
+        const cheek=(.0032+cheekLift)*shape;
+        const lip=.0050*Math.exp(-((x/.032)**2+((y-1.643)/.011)**2));
+        const jaw=drop*Math.min(1,max(0,(1.657-y)/.061))**1.36;
+        const point=h.p(x,y-jaw+cheekLift*shape,center-z*(depth+nose+cheek+lip-.0029*socket)+jaw*.38);
+        row.push([point,[(.5-x/.26)*255,Math.min(1,max(.002,(1.86-y)/.29))*255,0]]);
         if(prev&&j){
           emit(prev[j-1],prev[j],row[j]);emit(prev[j-1],row[j],row[j-1]);
         }
@@ -245,14 +148,14 @@
   // with the fringe and continue around it in profile.
   function hairdo(h,t,m,stride,detail){
     const g=material(h,'paint');
-    const ink='#332227',inner='#402d2e',shadow='#4b3533',brown='#573b35',
-      chestnut='#60413a',light='#6b4c43',edge='#795747';
+    const ink='#2b202c',inner='#352535',shadow='#42303a',brown='#50363c',
+      chestnut='#5b3d40',light='#78524c',edge='#966d5b';
     // The dark hairline recedes behind the ears. Only the space between
     // the exposed locks is filled here.
     shell(material(h,'hair'),20,[
       [1.545,.083,.037,inner,.096],[1.609,.121,.067,inner,.077],
-      [1.691,.131,.116,inner,.047],[1.753,.125,.135,inner,.024],
-      [1.81,.124,.141,inner,.012],[1.848,.11,.125,shadow,.01],
+      [1.691,.127,.112,inner,.044],[1.753,.125,.135,inner,.024],
+      [1.81,.122,.141,inner,.012],[1.848,.11,.125,shadow,.01],
       [1.884,.077,.089,shadow,.012],[1.906,.031,.045,shadow,.008],
       [1.91,.003,.005,shadow,.006]]);
     const clip=x=>Math.min(1,max(0,x));
@@ -269,20 +172,20 @@
         const [x,y,z,w,d]=P;
         let dx=B[0]-A[0],dy=B[1]-A[1],dz=B[2]-A[2];
         const len=Math.hypot(dx,dy,dz)||1;dx/=len;dy/=len;dz/=len;
-        const f=clip((y-1.533)*4.03),k=f*f*(3-2*f);
+        const f=clip((y-1.546)*4.23),k=f*f*(3-2*f);
         const nx=(x-.009)*k,ny=(y-1.765)*k+.084*m*(1-k),nz=(z-.006)*k+.16*side*(1-k);
         let X=ny*dz-nz*dy,S=nz*dx-nx*dz,T=nx*dy-ny*dx;
         const b=Math.hypot(X,S,T)||1;X/=b;S/=b;T/=b;
         const U=dy*T-dz*S,Y=dz*X-dx*T,Z=dx*S-dy*X;
         const u=j/count,p=sin(PI*u),width=max(.000065,w);
-        const pen=Math.min(.23,.00161*(.6+.48*p)/width);
+        const pen=Math.min(.24,(detail?.00082:.00125)*(.66+.48*p)/width);
         const fold=.59+.157*sin(5.11*u+seed)+.122*cos(10.513*u+seed*.59);
         const ridge=.109*sin(6*u+seed);
         // The warm mark tapers to a point at both ends. Vary its placement
         // across the fringe so adjacent tufts do not form a glossy band.
-        const mark=lit?clip(1-abs((y-1.823+.016*sin(4.6*seed))/.034)):0;
+        const mark=lit?clip(1-abs((y-1.823+.014*sin(4.6*seed)+.074*x)/.027)):0;
         const zig=.043*sin(7.332*seed+1.46*j);
-        const cut=detail?.113*mark**1.18:0;
+        const cut=detail?.163*mark**1.35:0;
         const point=(i,l,h)=>{
           const q=max(.00009,d)*h,v=l*width;
           const px=x+v*X+q*U,py=y+v*S+q*Y,pz=z+v*T+q*Z;
@@ -323,143 +226,7 @@
     // The thinner flyaways and fine framing lines use tapered geometry.
     const line=(rows,c=ink,steps=4)=>sweep(g,4,rows,c,detail?steps:2);
     const fringe=(rows,main,deep,sheen,i)=>brush(rows,-1,main,deep,sheen,i,detail?5:2);
-    const drift=.0045*sin(t*2.37)+.0041*stride;
-    // One broad lock crosses the forehead. Its smaller neighbours come
-    // from the same off-centre part and lift clear at different heights.
-    fringe([[.043,1.904,.016,.019,.007],[.013,1.906,-.056,.052,.016],
-      [-.037,1.875,-.111,.061,.014],[-.081,1.828,-.121,.049,.012],
-      [-.111,1.768,-.101,.028,.008],[-.113+drift,1.704,-.104,0,0]],brown,shadow,light,1);
-    fringe([[.045,1.9,-.017,.007,.004],[.036,1.891,-.092,.037,.011],
-      [.009,1.857,-.139,.05,.012],[-.017,1.819,-.16,.044,.011],
-      [-.062,1.783,-.138,.024,.007],[-.106+drift,1.744,-.095,0,0]],chestnut,brown,edge,2);
-    fringe([[.046,1.904,-.018,.011,.007],[.037,1.881,-.113,.021,.007],
-      [.022,1.838,-.153,.023,.009],[.006,1.794,-.157,.014,.004],
-      [-.027+drift,1.76,-.146,0,0]],chestnut,brown,light,3);
-    fringe([[.042,1.905,-.004,.019,.005],[.077,1.89,-.069,.046,.013],
-      [.09,1.844,-.106,.037,.012],[.094,1.789,-.104,.034,.009],
-      [.103+drift,1.706,-.091,0,0]],brown,shadow,light,4);
-    fringe([[.04,1.895,-.046,.011,.007],[.057,1.863,-.113,.025,.009],
-      [.061,1.824,-.131,.028,.009],[.08+drift,1.775,-.124,.016,.006],
-      [.114+drift,1.756,-.09,0,0]],chestnut,brown,edge,5);
-    fringe([[.041,1.873,-.095,.009,.003],[.042,1.822,-.147,.01,.005],
-      [.052+drift,1.781,-.149,.006,.003],[.067+drift,1.755,-.139,0,0]],brown,shadow,null,7);
-    line([[.039,1.896,-.07,.0012],[.042,1.868,-.127,.0013],
-      [.041,1.819,-.162,.0016],[.032+drift,1.771,-.143,.00028]]);
-    line([[.042,1.896,-.086,.0013],[.007,1.851,-.16,.0018],
-      [-.022,1.798,-.167,.0015],[-.069+drift,1.746,-.123,.00026]]);
-    line([[.03,1.885,-.095,.0013],[.002,1.855,-.154,.0016],
-      [-.011,1.816,-.174,.0014],[-.034+drift,1.773,-.154,0]],shadow);
-    line([[.046,1.903,-.054,.001],[.074,1.858,-.13,.0016],
-      [.105,1.786,-.11,.0015],[.098+drift,1.717,-.098,0]]);
-    for(const s of both){
-      const x=.012*sin(2.13*t+.81*s)+.012*stride;
-      const wind=s<0?.023*sin(t*1.735)-.016*stride:.017*sin(t*1.636);
-      const end=1.274+.044*s;
-      fringe([[.038,1.905,.023,.019,.009],[s*.078,1.886,.003,.054,.015],
-        [s*.121,1.843,-.011,.052,.016],[s*.136,1.784,-.033,.05,.016],
-        [s*.151,1.713,-.017,.038,.013],[s*.148,1.622,.026,.029,.011],
-        [s*.128+x,1.557,.077,.014,.006],[s*.137+x,1.507,.129,0,0]],s>0?brown:shadow,shadow,light,7+s);
-      fringe([[s*.084,1.858,-.054,.021,.012],[s*.114,1.815,-.073,.041,.015],
-        [s*.132,1.744,-.079,.029,.014],[s*.127,1.664,-.086,.019,.012],
-        [s*.138+x*.44,1.588,-.153,.025,.011],[s*.164+x,1.506,-.183,.024,.009],
-        [s*.149+x+.32*wind,1.428+.008*s,-.208,.017,.007],[s*.112+x+.67*wind,1.347+.018*s,-.225,.008,.004],
-        [s*.105+x+wind,end,-.243,0,0]],brown,shadow,light,11+s);
-      fringe([[s*.121,1.811,-.057,.016,.006],[s*.142,1.716,-.083,.021,.01],
-        [s*.143+x*.31,1.644,-.097,.013,.006],[s*.16+x,1.571,-.16,.016,.006],
-        [s*.181+x,1.507,-.175,.011,.004],[s*.181+x+.72*wind,1.403,-.197,0,0]],shadow,inner,null,10+s);
-      fringe([[s*.109,1.812,-.086,.021,.008],[s*.109,1.743,-.106,.018,.006],
-        [s*.115,1.664,-.109,.011,.005],[s*.122+x,1.617,-.131,.006,.003],
-        [s*.111+x,1.573,-.152,0,0]],chestnut,shadow,null,9+s);
-      line([[s*.117,1.722,-.104,.0016],[s*.123+x*.23,1.645,-.123,.0018],
-        [s*.151+x*.57,1.573,-.18,.0014],[s*.147+x,1.495,-.209,.0013],
-        [s*.113+x+wind,1.434,-.22,0]],inner);
-      line([[s*.139,1.7,-.06,.0016],[s*.138+x*.26,1.591,-.129,.0024],
-        [s*.204+x,1.456,-.16,.0013],[s*.148+x+wind,end+.018,-.213,.00037]],shadow,7);
-      line([[s*.11,1.85,-.05,.0012],[s*.149,1.779,-.081,.0016],
-        [s*.156+x*.37,1.7,-.083,.0018],[s*.151+x,1.599,-.052,0]]);
-      line([[s*.117,1.846,-.046,.001],[s*.152,1.804,-.073,.0012],
-        [s*.159+x*.3,1.741,-.069,.0012],[s*.148+x*.52,1.679,-.058,0]],shadow,6);
-    }
-    // The heavier inner layer clears the wool scarf. Its weight is
-    // concentrated at the nape before it fans out into the crosswind.
-    for(let j=-4;j<=4;j++){
-      const u=j/4,v=u*u,a=t*1.657+u;
-      const wind=.037*sin(a)+.04*stride,tip=.064*sin(a-1.23)+.052*stride;
-      const end=1.115+.059*u+.041*sin(3.87*j);
-      const x=.132*sin(u*1.476),z=.019+.149*cos(u*1.476);
-      const air=m*(.379+.011*cos(1.97*j));
-      brush([[.027+.01*u,1.9,.015,.014,.006],[x*.58+.007,1.878-.019*v,z*.578,.056,.016],
-        [x*.88,1.836-.017*v,z*.854,.051,.018],[x,1.768,z,.047,.011],
-        [x*.993,1.669,z+.007,.041,.016],[.159*u-.01,1.564,.193-.108*v+air*.052,.047,.019],
-        [.185*u-.042+.41*wind,1.464+.033*u+.038*m,.253-.091*v+air*.293,.058,.021],
-        [.191*u-.087+wind,end+.186+.074*m,.296-.078*v+air*.668,.058,.019],
-        [.172*u-.089+tip,end+.081+.133*m,.316-.016*v+air*.896,.029,.012],
-        [.177*u-.068+tip+.018*cos(j*3.67),end+.164*m,.343+air,0,0]],
-        1,j%2?shadow:brown,inner,null,j+6,2);
-    }
-    // Broader crossing sections wind over the underlayer. A few short
-    // loose ends pull away and follow the gust a fraction of a beat later.
-    const tips=[[1.078,.048],[.946,.077],[.887,.061],[.912,.033],[.967,.021],[1.012,.049],[1.073,.052]];
-    for(let j=-3;j<=3;j++){
-      const u=j/3,v=u*u,angle=u*1.418;
-      const x=.149*sin(angle),z=.026+.174*cos(angle);
-      const [end,bend]=tips[j+3];
-      const curl=bend+.022*sin(t*1.79+u-2.7)-.013*stride;
-      const k=.032*stride+.04*sin(t*1.67+u),w=.045*stride+.069*sin(t*1.67+u-1.39);
-      const air=m*(.426+.021*sin(2.17*j));
-      const c=[shadow,chestnut,brown,brown,chestnut,brown,shadow][j+3];
-      brush([[.021+.027*u,1.903-.005*v,-.023+.022*v,.008,.005],
-        [.023+.041*u,1.905-.011*v,.039,.039,.015],
-        [x*.7+.016,1.872-.025*v,.14-.076*v,.053,.014],
-        [x+.004,1.778,z,.052,.013],[x*.943-.005,1.677,z-.004,.054,.013],
-        [.145*u-.022+.24*k,1.54,.233-.095*v+air*.122,.056,.016],
-        [.169*u-.051+.62*k,1.408+.036*u+.033*m,.297-.092*v+air*.38,.054,.018],
-        [.183*u-.083+.73*k+.27*w,1.307+.02*u+.071*m,.335-.056*v+air*.598,.056,.018],
-        [.18*u-.116+.27*k+.73*w+.013*sin(2.61*j),.65+end*.5+.108*m,.362-.026*v+air*.81,.039,.015],
-        [.169*u-.113+w+.011*cos(2.41*j)+.32*curl,.234+end*.82+.139*m,.378+air*.939,.013,.007],
-        [.164*u-.088+w+curl,end+.149*m,.397+air,0,0]],1,c,shadow,light,j+9,4);
-      if(detail&&j===-3){
-        line([[x*.924,1.711,z,.0013],[.146*u-.015,1.556,.231-.095*v+air*.081,.0019],
-          [.194*u-.049+k,1.4+.045*u+.049*m,.297-.069*v+air*.361,.0021],
-          [.198*u-.134+w,end+.183+.11*m,.367+air*.813,.0019],
-          [.191*u-.124+w,end+.067+.142*m,.39+air*.937,.0016],
-          [.174*u-.073+w+curl,end+.004+.152*m,.41+air,.00046]],j%2?shadow:inner,5);
-      }
-    }
-    // A shallow sweep from the part crosses the longer falling sections.
-    // It moves a little ahead of their ends as the wind lifts.
-    const crest=.032*stride+.04*sin(t*1.67+.24),wave=.045*stride+.069*sin(t*1.67-1.23);
-    const air=.433*m;
-    brush([[.018,1.906,-.011,.009,.006],[.014,1.9,.065,.048,.015],
-      [.011,1.857,.164,.064,.015],[-.003,1.78,.206,.057,.011],
-      [-.027,1.679,.202,.048,.009],[-.058+.24*crest,1.54,.241+air*.122,.033,.006],
-      [-.103+.67*crest,1.416+.033*m,.31+air*.38,.016,.006],
-      [-.107+.74*crest+.26*wave,1.292+.073*m,.351+air*.601,.005,.004],
-      [-.125+.23*crest+.77*wave,1.178+.104*m,.384+air*.81,0,0]],1,brown,shadow,light,6,4);
-    if(detail)line([[.076,1.851,.145,.0016],[.059,1.749,.201,.0016],
-      [.034,1.639,.211,.0012],[-.017+.3*crest,1.543,.259+air*.123,.0016],
-      [-.059+.69*crest,1.427+.034*m,.312+air*.38,.0013],
-      [-.099+.78*crest+.22*wave,1.303+.076*m,.349+air*.609,0]],shadow,6);
-    for(const s of both){
-      const v=.039*sin(t*1.61+s)+.033*stride,tail=.059*sin(t*1.61+s-1.17)+.041*stride;
-      brush([[s*.111,1.815,.094,.019,.005],[s*.136,1.733,.099,.033,.011],
-        [s*.16-.006,1.599,.103,.033,.011],[s*.178-.024+.27*v,1.498,.153+.126*m,.031,.01],
-        [s*.201-.062+.72*v+.28*tail,1.365+.054*m,.214+.216*m,.024,.007],
-        [s*.221-.073+.19*v+.81*tail,1.216+.086*m,.264+.34*m,.017,.006],
-        [s*.22-.091+tail,1.125+.018*s+.112*m,.307+.388*m,.009,.004],
-        [s*.168-.083+tail,1.059+.031*s+.141*m,.354+.397*m,0,0]],
-        1,brown,shadow,light,9+s);
-      line([[s*.105,1.848,.071,.0016],[s*.148,1.795,.084,.0018],
-        [s*.167+.19*v,1.685,.092,.0016],[s*.157+.47*v,1.56,.066,0]]);
-      line([[s*.131,1.728,.082,.0015],[s*.174-.01+.25*v,1.535,.162+.091*m,.0024],
-        [s*.219-.063+.72*v+.28*tail,1.376+.064*m,.246+.273*m,.0021],
-        [s*.247-.091+tail,1.224+.096*m,.31+.391*m,.0014],
-        [s*.201-.084+tail,1.136+.133*m,.349+.421*m,.0006]],inner,6);
-    }
-    line([[-.066,1.873,-.061,.0016],[-.022,1.908,-.084,.0017],
-      [.039,1.92,-.059,.0012],[.073+.006*sin(1.76*t),1.898,-.018,0]],shadow,6);
-    line([[.024,1.89,-.07,.0015],[.049,1.914,-.023,.0013],
-      [.101,1.889,.021,.0014],[.136+drift,1.846,.063,0]],inner,6);
+    snowLocks({t,m,stride,detail,brush,fringe,line,ink,inner,shadow,brown,chestnut,light,edge});
   }
   // Skip the narrow light strokes on the underside and at distance.
   const fullContour=[0,1,2,3,4,5,6,7,8,9,10,11],plainContour=[0,1,2,4,7,8,9,11];
@@ -934,12 +701,14 @@
     cape(q,t,wind,lag,aura,soaring,detail,arms);
     winterScarf(q,t,wind,lag,detail,turn,soaring);
     const scale=.89;
-    const glance=quietMotion?0:(1-walk)*(1-air)*max(0,cos(t*1.118-3.89))**3;
+    const acting=pose?.acting;
+    const glance=quietMotion||acting?0:(1-walk)*(1-air)*max(0,cos(t*1.118-3.89))**3;
     const h=q.local(-sway*.35+.157*bank,.003*breath-.046*lean+1.59*(1-scale)-bob*.204,-.25*lean,
-      .084*stride+.035*sin(t*1.35)-.34*bank+.149*turn-.206*glance,scale);
-    if(!quietMotion)incline(h,-.098*glance+.011*breath-.048*run+.014*walk*cos(beat*2-.6),
-      .036*glance+.014*sin(1.37*t+.46)+.024*turn-.019*stride);
-    portrait(h,t,detail);
+      .066*stride+(acting?.headYaw??.028*sin(t*1.35))-.34*bank+.129*turn-.206*glance,scale);
+    if(!quietMotion||acting)incline(h,(acting?.headPitch||0)-.098*glance+.005*breath-.048*run+.014*walk*cos(beat*2-.6),
+      .036*glance-(acting?.headRoll||0)+.006*sin(1.37*t+.46)+.024*turn-.019*stride);
+    if(pose?.camera)pose.camera.crown=h.p(0,1.765,.006);
+    portrait(h,t,detail,acting);
     hairdo(h,t,wind,.72*lag+.224*turn,detail);
   }
 

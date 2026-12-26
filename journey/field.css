@@ -274,3 +274,9 @@ body.clean #notice{display:none}
 body.tracking #notice{top:auto;bottom:calc(var(--bot) + 34px)}
 body.tracking #hint{display:none}
 @media(pointer:coarse){body.tracking #notice{bottom:calc(var(--bot) + 24px);max-width:52vw}}
+
+/* Keep the framing area and the lower expression strip clear of the walk controls. */
+body.portrait-mode #moves,body.portrait-mode #hint,body.portrait-mode #stick,
+body.portrait-mode #callout,body.portrait-mode #route,body.portrait-mode #notice,
+body.portrait-mode #place,body.portrait-mode #berries,body.portrait-mode #journal {display:none!important}
+body.portrait-mode nav{opacity:1;pointer-events:auto}

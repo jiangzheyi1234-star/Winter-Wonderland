@@ -4,7 +4,10 @@
 const fs=require('node:fs'),path=require('node:path');
 global.window=global;
 global.alpineDome=true;
-for(const part of ['drawing','trees','town','citadel','isles','starfir','festival','snow','icegarden','valley','spirits','traveler','snowpath','royalfriends','crown','treads','skyway','footwork','control','trails','moonwings','lanterns','sleigh','field'])require('../journey/'+part+'.js');
+for(const part of ['drawing','trees','town','citadel','isles','starfir','festival','snow','icegarden','valley','spirits',
+  'acting','features','locks','traveler','snowpath','royalfriends','crown','treads','skyway','footwork','control',
+  'trails','moonwings','lanterns','sleigh','field'])require('../journey/'+part+'.js');
+const {direct,atlas,samplePose,fps,hz,length}=require('./performance.cjs'),performanceTake=direct();
 global.drawBlenderShore=()=>{}; // native editable objects are already in shore.blend
 const out=path.join(__dirname,'build');
 fs.mkdirSync(out,{recursive:true});
@@ -12,6 +15,7 @@ const env=buildValley(),src=env.garden;
 global.winterMusic={chime(){}};
 global.localStorage={getItem(){return JSON.stringify({x:src.x,z:src.z,yaw:src.yaw})},setItem(){}};
 const ctrl=createTravelerControl(env),p=ctrl.p,field=createField(env,ctrl,()=>{}),b=field.buddy;
+b.keepEyeMesh=true;
 fs.writeFileSync(path.join(out,'frame.json'),JSON.stringify(src));
 console.log('Lake shore',src.x,src.y,src.z,src.yaw);
 const opened={};
@@ -37,31 +41,38 @@ const gallery=env.visible({x:0,y:7,z:65,yaw:0,pitch:0,focal:122},1800,900);
 const known=new Set(env.shadowCasters);
 for(const ch of gallery)if(!known.has(ch)){write('details',ch);count+=ch.data.length/18}
 console.log('Environment',count,'triangles');
-// The first shot is a gentle push-in. The second shows the actual foot
-// solver at work, sampled on twos for the 24 fps animation timeline.
-const poses=[],g=artist(),fox=artist(),hz=120;
+// First shot on fours, portrait and tracking on twos with additional
+// keys during fast blinks. The solver runs five ticks per film frame.
+const poses=[],g=artist(),fox=artist();
 let tick=0;
 function take(frame){
- while(tick<Math.round((frame-1)*hz/24)){
-   const at=tick*24/hz+1;
+ while(tick<Math.round((frame-1)*hz/fps)){
+   const at=tick*fps/hz+1;
    if(at>=97)ctrl.rig.tracking=true;
    ctrl.step(1/hz,{forward:at>106&&at<237?1:0,sprint:at>178&&at<220});
    field.tick(1/hz,1.52+(++tick)/hz);
+   performanceTake.advance(1+tick*fps/hz,p);
  }
+ const acting=performanceTake.snapshot(frame);
+ if(!samplePose(frame))return;
  const time=1.52+tick/hz,i=poses.length;
  g.reset();fox.reset();
  drawTraveler(g.local(p.x,p.y+.003,p.z,p.yaw),p.phase,p.move,time,0,false,0,
-    {lean:p.lean,bank:p.bank,land:p.land,steps:p.steps,grounded:p.grounded,detail:true});
+    {lean:p.lean,bank:p.bank,land:p.land,steps:p.steps,grounded:p.grounded,detail:true,acting});
  drawSpirit(fox.local(b.x,b.y+.024,b.z,b.angle,.69),0,time,b.move,true,b);
  write('hero'+i,g.build());write('fox'+i,fox.build());
  poses.push({frame,hero:[p.x,p.y,p.z],fox:[b.x,b.y,b.z],speed:p.speed});
 }
-for(let frame=1;frame<=97;frame+=4)take(frame);
-for(let frame=98;frame<=264;frame+=2)take(frame);
+for(let frame=1;frame<=length;frame++)take(frame);
+const sheet=atlas(performanceTake.frames);
+sheet.poseFrames=poses.map(p=>p.frame);
+fs.writeFileSync(path.join(out,'expressions.json'),JSON.stringify(sheet));
 fs.writeFileSync(path.join(out,'takes.json'),JSON.stringify(poses));
 for(const fd of Object.values(opened))fs.closeSync(fd);
 for(const prefix of ['hero','fox']){
  const sizes=poses.map((_,i)=>fs.statSync(path.join(out,prefix+i+'.bin')).size/84);
  console.log(prefix,[...new Set(sizes)],'triangles');
+ const changed=sizes.findIndex(n=>n!==sizes[0]);
+ if(changed>=0)throw Error(prefix+' topology changed at frame '+poses[changed].frame);
 }
 

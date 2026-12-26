@@ -323,7 +323,7 @@ window.createField=function(env,ctrl,notify) {
       if(!cam.focus)shadow(g,p.x,p.z,p.y,.42);
       const hero=g.local(p.x,p.y+.003,p.z,p.yaw);
       drawTraveler(hero,p.phase,p.grounded?p.move:p.flying?.15:.56,t,0,p.flying,skyway.sparkle,
-        {lean:p.lean,bank:p.bank,land:p.land,steps:p.steps,flight:p.flying,grounded:p.grounded,detail:hypot(ax,az,ay+.31)<3.9});
+        {lean:p.lean,bank:p.bank,land:p.land,steps:p.steps,acting:p.acting,camera:cam,flight:p.flying,grounded:p.grounded,detail:hypot(ax,az,ay+.31)<3.9});
       if(p.flying)drawGlider(hero,t);
     }
     const b=buddy;
