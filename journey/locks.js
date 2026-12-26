@@ -138,11 +138,57 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
     const v=wind(k,.51*u+.16*seed);
     const second=sin(2.29*t-6.35*k+1.62*seed);
     const yaw=k*k*(3-2*k);
-    const gust=cross*(.156+.092*v+.037*second+.018*u)*lift;
+    const gust=cross*(.168+.113*v+.043*second+.028*u)*lift;
     const ripple=.019*sin(6.2*k-1.74*t+.86*seed)*k;
     return [yaw*(gust+.057*stride)+ripple,
       k*k*(up+gust*(.235+.23*lift)+.022*second)+.012*k*v,
       k*(.353*velocity+.037*v)+.018*k*k*second];
+  }
+  // The wind field describes the directions in which strands want to
+  // move. Rebuild their centre lines with the original length of each segment.
+  // One pass over adjacent tangents distributes the bend of a gust over a
+  // few knots, so a tip cannot stretch or fold back on its neighbour.
+  function settle(guide,root,lengths,weight){
+    const n=guide.length-1,tangent=[];
+    for(let i=root;i<=n;i++){
+      const a=guide[i-1],b=guide[i];
+      const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2];
+      // A knot may momentarily reach its neighbour. A finite rest
+      // length keeps the heading continuous through that crossing.
+      const distance=Math.hypot(x,y,z),base=lengths[i-root-1]||distance;
+      const d=1/Math.max(.00001,.31*distance+.69*base);
+      tangent.push([x*d,y*d,z*d]);
+    }
+    let previous=tangent[0];
+    for(let i=root+1;i<=n;i++){
+      const j=i-root,v=j/(n-root);
+      const a=tangent[j-1],b=tangent[j],c=tangent[Math.min(j+1,n-root)];
+      const smooth=.119+.079*v,drag=.076+.202*v;
+      const d=1-smooth*2;
+      const x=d*b[0]+smooth*(a[0]+c[0])+drag*previous[0];
+      const y=d*b[1]+smooth*(a[1]+c[1])+drag*previous[1]-weight*v*v;
+      const z=d*b[2]+smooth*(a[2]+c[2])+drag*previous[2];
+      // Near the end, large gusts can aim a segment back towards its
+      // parent. Add a smooth restoring component along the last tangent.
+      const dot=x*previous[0]+y*previous[1]+z*previous[2];
+      const bend=.98*Math.hypot(x,y,z)-dot;
+      const torque=.5*(Math.sqrt(bend*bend+.0025)+bend);
+      const tx=x+torque*previous[0],ty=y+torque*previous[1],tz=z+torque*previous[2];
+      const k=1/Math.max(.00001,Math.hypot(tx,ty,tz));
+      const before=guide[i-1],p=guide[i],len=lengths[j-1];
+      previous=[tx*k,ty*k,tz*k];
+      for(let axis=0;axis<3;axis++)p[axis]=before[axis]+previous[axis]*len;
+    }
+  }
+  function drape(guide,u,seed,lift){
+    const lengths=[];
+    for(let i=guide.length-1;i>4;i--){
+      const a=guide[i-1],b=guide[i];
+      lengths[i-5]=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])*1.035;
+      const f=flutter(u,(i-4)/(guide.length-5),seed,lift);
+      for(let n=0;n<3;n++)b[n]+=f[n];
+    }
+    settle(guide,4,lengths,.273-.129*velocity);
   }
   // A fixed ring count is used in each layer, including near the scalp.
   // This makes the animated geometry suitable for morph targets.
@@ -158,10 +204,7 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
       [.191*u+.008,end+.149,.314-.048*v,.036,.014],
       [.172*u+.017*cos(j*3.3),end+.074,.335-.026*v,.02,.008],
       [.182*u-.027*sin(j*3.17+.4),end,.348-.021*v,0,0]];
-    for(let i=5;i<under.length;i++){
-      const f=flutter(u,(i-4)/6,.46*j,.65+.12*u);
-      for(let n=0;n<3;n++)under[i][n]+=f[n];
-    }
+    drape(under,u,.46*j,.65+.12*u);
     brush(under,1,j%2?shadow:low,inner,null,j+6,2);
   }
   const outerEnd=[1.095,.975,.947,.872,.93,.886,.931,1.007,1.124];
@@ -180,10 +223,7 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
       [.238*u-.035+offset,end+.127,.391-.026*v,.022,.009],
       [.234*u-.008+offset,end+.058,.4-.021*v,.01,.004],
       [.249*u+.019+offset,end,.392-.022*v,0,0]];
-    for(let i=5;i<outer.length;i++){
-      const k=(i-4)/7,f=flutter(u,k,j,.95+.38*v+.13*sin(j*1.28));
-      for(let n=0;n<3;n++)outer[i][n]+=f[n];
-    }
+    drape(outer,u,j,.95+.38*v+.13*sin(j*1.28));
     brush(outer,1,colors[j+4],j%2?low:inner,light,j+12,detail?3:2);
     if(detail){
       // A fine highlight rides the ridge. Its tip separates in silhouette.
@@ -236,13 +276,22 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
           locks[i][3]*=.48;locks[i][4]*=.46;
         }
       }
+      // The exposed locks catch more air than the heavier underlayer.
+      // Deflect upward along the current, especially at the outside tips.
+      const catchWind=(s>0?1:.39)*(.5+.28*sin(1.66*t-.54*j-.92)+.22*sin(2.33*t+1.19*j-.81));
+      for(let i=3;i<locks.length;i++){
+        const a=(i-2)/5,reach=a*a*(3.-2.*a);
+        locks[i][0]+=reach*cross*(.11*catchWind+.027*sin(seed-.91*t));
+        locks[i][1]+=cross*(.18*catchWind*reach-.028*a*cos(.96*t-2.45*a+seed));
+      }
+      const length=near?.517+.214*k:.416+.262*k;
+      settle(locks,2,[.19,.223,.221,.197,.169].map(w=>w*length),.102);
       brush(locks,1,j%2?brown:shadow,inner,j===0?light:null,24+j+s,4);
       if(detail){
         const fly=locks.map(([x,y,z,r],i)=>{
           const k=i/7,reach=min(1,k*3.3);
           return [x+s*((1.15*reach-.51)*r+.016*reach*sin(k*PI))+.019*k*wind(k,j),
             y+.018*reach*sin(6*k+seed),z-.009,.00088*(.04+.96*sin(k*PI)**.56)];
-
         });
         line(fly,j%2?shadow:inner,6);
       }

@@ -53,10 +53,11 @@ python -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 ## 回归检查
 
-Node.js 22 或以上可运行下列检查。场景测试覆盖地形和互动，步态测试覆盖受力脚、急转、刹停、斜坡和跳跃，服装测试检测袖子与披肩三角面的实际相交，冰阶测试包含中途多次停走。
+Node.js 22 或以上可运行下列检查。表情和头发测试检查视线、眨眼、发束长度、弯曲角度与风中运动。场景测试覆盖地形和互动，步态测试覆盖受力脚、急转、刹停、斜坡和跳跃，服装测试检测袖子与披肩三角面的实际相交，冰阶测试包含中途多次停走。
 
 ```sh
 node test/acting.cjs
+node test/locks.cjs
 node test/field.cjs
 node test/gait.cjs
 node test/cape.cjs --all

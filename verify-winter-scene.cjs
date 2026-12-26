@@ -10,6 +10,7 @@ const report = process.env.WINTER_REPORT_DIR || 'winter-visual-report';
 mkdirSync(report,{recursive:true});
 execFileSync(process.execPath,[require.resolve('./test/field.cjs')],{stdio:'inherit'});
 execFileSync(process.execPath,[require.resolve('./test/acting.cjs')],{stdio:'inherit'});
+execFileSync(process.execPath,[require.resolve('./test/locks.cjs')],{stdio:'inherit'});
 execFileSync(process.execPath,[require.resolve('./test/gait.cjs')],{stdio:'inherit'});
 execFileSync(process.execPath,[require.resolve('./test/cape.cjs')],{stdio:'inherit'});
 execFileSync(process.execPath,[require.resolve('./test/treads.cjs')],{stdio:'inherit'});
@@ -143,6 +144,26 @@ async function verify(browser, mode) {
       await el('hud').waitFor({state:'visible'});
     }
     if(software) {
+      // Opening a shared portrait link must not rotate the saved orbit or
+      // change where the player was standing, even without a WebGL context.
+      const direct=new URL(base);
+      direct.searchParams.set('view','portrait');
+      await page.goto(direct.href);
+      await ready();
+      await el('portraitBar').waitFor({state:'visible'});
+      await page.keyboard.press('4');
+      const selected=el('portraitBar').locator('[aria-pressed=true]');
+      assert.equal(await selected.getAttribute('data-mood'),'awe');
+      await page.waitForTimeout(840);
+      await snap('expression');
+      const here=await readSave(page,true);
+      assert.deepEqual([here.x,here.z,here.yaw],[home.x,home.z,home.yaw]);
+      await page.keyboard.press('Escape');
+      await el('portraitBar').waitFor({state:'hidden'});
+      console.log('Verified direct portrait entry, expression and saved orbit with software rendering.');
+      // Leave the portrait query behind before loading the encounter fixture.
+      await page.goto(base);
+      await ready();
       await reloadAt(page,1.1,33.1);
       await ready();
       assert.match(await el('interact').innerText(),/桃绒兔/);
