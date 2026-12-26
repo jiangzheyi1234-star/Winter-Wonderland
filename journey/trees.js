@@ -160,38 +160,102 @@
     snow.ell(0,top+.059,0,.089,.218,.103,'#e4f0ff',6,3);
   }
 
-  // Beyond the town each branch uses a small fan with the same vertex
-  // lighting and staggered tips, rather than a stack of concentric cones.
+  // Narrow drooping sprays with forked lower edges. At valley distances
+  // the same folded branch reads from both sides and in the lake reflection.
   function spruce(g,r){
-    const snow=material(g,'snow'),pine=material(g,'pine');
-    const h=.88+r()*.22,w=.84+r()*.24,phase=TAU*r();
-    const wood=material(g,'wood');
-    wood.tube(0,-.54,0,.26,.057,7.59*h+.6,bark,6,0,false);
-    const n=26;
+    const snow=material(g,'snow'),pine=material(g,'pine'),wood=material(g,'wood');
+    const shore=g.x>18&&g.x<77&&g.z<0&&g.z>-83;
+    const garden=Math.abs(g.x)<28&&g.z<-48&&g.z>-81;
+    const detail=(shore||garden)&&g.s>.61;
+    const height=.9+r()*.2,width=.79+r()*.35,phase=TAU*r();
+    const H=height*7.73,lean=.147+.29*r(),n=detail?54:31;
+    const stem=y=>rotate(lean*(y/H)**2,y,phase);
+    wood.beam([0,-.56,0],stem(H*.45),.203,.101,'#554946',6,false);
+    wood.beam(stem(H*.45),stem(H),.105,.019,'#504848',5,false);
+    const deep=[15,36,44],umber=[23,54,61],blue=[43,78,84],green=[58,93,88];
+    const frost=[152,181,205],shade=[101,138,165],sky=[202,223,235],white=[245,249,250];
+    const emit=(m,p,q,v,a,b,c)=>m.sink.add(p,q,v,a,b,c,m.kind);
     for(let i=0;i<n;i++){
-      const a=phase+2.4*i+.31*r(),t=i/n,f=t*(.742+.258*t);
-      const rad=w*(2.57-2.15*f**1.38)*(.78+r()*.42);
-      const y=h*(2.19+5.1*f)+r()*.54-.23;
-      const d=.22+rad*(.32+.14*r()),width=.44+.24*r();
-      const vert=(u,v,h)=>snow.p(...rotate(rad*u,y-d*(u+h),a+width*v));
-      const P=vert(.034,0,-.28),M=vert(.64,0,-.37);
-      const A=vert(.67,-1,.16),B=vert(.67,1,.14);
-      const T=vert(.96,-.21,-.05),V=vert(.94,.25,-.03);
-      const inner=[87,136,178],edge=[136,174,212],top=[227,239,255];
-      snow.sink.add(P,M,A,inner,top,edge,snow.kind);snow.sink.add(M,A,T,top,edge,edge,snow.kind);
-      snow.sink.add(P,M,B,inner,top,edge,snow.kind);snow.sink.add(M,B,V,top,edge,edge,snow.kind);
-      snow.sink.add(M,T,V,top,edge,edge,snow.kind);
-      const leaf=(X,Y,Z)=>pine.sink.add(X,Y,Z,[8,40,61],[26,86,94],[30,105,111],pine.kind);
-      const low=vert(.56,0,.34);
+      const f=i/n,t=.933*f+.067*f*f,y=H*(.243+.764*t)+(r()-.5)*.416;
+      const a=phase+2.4*i+.5*r(),root=stem(y);
+      const span=width*(.242+1.966*(1-t)**.665)*(.74+.522*r());
+      const drop=(.272+.365*r())*span+.054,up=(.027+.122*r())*span;
+      const w=((detail?.206:.284)+.152*r())*span+.074,sag=(detail?.166:.212)*span+.057;
+      const curl=(r()-.5)*.52,dx=cos(a),dz=sin(a);
+      const at=(u,v,b)=>{
+        const x=u*span,z=(v+curl*u*u)*w;
+        return g.p(root[0]+dx*x-dz*z,y-drop*u*(1.463-.463*u)+up*u**4+sag*b,root[2]+dz*x+dx*z);
+      };
+      const mount=at(0,0,.1),ridge=at(.478,0,.53+.28*r());
+      const toe=at(.869,r()*.21-.094,.048),tip=at(1.076,0,-.39);
+      const belly=at(.451,0,-.625),end=detail?at(.756,0,.418):null;
+      if(!detail)emit(pine,mount,tip,belly,deep,blue,umber);
+      const pineTint=r()<.65?blue:green;
       for(const s of [-1,1]){
-        const side=s<0?A:B,end=s<0?T:V;
-        const spur=vert(.87+.12*r(),.87*s,.17+.19*r());
-        leaf(P,side,low);leaf(side,end,spur);
-        leaf(low,end,vert(.99,.52*s,.33+.29*r()));
+        const side=s*(.789+.339*r());
+        const shoulder=at(.392+.118*r(),side,-.099);
+        const elbow=detail?at(.721+.132*r(),side*.728,-.153):null;
+        const fork=at(.623+.24*r(),side*1.332,-.626-.358*r());
+        const low=at(.82+.206*r(),side*.883,-.545-.838*r());
+        if(!detail){
+          emit(snow,mount,shoulder,ridge,shade,frost,sky);
+          emit(snow,shoulder,ridge,toe,frost,sky,white);
+          emit(pine,mount,shoulder,fork,deep,umber,green);
+          emit(pine,shoulder,toe,low,deep,blue,green);
+          emit(pine,shoulder,belly,tip,umber,deep,green);
+          continue;
+        }
+        emit(snow,mount,ridge,shoulder,shade,sky,frost);
+        emit(snow,shoulder,ridge,elbow,frost,sky,frost);
+        emit(pine,mount,shoulder,belly,deep,umber,deep);
+        emit(pine,elbow,toe,tip,deep,pineTint,green);
+        emit(snow,elbow,ridge,end,frost,sky,white);
+        emit(snow,elbow,end,toe,frost,white,sky);
+        emit(pine,belly,shoulder,elbow,deep,umber,blue);
+        emit(pine,shoulder,elbow,fork,deep,umber,pineTint);
+        emit(pine,elbow,belly,low,blue,deep,pineTint);
+        emit(pine,belly,tip,elbow,deep,pineTint,blue);
+        // Split the silhouette into alternating short and long needles.
+        // The occasional lateral branch carries its own half-melted clump.
+        const knuckle=at(.589,side*.697,.263);
+        for(let j=0;j<5;j++){
+          const u=.198+j*.132;
+          const W=side*(.419+.64*sin(PI*u));
+          const fan=at(u,.658*W,-.11),joint=at(u+.074,.845*W,-.12);
+          const tail=at(u+.131+.126*r(),W*(1.048+.334*r()),-.627-r()*.84);
+          emit(pine,fan,joint,tail,deep,umber,pineTint);
+          const base=at(u+.167,W*.733,-.328);
+          emit(pine,joint,tail,base,blue,green,deep);
+          const barb=at(u+.22+.115*r(),W*1.25,-.792-.897*r());
+          emit(pine,base,joint,barb,deep,blue,green);
+          if(j===1||j===3){
+            const tuft=at(u+.092,W*.897,.289+.254*r());
+            const pad=at(u+.201,W*1.328,-.14);
+            emit(snow,fan,tuft,pad,shade,white,frost);
+            emit(snow,tuft,knuckle,pad,sky,frost,sky);
+          }
+        }
+        const split=at(1.065,s*.269,-.678);
+        emit(pine,elbow,toe,split,umber,deep,pineTint);
+        emit(pine,elbow,belly,at(.894,s*.561,-1.032),deep,blue,green);
       }
-      leaf(T,V,vert(1.06,0,.16));
     }
-    snow.ell(0,7.08*h,0,.208,.58*h,.208,'#dae9ff',6,3);
+    // The top leader flares into slender new shoots with small snow caps.
+    const crown=stem(H),count=detail?9:5;
+    for(let i=0;i<count;i++){
+      const v=i/count,a=phase+2.4*i;
+      const l=(.458-.412*v)*width;
+      const end=add(crown,rotate(l,-.519+.619*v,a));
+      const A=add(crown,rotate(0,-.59+.79*v,a));
+      const B=add(crown,rotate(l*.62,-.393+.594*v,a));
+      for(const s of [-1,1]){
+        const side=add(crown,rotate(l*.619,-.633+.645*v,a+.625*s));
+        snow.tri(A,side,B,'#bbcddd');
+        snow.tri(end,side,B,'#e3edf2');
+        pine.tri(A,side,end,'#314f56');
+        pine.tri(end,side,add(end,rotate(.046,-.125,a)),s>0?'#224449':'#476b69');
+      }
+    }
   }
   // Winter trees are open through the centre. The horizontal limbs have their
   // own thin strip of frost, and tapered bifurcations keep the silhouette airy.
@@ -200,19 +264,21 @@
     const edge=(point,d)=>add(point,rotate(d,0,a));
     const l=edge(p,w),b=edge(p,-w),e=raise(p,-w);
     const m=edge(q,v),c=edge(q,-v),h=raise(q,-v);
-    const frost=q[1]-p[1]>Math.hypot(q[0]-p[0],q[2]-p[2])?'#9089ae':'#d4defb';
+    const frost=q[1]-p[1]>Math.hypot(q[0]-p[0],q[2]-p[2])?color:'#cfdeea';
     if(v){
       material(g,'snow').quad(l,b,c,m,frost);g.quad(l,m,h,e,color);g.quad(b,c,h,e,color);
     }else{
-      g.tri(l,b,q,frost);g.tri(l,q,e,color);g.tri(b,q,e,color);
+      g.tri(l,b,q,frost);
+      g.tri(l,q,e,color);
+      if(w>.02)g.tri(b,q,e,color);
     }
   }
   // Birch and juniper tips carry a narrow mantle, not a solid clump.
   // The last two boughs fork repeatedly and stay visible through the snow.
-  function tuft(g,p,q,palette,r,close){
+  function tuft(g,p,q,palette,r,close,scale=1){
     const snow=material(g,'snow'),mid=mix(p,q,.5);
     const a=Math.atan2(q[2]-p[2],q[0]-p[0]);
-    const width=.13+.068*r(),length=close?.8:.68;
+    const width=(.13+.068*r())*scale,length=close?.8:.68;
     const profile=(t,u,h)=>add(mix(mid,q,2*length*(t-.5)),rotate(width*u,width*h,a+PI/2));
     const [low,rim,white]=palette;
     const root=profile(.01,0,.09),tip=profile(.95,0,0);
@@ -245,97 +311,97 @@
   const palette={
     green:['#2f6679','#76a9ba','#a9ced6'],
     autumn:['#8f3a5b','#fa764f','#ffbf65'],
-    snow:['#668ab3','#afc6f6','#e2f3ff']
+    snow:['#7694af','#b8cbde','#ecf1f4']
   };
-  // Small winter cherry sprays. Dark twigs are visible through the gaps,
-  // with individual five-petal flowers facing out around each split.
-  function cherry(g,r){
-    const close=Math.abs(g.x)<23&&g.z>39;
-    const wood=material(g,'wood'),frost=material(g,'snow');
-    const bark='#683951',branch='#85485d',snow='#ebedff';
-    const tones=[[[110,55,108],[168,81,148],[221,147,192]],
-      [[127,62,125],[214,126,172],[255,195,209]],
-      [[134,66,113],[194,104,150],[254,165,181]],
-      [[163,92,140],[246,150,175],[255,228,229]]];
-    const wash=(a,b,c,p,q,t)=>g.sink.add(g.p(...a),g.p(...b),g.p(...c),p,q,t,14);
-    const h=3.35,phase=TAU*r();
-    trunk(wood,.31,1.64,bark);
-    const junction=[-.09,1.59,.08],bend=[.23,2.76,0],peak=[-.19,4.38,.18];
-    wood.beam([0,1.34,0],bend,.223,.148,bark,8,false);
-    wood.beam(bend,peak,.16,.056,branch,7,false);
-    function flower(P,a,t,size,p,full){
-      const u=cos(a),v=sin(a),s=sin(t),c=cos(t);
-      const at=(w,b,d)=>[P[0]+size*(w*u+(d*c-b*s)*v),P[1]+size*(c*b+s*d),P[2]+size*((d*c-b*s)*u-w*v)];
-      const offset=TAU*r();
-      for(let j=0;j<5;j++){
-        const th=j*TAU/5+offset,x=cos(th),y=sin(th),H=.94+.17*r();
-        const q=at(x*H,y*H,.37),m=at(.65*x-.35*y,.65*y+.35*x,.16),l=at(.65*x+.35*y,.65*y-.35*x,.16);
-        if(full){
-          const tip=at(.8*x-.18*y,.8*y+.18*x,.38);
-          wash(P,l,q,p[0],p[1],p[2]);wash(P,q,tip,p[0],p[2],p[2]);wash(P,tip,m,p[0],p[2],p[1]);
-          wash(P,m,at(.53*x-.53*y,.53*y+.53*x,.28),p[0],p[1],p[1]);
-        }else wash(P,l,m,p[0],p[1],p[2]);
-      }
-      if(full)g.tri(at(-.19,-.15,.17),at(.18,-.1,.17),at(.02,.22,.17),'!ffe288');
-    }
-    function spray(tip,a,size){
-      // Narrow, overlapping umbels instead of a closed mass of foliage.
-      const n=close?6:3;
-      for(let i=0;i<n;i++){
-        const dir=a+i*2.39+.33*r(),radius=size*(.33+.36*r());
-        const side=add(tip,rotate(radius,size*(.43*r()-.14),dir));
-        limb(wood,tip,side,.029*size,0,branch);
-        const p=tones[(r()*3)|0],w=size*(.28+.21*r());
-        const q=raise(side,.034),crest=raise(q,.38*w);
-        const run=close?10:6,ring=[];
-        for(let k=0;k<run;k++){
-          const v=dir+TAU*k/run;
-          ring.push(add(q,rotate(w*(k%2?.68:1.08),(.4*r()-.35)*w,v)));
-        }
-        for(let k=0;k<run;k++){
-          const l=ring[k],b=ring[(k+1)%run];
-          wash(side,b,l,p[0],p[1],p[0]);
-          wash(crest,l,b,p[2],p[1],p[1]);
-          if(close&&k%3===0){
-            const mid=mix(crest,l,.63);
-            frost.tri(raise(crest,.016),raise(mid,.018),raise(mix(crest,b,.77),.014),snow);
-          }
-        }
-        if(!close)continue;
-        const count=5;
-        for(let k=0;k<count;k++){
-          const angle=dir+k*TAU/count;
-          const center=add(side,rotate(w*(.7+.36*r()),w*(-.1+.36*r()),angle));
-          const phi=(r()-.5)*1.82;
-          flower(center,PI*.5-angle,phi,w*(.35+.36*r()),tones[(r()*4)|0],true);
-          const outer=add(center,rotate(w*.23,-w*.085,angle));
-          limb(wood,q,center,.012,0,branch);
-          flower(outer,PI*.5-angle,-.5+r(),w*(.23+.31*r()),tones[3],false);
-        }
-        if(i===2||i===4){
-          const drop=raise(side,-.23-.16*cos(a*3+i)),jewel='!fff2b3';
-          wood.beam(side,drop,.008,.007,'#edbe90',4,false);
-          g.ell(...drop,.032,.057,.032,jewel,5,3);
-          g.glow(...drop,'#ffa463',.31);
-          g.sink.lights.at(-1).twinkle=true;
-        }
-        if(i%2===0)frost.ell(...raise(crest,.008),.55*w,.16*w,.47*w,snow,7,3);
+  // Mountain ash in winter. Trace each twig back to its parent's axis so
+  // the gaps between the fans stay open when seen against the snow.
+  function rowan(g,r,fruit){
+    const close=Math.abs(g.x)<24&&Math.abs(g.z)<56||byLake(g);
+    const wood=material(g,'wood'),dark='#51474a',twig='#5e5150';
+    const phase=TAU*r(),height=.91+.18*r(),radius=.96+.312*r();
+    const knee=[0,1.19,0];
+    const bend=add(knee,rotate(.36,height*1.038,phase));
+    const elbow=add(bend,rotate(.504,height*1.089,phase+2.42));
+    const top=add(elbow,rotate(.496,height*.86,phase-.15));
+    trunk(wood,.193,1.24,dark);
+    wood.beam(knee,bend,.136,.107,dark,6,false);
+    wood.beam(bend,elbow,.11,.071,dark,5,false);
+    wood.beam(elbow,top,.083,.038,twig,5,false);
+    function bunch(v,a){
+      const p=add(v,rotate(.047,-.065,a));
+      limb(wood,v,p,.009,.005,twig);
+      for(let j=0;j<3;j++){
+        const q=add(p,rotate(.041,.032*r()-.054,a+j*2.1));
+        const size=.031+.013*r();
+        if(close)limb(wood,p,q,.006,0,twig);
+        wood.ell(...q,size,size*1.06,size,j?'#993833':'#b84c31',4,close?3:2);
       }
     }
-    for(let i=0;i<7;i++){
-      const a=phase+i*2.4,d=(2.22+.55*r())*(1-.061*i),y=h-.47+i*.28+r()*.34;
-      const start=i<2?junction:i<5?bend:mix(bend,peak,.65);
-      const mid=rotate(.52*d,y-.59,a),end=rotate(d,y,a-.2),fork=rotate(.87*d,y+.52,a+.35);
-      limb(wood,start,mid,.147-i*.011,.097-i*.009,bark);
-      limb(wood,mid,end,.086,.024,bark);
-      limb(wood,mid,fork,.06,.018,branch);
-      const sprig=add(mix(mid,end,.54),rotate(.72,.62,a-.78));
-      limb(wood,mix(mid,end,.54),sprig,.042,0,branch);
-      spray(end,a-.16,1.01);spray(fork,a+.27,.94);
-      if(close)spray(sprig,a,.68);
+    function fan(p,angle,length){
+      const q=add(p,rotate(length*(.28+.47*r()),length*(.39+.49*r()),angle));
+      const twist=add(mix(p,q,.53),rotate(.065*r(),0,angle+1.57));
+      if(close){
+        limb(wood,p,twist,.029,.019,twig);
+        limb(wood,twist,q,.019,0,twig);
+      }else limb(wood,p,q,.023,0,twig);
+      for(let j=0;j<(close?4:2);j++){
+        const a=angle+(j%2?1:-1)*(.57+r()*1.45),l=length*(.24+.32*r());
+        const start=close
+          ?(j<2?mix(p,twist,.31+.68*r()):mix(twist,q,.67*r()))
+          :mix(p,q,.23+j*.16+.15*r());
+        const tip=add(start,rotate(l*.57,l*(.51+.54*r()),a));
+        limb(wood,start,tip,.01+.008*r(),0,twig);
+        if(close&&j%2){
+          const bud=add(tip,rotate(.126*r(),.12+.113*r(),a+1.95));
+          limb(wood,mix(start,tip,.51),bud,.01,0,twig);
+        }
+        if(!fruit||r()>.21)continue;
+        const mid=add(tip,rotate(.087,-.04,a)),end=add(tip,rotate(.187,-.097,a));
+        const color=r()<.55?'#95583d':'#b57749';
+        for(const s of [-1,1]){
+          const side=add(mid,rotate(s*.057,.028,a+PI*.5));
+          wood.tri(tip,side,mid,color);
+          wood.tri(mid,side,end,color);
+        }
+      }
+      if(fruit&&r()<(close?.29:.121))bunch(close?mix(twist,q,.46):mix(p,q,.73),angle+.57);
     }
-    spray(peak,0,.95);
+    const n=close?10:7;
+    for(let i=0;i<n;i++){
+      const f=i/n,a=phase+i*2.4+.44*r();
+      const origin=f<.5?mix(knee,bend,2*f+.083):mix(bend,elbow,2*f-.93);
+      const span=radius*(1-.384*f)*(1.79+.82*r()),h=height*(.75+f*.58+r()*.67);
+      const joint=add(origin,rotate(.47*span,h*(.36+.26*r()),a));
+      const tip=add(joint,rotate(.43*span,h*(.41+.31*r()),a-.28));
+      const fork=add(joint,rotate(.357*span,h*(.4+.46*r()),a+.58));
+      const w=.103-.049*f;
+      limb(wood,origin,joint,w,w*.667,dark);
+      limb(wood,joint,tip,w*.669,.027,twig);
+      limb(wood,joint,fork,w*.512,.022,twig);
+      fan(tip,a-.31,.78+.51*r());fan(fork,a+.53,.702+.454*r());
+      if(joint[1]-origin[1]<.91)tuft(g,origin,joint,palette.snow,r,false,.68);
+      if(close){
+        if(tip[1]-joint[1]<.88)tuft(g,joint,tip,palette.snow,r,false,.53);
+        if(fork[1]-joint[1]<.81)tuft(g,joint,fork,palette.snow,r,false,.42);
+      }
+      for(let j=0;j<(close?4:2);j++){
+        const b=a+(j%2?-1:1)*(.33+.98*r());
+        const p=j===0?mix(origin,joint,.66):mix(joint,j%2?tip:fork,.127+.69*r());
+        const m=add(p,rotate(.384+.197*r(),.19+.478*r(),b));
+        limb(wood,p,m,.033,.019,twig);
+        fan(m,b,.48+.49*r());
+      }
+    }
+    for(let j=0;j<4;j++){
+      const a=phase+j*2.4;
+      const p=mix(elbow,top,.43+j*.19);
+      const q=add(p,rotate(.328+.34*r(),.25+.56*r(),a));
+      limb(wood,p,q,.036,.021,twig);
+      fan(q,a,.83);
+    }
+    fan(top,phase,1.15);
   }
+  const byLake=g=>g.x>19&&g.x<66&&g.z<0&&g.z>-49;
   function crown(g,type,r){
     const p=palette[type]||palette.snow;
     const wood=material(g,'wood');
@@ -368,7 +434,7 @@
     if(type==='hero')heroFir(g,r,true);
     else if(type==='fir'&&g.s>.5&&Math.abs(g.x)<24&&g.z>-9&&g.z<42)heroFir(g,r,false);
     else if(type==='fir')spruce(g,r);
-    else if(type==='rose')cherry(g,r);
+    else if(type==='rose'||type==='snow'&&byLake(g))rowan(g,r,type==='rose');
     else crown(g,type,r);
   };
 

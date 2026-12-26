@@ -24,13 +24,13 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
   // A single directional atlas covers the entire valley. Its projection is
   // shared by the light camera, the receiving surfaces and the snow bake.
   const lightProjection=`
-    vec3 moonSpace(vec3 p) {
-      return vec3((p.xz+vec2(-.59,.83)*p.y)/149.,.5-p.y/90.);
+    vec3 sunSpace(vec3 p) {
+      return vec3((p.xz+vec2(-1.132,2.602)*p.y)/149.,.5-p.y/90.);
     }`;
   const depthPass=shaderProgram(`#version 300 es
     layout(location=0) in vec3 position;
     ${lightProjection}
-    void main(){gl_Position=vec4(moonSpace(position),1.);}`,
+    void main(){gl_Position=vec4(sunSpace(position),1.);}`,
     `#version 300 es
     precision mediump float;
     void main(){}`);
@@ -39,7 +39,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     uniform vec3 center;
     void main(){
       vec3 p=position-center;
-      gl_Position=vec4((p.xz+vec2(-.59,.83)*p.y)/10.,-p.y/32.,1.);
+      gl_Position=vec4((p.xz+vec2(-1.132,2.602)*p.y)/10.,-p.y/32.,1.);
     }`,`#version 300 es
     precision mediump float;
     void main(){}`);
@@ -64,7 +64,9 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       gl_Position=vec4(p.xy*projection.xy,p.z*projection.z+projection.w,p.z);
       float key=abs(dot(surface.xyz/127.,vec3(.43,.72,-.54)));
       vec3 base=surface.w==16.?vec3(1.,.81,.74):tint/255.;
-      light=base*(surface.w==13.?1.22:.54+.37*key);
+      light=base*(surface.w==13.?1.:.74+.24*key);
+      if(surface.w==15.)light=mix(light,vec3(.74,.80,.87),.38);
+      light=mix(light,vec3(.74,.80,.84),.5*smoothstep(9.,103.,p.z));
     }`,`#version 300 es
     precision highp float;
     in vec3 light;
@@ -107,162 +109,92 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     uniform sampler2D facePaint;
     out vec4 result;
     ${lightProjection}
+    // The diffuse sun and the blue sky are the only two outdoor sources.
+    // Taps in two circles soften the penumbra at the edges of the drifts.
     float visibility(vec3 n,float facing){
-      vec3 p=moonSpace(pos+n*.063)*.5+.5;
-      p.z-=.00027+.00058*(1.-facing);
-      vec2 halfPixel=vec2(.61)/vec2(textureSize(atlas,0));
-      vec3 a=vec3(halfPixel,0.),b=vec3(halfPixel.x,-halfPixel.y,0.);
-      return .25*(texture(atlas,p-a)+texture(atlas,p+a)+texture(atlas,p-b)+texture(atlas,p+b));
-    }
-    float lightAt(vec3 delta,vec3 n,float falloff){
-      float w=dot(delta,delta);
-      float l=dot(delta,n)*inversesqrt(.0001+w);
-      float fade=max(0.,1.-falloff*w);
-      return fade*fade*(.21+.79*max(0.,l));
+      vec3 p=sunSpace(pos+n*.062)*.5+.5;
+      if(max(abs(p.x-.5),abs(p.y-.5))>.491)return 1.;
+      p.z-=.00024+.00023*(1.-facing);
+      vec2 stepSize=1./vec2(textureSize(atlas,0));
+      vec2 v=vec2(.8,.39);
+      float a=2.*texture(atlas,p);
+      for(int i=0;i<8;i++){
+        a+=texture(atlas,p+vec3(v*stepSize*(i<4?.86:1.81),0.));
+        v=mat2(-.61,.7924,-.7924,-.61)*v;
+      }
+      return a*.1;
     }
     float hash(vec2 p){
       vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
       q+=dot(q,q.yzx+33.33);
       return fract((q.x+q.y)*q.z);
     }
-    // The frost is fixed in world space. Each octave is filtered separately
-    // so the shallow drifts don't crawl when the camera moves.
-    float noiseAt(vec2 p) {
-      return texture(grain,p*(1./256.)).r;
+    float noiseAt(vec2 p){return texture(grain,p/256.).r;}
+    vec3 hue(vec3 c,float sat){
+      return mix(vec3(dot(c,vec3(.254,.65,.096))),c,sat);
     }
-    float polish(vec3 lamp,vec3 dir,float roughness) {
-      float dist2=dot(lamp,lamp);
-      vec3 source=lamp*inversesqrt(dist2+.001);
-      float l=clamp(1.-dist2*.0105,0.,1.);
-      float y=max(0.,dot(dir,source));
-      return (pow(y,roughness)+.145*pow(y,6.))*l*l;
+    // Watercolour broken into three sizes of strokes on the mountainsides.
+    vec3 mountains(vec3 c,vec3 n,float d,float facing){
+      float a=atan(pos.x,-pos.z);
+      vec2 st=vec2(a*244.+.36*pos.y+1.87*sin(.19*pos.y+28.*a),pos.y+1.9*cos(a*39.));
+      float scarp=noiseAt(st*vec2(.27,.084));
+      float seams=noiseAt(st*vec2(.81,.35));
+      float scree=noiseAt(st*vec2(1.4,2.86));
+      float s=.51*scarp+.25*seams+.24*scree;
+      float tip=smoothstep(21.,72.,pos.y);
+      float k=smoothstep(.71,.845,.395*abs(n.y)+.74*s+.21*tip+.17*c.b);
+      vec3 slate=vec3(.41,.54,.66)+.17*(s-.45)+.16*(c-.58);
+      vec3 snow=mix(vec3(.715,.793,.884),vec3(.992,.893,.832),smoothstep(.06,.41,facing+.25*(scarp-.52)));
+      vec3 ink=mix(slate,snow+.062*(s-.55),k);
+      float mist=.27+.34*smoothstep(148.,371.,d)+.22*(1.-smoothstep(4.,44.,pos.y));
+      return mix(ink,mix(vec3(.818,.866,.906),vec3(.985,.845,.784),.41*smoothstep(175.,350.,d)),mist);
     }
-    float lampSpecular(vec3 p,vec3 dir,float rough){
-      if (p.z>2. && p.z<42. && abs(p.x)<17.) {
-        return polish(vec3(4.84,3.38,31.36)-p,dir,rough)
-          +polish(vec3(-4.76,3.38,32.2)-p,dir,rough)
-          +polish(vec3(4.31,3.38,21.)-p,dir,rough)
-          +polish(vec3(-7.55,2.34,18.6)-p,dir,rough*.42)*1.25
-          +polish(vec3(-4.72,3.38,10.8)-p,dir,rough)
-          +polish(vec3(4.3,3.38,8.)-p,dir,rough);
-      }
-      if (p.z> -41. && p.z<3.) {
-        vec3 a=vec3(3.55,2.84,2.-12.*round((2.-p.z)/12.));
-        return polish(a-p,dir,rough)+polish(vec3(-a.x,a.y,a.z)-p,dir,rough);
-      }
-      if(p.z< -45. && p.z> -88. && abs(p.x)<13.){
-        vec3 a=vec3(5.47,3.76,-52.7+round((p.z+52.7)/6.95)*6.95);
-        return polish(a-p,dir,rough)+polish(vec3(-a.x,a.y,a.z)-p,dir,rough);
-      }
-      return 0.;
+    vec3 snowPaint(vec3 n,vec3 c,float d,float sun,int mat){
+      vec2 st=pos.xz+pos.y*vec2(.46,.3);
+      float body=noiseAt(st*vec2(.44,.62));
+      float drift=noiseAt(st*vec2(1.64,3.18)+body*.38);
+      float powder=noiseAt(st*vec2(16.9,21.3));
+      float fleck=noiseAt(st*vec2(75.,87.));
+      float air=.83+.17*clamp(n.y,0.,1.);
+      float brush=.027*(body-.49)+.023*(drift-.5)+.025*(powder-.5)+.029*(fleck-.5);
+      float warm=clamp(sun+.06*(body-.6),0.,1.);
+      vec3 cloud=mix(vec3(.478,.584,.739),vec3(.686,.755,.868),body*.67);
+      vec3 colour=mix(cloud*air,vec3(1.051,.919,.812),warm*.956);
+      vec3 density=mix(vec3(.914,.925,.94),c,.787);
+      if(mat==10)density=mix(density,vec3(.659,.654,.66),.33);
+      vec3 r=colour*density*1.052;
+      // A break in the thinning cloud places the mooring in a pool of
+      // cool open shade, with occasional warm swathes of sun on the bank.
+      float shelter=(1.-smoothstep(7.,25.,length((pos.xz-vec2(34.,-1.))*vec2(.86,1.33))));
+      float reach=pos.x*.22+pos.z*.16+.52*body;
+      float ridgeShadow=.5+.33*cos(reach+.37*sin(pos.z*.74))+.17*sin(pos.x*1.25+.82*pos.z);
+      float overcast=shelter*(.43+.5*smoothstep(.26,.51,ridgeShadow));
+      r=mix(r,density*(vec3(.58,.699,.858)+.067*body),overcast);
+      r=mix(r,r*vec3(1.005,.983,.979),smoothstep(37.,54.,d));
+      float band=.176*min(1.,max(0.,1.-.189*abs(pos.y)))*smoothstep(.68,.78,drift*.56+body*.44);
+      r+=vec3(.081,.061,.043)*band;
+      r+=brush*(1.-smoothstep(8.,52.,d));
+      return r;
     }
-    // Coarse changes in slope, pressed snow and sparse facets break up
-    // the reflection of a nearby lantern along the cobbled lane.
-    vec3 frostDetail(vec3 c,vec3 n,vec3 v,float d,float lit,int materialId){
-      vec2 xy=pos.xz+pos.y*vec2(.68,.41);
-      vec2 st=mat2(.86,.51,-.51,.86)*xy;
-      float road=materialId==10?1.:0.;
-      float macro=noiseAt(st*vec2(.94,1.44));
-      float mid=noiseAt(st*vec2(5.2,8.7)+macro*.76);
-      float etch=noiseAt(st*vec2(21.36,29.6)+mid*1.47);
-      float sand=noiseAt(xy*127.);
-      float salt=mid*.35+etch*.29+macro*.36;
-      vec2 ripple=vec2(etch+.68*mid-.84,mid+.68*sand-.84);
-      vec3 bump=normalize(n+vec3(ripple.x,.0,ripple.y)*mix(.181,.31,road));
-      vec3 R=reflect(-v,bump);
-      float softness=1.-smoothstep(8.,32.,d);
-      float facets=(sand-.5)*.091+(etch-.5)*.067+.045*(mid-.5);
-      float brushed=dot(bump,vec3(.462,.0,-.621));
-      float grade=facets*.83+brushed*.282;
-      c+=vec3(.87,.95,1.)*grade*softness;
-      float powder=smoothstep(.555,.746,salt+.39*(c.b-.62));
-      float wet=.076+road*(.18+.76*smoothstep(.264,.598,salt));
-      if(materialId==10){
-        c*=vec3(.746,.804,.887)+powder*.137;
-        c+=vec3(.111,.102,.111)*powder;
-        float f=1.-smoothstep(.012,.021,pos.y);
-        c*=1.-f*.16;
-        c+=vec3(.061,.098,.16)*wet*smoothstep(.12,.65,R.y);
-      }else{
-        c+=vec3(.035,.036,.041)*(powder-.29)*lit;
-        c+=vec3(.06,.092,.142)*smoothstep(.46,.95,1.-dot(n,v))*lit;
-      }
-      float moon=max(0.,dot(R,vec3(.412,.7,-.581)));
-      c+=vec3(.18,.28,.378)*pow(moon,24.)*(.18+wet)*lit;
-      if(d<24.&&n.y>.34){
-        float spec=lampSpecular(pos,R,materialId==10?35.:10.);
-        c+=vec3(.85,.49,.158)*spec*(.265+.49*wet)*(.26+.74*softness);
-        // Irregular subpixel facets. Glints change with the viewing angle.
-        float spark=smoothstep(.68,.922,sand)*smoothstep(.45,.82,etch);
-        float orient=sin(132.*macro+37.*mid+11.*dot(v,vec3(.712,.573,.436)));
-        c+=vec3(.76,.931,1.)*spark*smoothstep(.54,.998,orient)*softness;
-      }
-      return c;
-    }
-    // Inclusions on two refracted planes under the ice. Their small
-    // offset makes the lines slide past each other at grazing angles.
-    float fissure(vec2 uv){
-      float chip=noiseAt(uv*1.63);
-      vec2 p=uv+.072*vec2(chip,noiseAt(uv*2.79+6.));
-      float f=noiseAt(p*.82)+.15*noiseAt(p*2.)+.051*noiseAt(uv*9.);
-      float width=clamp(.52*fwidth(f),.0015,.045);
-      return (1.-smoothstep(.002,.008+width,abs(f-.592)))*min(1.,.007/width);
-    }
-    vec3 marble(vec3 c,vec3 v,vec3 n,float d){
-      vec2 p=vec2(pos.x+pos.z,pos.y)+pos.xz*.082;
-      vec2 a=p*vec2(.77,1.2);
-      float u=noiseAt(a*1.61);
-      float t=noiseAt(a*vec2(4.,1.01)+u*.73);
-      float v0=noiseAt(a*vec2(9.,3.6)+1.54*t);
-      float line=abs(.57*u+.27*t+.16*v0-.51);
-      float vein=(1.-smoothstep(.002,.022,line))*.067;
-      float glint=noiseAt(a*vec2(45.2,7.1));
-      float base=.14*(u-.46)+.092*(v0-.5)+vein+.072*(glint-.5);
-      vec3 R=reflect(-v,n);
-      float band=smoothstep(.173,.843,dot(R,vec3(-.4,.69,-.6))+.27*(t-.5));
-      return c+vec3(.59,.92,1.)*(base+.072*band)*(1.-smoothstep(10.,43.,d));
-    }
-    // Successive planes inside the ice displace the same veins by
-    // different amounts. The inner pattern lags as the camera orbits.
-    vec3 crystal(vec3 c,vec3 n,vec3 v,float d,float edge,float ice){
-      vec3 p=pos-.48*refract(-v,n,.764);
-      float x=p.x+.73*p.z;
-      float u=x*.93-p.y*.39;
-      float a=sin(u*1.87+.36*sin(p.y*2.+p.z)+.4*v.y);
-      float b=cos(2.87*x+p.y*.82-.42*a);
-      float l=.5+.24*a+.21*b;
-      float foil=1.-smoothstep(.021,.095,abs(a*.76-b*.46+.16));
-      float gleam=.5+.5*sin(p.y*.754-x*1.47+v.x+sin(p.z*.7));
-      vec3 cool=mix(vec3(.244,.14,.63),vec3(.021,.69,.963),smoothstep(.14,.76,l));
-      float column=smoothstep(.44,.99,.5+.5*cos(x*6.28-.42*p.y+.27*a));
-      vec3 light=cool*(.063+.142*gleam+.062*column);
-      light+=vec3(.27,.83,1.)*(foil*.128+edge*edge*.28);
-      float bottom=1.-smoothstep(.16,3.,pos.y);
-      light+=vec3(.015,.25,.33)*bottom*(.37+.63*l);
-      float crest=smoothstep(5.,18.,pos.y);
-      light+=vec3(.046,.27,.56)*crest*(.29+.35*gleam);
-      return c*(1.-ice*.085)+light*ice*(1.-.58*smoothstep(28.,126.,d));
-    }
-    vec3 water(vec3 c,vec3 v,float edge){
-      vec2 t=pos.xz;
-      float h=sin(7.*t.y+1.4*time+2.*sin(t.x*.9))*.24+sin(13.*t.y-.72*time+4.*sin(t.x*.4))*.16;
-      float glints=smoothstep(.21,.392,h);
-      float dist=distance(eye,pos);
-      if(dist<34.){
-        vec2 below=t-.29*refract(-v,vec3(0.,1.,0.),.766).xz;
-        float cloud=noiseAt(t*.844)+.43*noiseAt(t*2.92);
-        vec2 brushed=mat2(.93,.37,-.37,.93)*t;
-        float scuff=noiseAt(vec2(.78,24.71)*brushed+.3*cloud);
-        float linen=noiseAt(t*37.);
-        float strata=fissure(below*.71)+.53*fissure(.32*t+.06*cloud+12.82);
-        c=c*vec3(.53,.63,.805)+vec3(.05,.18,.25)*(.69*cloud-.32);
-        c+=vec3(.56,.884,.97)*(strata*(.18+.27*cloud)+.057*(linen-.5)+.064*(scuff-.5))*(1.-smoothstep(11.,34.,dist));
-      }
-      float beam=1.-smoothstep(.02,.22,abs(v.x+.20+h*.4));
-      float reflection=(1.-smoothstep(.1,3.2,abs(abs(t.x)-4.1+h)))*(.5+.5*sin((t.y+1.)*.52));
-      c=mix(c,vec3(.21,.54,.82),.4*edge)+vec3(.38,.47,.59)*beam*glints;
-      c+=vec3(.73,.39,.14)*reflection*(.18+glints)*edge;
-      return c;
+    vec3 frozen(vec3 c,vec3 v,float d,float lit){
+      vec2 xy=pos.xz;
+      float wash=noiseAt(xy*vec2(.19,.57));
+      float broad=noiseAt(xy*vec2(.45,2.36)+wash*1.2);
+      float ice=noiseAt(xy*vec2(.77,14.)+broad*.62);
+      float grain=noiseAt(xy*vec2(3.6,61.)+ice);
+      float near=1.-smoothstep(4.,42.,d);
+      float edge=smoothstep(.235,.65,c.r);
+      vec3 soft=mix(vec3(.153,.33,.454),vec3(.566,.724,.786),.47*wash+.43*edge+.18*lit);
+      vec3 r=mix(soft,vec3(.613,.745,.862),.78*(1.-near));
+      float streak=smoothstep(.69,.835,.58*ice+.3*broad+.12*grain);
+      r+=(.02*(ice-.5)+.045*(broad-.5)+.06*(grain-.5)+.106*streak)*near;
+      r+=vec3(.111,.085,.054)*edge;
+      // Slivers of windblown snow sinking into translucent turquoise ice.
+      float deposit=smoothstep(.627,.771,.53*wash+.285*broad+.185*ice);
+      float polished=.071*(ice-.45)+.09*(broad-.5);
+      r+=polished+vec3(.24,.173,.123)*deposit;
+      r*=mix(vec3(.728,.842,.971),vec3(1.),lit*.83+.136);
+      return r;
     }
     void main(){
       int m=material;
@@ -271,10 +203,10 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       // foot of the tree, the far boughs, the scene and the traveler intact.
       if(firSight.w>0.&&pos.y>.138){
         float along=dot(-v,firSight.xyz);
-        float width=1.58+max(0.,firSight.w-along)*1.55;
+        float width=.77+.117*max(0.,along);
         if(along<firSight.w+.19){
           float side=dot(v,v)-along*along;
-          float erase=1.-smoothstep(width*width,(width+.82)*(width+.82),side);
+          float erase=1.-smoothstep(width*width,(width+.48)*(width+.48),side);
           erase*=1.-smoothstep(firSight.w,firSight.w+.19,along);
           if(erase>hash(gl_FragCoord.xy))discard;
         }
@@ -285,195 +217,117 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       float edge=1.-clamp(dot(n,v),0.,1.);
       float rim=edge*edge*edge;
       vec3 c=color;
+      const vec3 sunDir=vec3(.3864,.2484,-.8882);
+      float nl=dot(n,sunDir);
+      float vis=m==15?1.:visibility(n,max(0.,nl));
+      float diffuse=smoothstep(-.105,.205,nl);
+      float flake=diffuse*(.68+.32*max(nl,0.))*vis;
+      float top=clamp(n.y*.5+.5,0.,1.);
+      float gray=dot(c,vec3(.25,.64,.11));
       if(m==16){
         float tile=floor(color.b*255./64.+.5);
         vec2 atlasUV=(color.xy+vec2(mod(tile,2.),floor(tile*.5)))*.5;
-        vec3 albedo=texture(facePaint,atlasUV).rgb;
-        // Warm softbox on the cheek, cool backscatter along the jaw.
-        float key=dot(n,vec3(-.58,.68,-.445));
-        float wrap=smoothstep(-.51,.47,key);
-        c=albedo*mix(vec3(.854,.729,.78),vec3(1.003,.944,.944),wrap);
-        c+=rim*vec3(.066,.136,.193)+vec3(.016,.01,.014);
+        vec3 skin=texture(facePaint,atlasUV).rgb;
+        float soft=smoothstep(-.37,.46,dot(n,vec3(-.5,.57,-.645)));
+        float wrap=.49*soft+.33*smoothstep(-.08,.03,nl)+.18*flake;
+        c=skin*mix(vec3(.948,.914,.926),vec3(1.01,.986,.977),wrap);
+        c+=rim*vec3(.011,.009,.005)+vec3(.004,.003,.003);
       }else if(m==15){
-        // Pockets of fresh snow collect on the upward-facing shelves.
-        // In longitude space the gullies stay legible all around the valley.
-        float bank=smoothstep(31.,63.,pos.y);
-        float slope=atan(pos.x,-pos.z)*183.;
-        float ledge=slope+.46*pos.y+1.9*sin(.24*pos.y+.13*slope);
-        vec2 uv=vec2(ledge,pos.y+.11*slope);
-        float ridge=texture(grain,uv*vec2(.00147,.00052)).r;
-        float stria=texture(grain,uv*vec2(.0039,.0061)).r;
-        float powder=.38*ridge+.31*stria+.21*texture(grain,uv*.009).r;
-        float exposure=abs(n.y)*.36+powder+.23*bank+.16*c.g;
-        float snow=smoothstep(.768,.96,exposure);
-        vec3 wall=c*vec3(.71,.74,.81)+vec3(.14,.16,.19)*(powder-.41);
-        vec3 drift=c+vec3(.52,.56,.63)*(.81+powder-.41)*(1.-c);
-        c=mix(c,mix(wall,drift,snow),.18+.72*smoothstep(24.,42.,pos.y));
-        // Wind-driven mist curls around the shoulders of the range.
-        float line=pos.y-45.+3.*sin(pos.x*.069+pos.z*.057)+3.5*(ridge-.5);
-        float air=1.-smoothstep(.0,5.,abs(line));
-        c+=vec3(.245,.211,.275)*air*(.61+.46*stria)*(1.-c);
-      }else if(m==11)c=water(c,v,edge);
-      else if(m<13){
-        const vec3 moon=vec3(.412,.7,-.581);
-        const vec3 key=vec3(-.61,.66,.439);
-        vec3 reflected=reflect(-v,n);
-        float lambert=max(dot(n,moon),0.);
-        float lit=visibility(n,lambert);
-        float fill=dot(n,key);
-        float soft=.49*smoothstep(-.18,.17,fill)+.51*max(fill,0.);
-        float rimLight=clamp(.47+n.y*.33+lambert*.8,0.,1.);
-        float warm=lightAt(vec3(4.84,3.38,31.36)-pos,n,.020);
-        warm+=lightAt(vec3(-4.76,3.38,32.2)-pos,n,.020);
-        warm+=lightAt(vec3(9.,2.,29.)-pos,n,.022)*.86;
-        warm+=lightAt(vec3(-7.55,3.3,18.6)-pos,n,.012)*1.24;
-        warm+=lightAt(vec3(0.,4.,-49.)-pos,n,.006)*1.21;
-        if(abs(pos.x)<16. && pos.z<40. && pos.z>1.){
-          warm+=lightAt(vec3(4.31,3.37,21.)-pos,n,.028);
-          warm+=lightAt(vec3(-4.72,3.37,10.8)-pos,n,.028);
-          warm+=lightAt(vec3(4.3,3.37,8.)-pos,n,.028);
+        c=mountains(c,n,d,nl);
+      }else if(m==11){
+        c=frozen(c,v,d,flake);
+      }else if(m==10&&abs(pos.x)<36.&&pos.z< -43.&&pos.z> -99.&&pos.y>.24){
+        float h=smoothstep(1.,23.,pos.y);
+        float east=smoothstep(.064,.76,n.x-n.z*.4+.1*top);
+        float warmth=(.61*vis+.39)*east*(.52+.48*h);
+        float shaft=smoothstep(-3.,3.8,pos.y-16.9+pos.x*.33+sin(pos.x*.91)*1.2);
+        vec3 shade=mix(vec3(.471,.556,.692),vec3(.791,.819,.891),h*.46+top*.41);
+        vec3 wall=mix(shade,vec3(1.19,.953,.746),warmth);
+        wall+=vec3(.184,.094,.019)*shaft*(.41+.59*east);
+        vec2 surface=pos.xz+vec2(.442,.78)*pos.y;
+        float dust=.54*noiseAt(surface*.51)+.46*noiseAt(surface*vec2(4.,12.));
+        float ash=.076*(dust-.48);
+        c=hue(color,1.07)*(wall+ash);
+        c+=rim*vec3(.063,.039,.029)*east;
+      }else if(m==9||m==10){
+        c=snowPaint(n,c,d,flake,m);
+      }else if(m==13){
+        // Cool glass looks pearly in daylight. Keep a trace of amber in the windows.
+        c=gray>.64&&c.r<c.b?mix(vec3(.71,.805,.848),c,.24):
+          mix(vec3(.947,.783,.581),hue(c,.66),.46);
+        c*=.96+.042*top;
+      }else if(m==14){
+        c=c*vec3(.977,.967,.957)+.012;
+        if(!actors&&abs(pos.x)<37.&&pos.z< -44.){
+          float high=smoothstep(6.,21.,pos.y+.18*pos.x);
+          float edgeWarm=smoothstep(.2,.86,n.x+.22*top-.31*n.z);
+          float key=high*(.49+.51*edgeWarm)+.24*edgeWarm;
+          if(c.b>c.r-.08)c*=mix(vec3(.707,.788,.916),vec3(1.161,.977,.866),key);
+          c+=vec3(.099,.049,.012)*key;
+          c+=.036*(noiseAt(pos.xz*.62+pos.y*vec2(.21,.82))-.5);
         }
-        if(pos.z<4.&&pos.z> -40.){
-          vec3 lamp=vec3(sign(pos.x)*3.55,2.88,2.-12.*round((2.-pos.z)/12.));
-          warm+=lightAt(lamp-pos,n,.027);
+      }else{
+        vec3 paper=actors?vec3(.819,.847,.932):vec3(.631,.702,.844);
+        float fill=clamp(.75+.285*top,0.,1.);
+        float band=smoothstep(-.086,.034,nl+.034*(top-.6));
+        float key=(.64*band+.36*max(nl,0.))*vis;
+        vec3 sun=vec3(1.145,.973,.792);
+        vec3 shade=mix(paper*fill,sun,key);
+        if(m==2)shade=mix(vec3(.942,.85,.848),vec3(1.04,.979,.912),diffuse*.74+top*.26);
+        if(m==4)shade=mix(paper*(.84+.16*top),sun,key*.78+.19*top);
+        if(m==3||m==1){
+          shade=mix(paper*(.885+.115*top),sun,.86*key+.115*top);
         }
-        bool palace=abs(pos.x)<31.&&pos.z< -46.&&pos.z> -90.;
-        if(palace){
-          vec3 inward=vec3(sign(pos.x)*5.47,3.68,-52.7+round((pos.z+52.7)/6.95)*6.95);
-          warm+=.93*lightAt(inward-pos,n,.039);
-          warm+=1.35*lightAt(vec3(0.,5.8,-65.8)-pos,n,.016);
+        if(m==5){
+          c=mix(hue(c,.81),vec3(.787,.619,.394),.17);
         }
-        bool path=(m==9||m==10)&&pos.y<.12;
-        // Moonlight is the cool backlight. Beneath eaves, the fill
-        // comes from the snow and the warmer lamps instead of a flat tint.
-        float sky=smoothstep(-.78,1.,n.y);
-        vec3 ambient=mix(vec3(.249,.212,.366),vec3(.491,.571,.765),sky);
-        float diffuse=smoothstep(.03,.43,lambert)*(.38+.62*lambert);
-        vec3 light=ambient+vec3(.268,.208,.171)*soft+vec3(.23,.297,.371)*diffuse*lit;
-        light*=mix(vec3(.679,.711,.83),vec3(1.),lit);
-        if(m==9||m==3||m==4)light*=vec3(.932,.944,.943);
+        if(m==8){
+          c=mix(hue(c,.70),vec3(.106,.231,.252),.245);
+          c+=vec3(.046,.058,.058);
+        }
+        if(m==6||m==7){
+          c=mix(hue(c,.71),vec3(.57,.769,.822),m==6?.13:.33);
+          shade=mix(paper,sun,key*.67+.19*top);
+          c+=vec3(.038,.049,.056)*rim;
+        }
+        if(!actors&&m!=8)c=hue(c,.867);
+        if(actors&&m==4)c=hue(c,.752);
+        c=c*shade+vec3(.021,.027,.039)*(1.-gray);
+        float back=pow(max(0.,dot(-v,sunDir)),2.);
+        float rimLight=vis*(.16+.84*back)*smoothstep(-.54,.39,nl);
         if(actors){
-          float keyTone=smoothstep(-.13,.10,fill+.16*n.y);
-          vec3 toon=mix(vec3(.658,.613,.818),vec3(1.05,.982,.949),.66*keyTone+.34*soft);
-          toon+=vec3(.128,.172,.235)*lambert*lit;
-          light=mix(light+vec3(.121,.13,.106),toon,.78);
-        }
-        if(m==2)light=vec3(.883,.745,.779)+soft*vec3(.226,.27,.22);
-        if(path)light=mix(vec3(.543,.602,.769),vec3(.834,.889,.952),lit);
-        c=c*light+vec3(.013,.017,.049)*(1.-soft);
-        float snow=m==9||m==10?.54:1.;
-        c+=(color*.65+.29)*vec3(.52,.235,.073)*warm*(path?.27:snow);
-        float highlight=clamp(dot(reflected,key),0.,1.);
-        float aurora=smoothstep(.24,.61,reflected.y);
-        if(m==5||m==6){
-          // Gold and glass pick up a dark horizon between sky and ground.
-          vec3 sky=mix(vec3(.58,.29,.18),vec3(.99,.88,.65),aurora);
-          float line=smoothstep(.125,.16,reflected.y)-smoothstep(.18,.28,reflected.y);
-          if(m==5)c=c*(sky+.36)+vec3(.18,.081,.006)*line;
-          else c+=vec3(.08,.158,.214)*(aurora+.39*line);
-          c+=vec3(1.,.89,.66)*pow(highlight,33.)*.9+vec3(.7,.91,1.)*pow(max(0.,dot(reflected,moon)),54.);
-          c+=vec3(.58,.72,.92)*rim*.52;
-        }else if(m==3){
-          // The specular ribbon runs across the hair, with a broken second band.
-          float band=n.y-.15*dot(n,v);
-          c+=vec3(.137,.164,.191)*(1.-smoothstep(.019,.125,abs(band-.197)))*(.43+.57*soft);
-          c+=vec3(.109,.145,.22)*(1.-smoothstep(.008,.048,abs(band-.36)))*soft;
-          c+=vec3(.153,.23,.332)*rim*rimLight;
-          c+=vec3(.228,.136,.081)*warm*edge;
-        }else if(m==7){
-          float iceLight=.23*aurora+.52*rim+.21*pow(highlight,7.);
-          c+=vec3(.204,.46,.65)*iceLight;
-          c+=vec3(.39,.71,.97)*pow(max(0.,dot(reflected,moon)),52.)*lit;
-          if(actors&&d<35.){
-            // Refracted mint and violet bands below the cut stair treads.
-            vec2 p=pos.xz-.175*refract(-v,n,.74).xz;
-            float ribbon=noiseAt((p+pos.y*.18)*vec2(1.8,3.5));
-            float seam=fissure(p*1.8+vec2(pos.y*.8,0.));
-            float foil=noiseAt(p*vec2(4.3,17.2)+ribbon);
-            vec3 caustic=vec3(.384,.89,.96)*seam;
-            float gleam=pow(max(0.,dot(reflected,vec3(.19,.42,-.887))),13.);
-            vec3 split=mix(vec3(.074,.103,.357),vec3(.127,.682,.729),ribbon);
-            c=mix(c,split,.265)+.062*(foil-.5)+.29*caustic+vec3(.26,.17,.01)*gleam;
+          float strand=smoothstep(.843,.993,edge)*smoothstep(-.19,.82,n.x-n.z*.25);
+          c+=vec3(.331,.179,.066)*rim*rimLight;
+          c+=vec3(.162,.094,.042)*strand;
+          if(m==1||m==3||m==4)c*=vec3(.962,.969,1.023);
+          if(m==3){
+            float h=1.-smoothstep(.045,.15,abs(n.y-.366));
+            c+=vec3(.046,.032,.032)*h*(.45+.55*top);
           }
-        }else if(m==8){
-          c*=vec3(.88,1.02,.973);
-          c+=vec3(.093,.233,.19)*rim*rimLight*lit;
-        }else{
-          c+=vec3(.148,.273,.391)*rim*rimLight*(actors?.78:.48);
-          if(m==1||m==4)c+=vec3(.123,.047,.041)*pow(highlight,10.)+vec3(.153,.052,.05)*rim;
-        }
-        if(!actors&&d<80.&&(m==7||m==9||m==10||m==12||m==0)){
-          vec2 uv=pos.xz+pos.y*vec2(.57,.93);
-          if(m==12)uv=vec2(pos.x+pos.z,pos.y*8.);
-          float fine=texture(grain,uv*.387).r-.5;
-          float brush=texture(grain,uv*.018).r-.5;
-          float large=texture(grain,uv*.0042).r-.5;
-          float frosted=(fine*.075+brush*.083+large*.097);
-          c+=frosted*(.19+c)*(1.-smoothstep(23.,80.,d))*(m==12?1.62:.66);
-          if(m==7)c+=vec3(.064,.14,.18)*smoothstep(.17,.48,large+brush*.5);
-          if((m==9||m==10)&&d<40.&&n.y>.37){
-            float slope=smoothstep(.37,.91,n.y);
-            c=mix(c,frostDetail(c,n,v,d,lit,m),slope);
-          }
-          if(m==9&&d<24.&&n.y>.37){
-            vec2 p=pos.xz*13.;
-            float seed=hash(floor(p));
-            float flash=max(0.,sin(seed*74.+time*1.55));
-            float point=1.-smoothstep(.025,.26,length(fract(p)-.5));
-            c+=vec3(.56,.75,.84)*point*pow(flash,12.)*step(.82,seed)*(1.-smoothstep(7.,24.,d));
-          }
-        }
-        if(palace&&!actors){
-          if((m==7||m==0||m==6||m==10)&&pos.y>.23&&color.b>color.r+.028){
-            c=crystal(c,n,v,d,edge,m==7?.82:.54);
-            if(d<43.)c=marble(c,v,n,d);
-          }
-          if(pos.y<.23&&abs(pos.x)<12.){
-            // Bands of warm and turquoise light from the side lancets.
-            vec2 p=pos.xz;
-            float bay=.5+.5*cos((p.y+.42*p.x+1.)*1.01);
-            float mullion=1.-smoothstep(.13,.36,abs(sin((p.y+.42*p.x)*3.04)));
-            float side=smoothstep(.48,4.55,abs(p.x));
-            vec3 hue=mix(vec3(.019,.095,.158),vec3(.252,.135,.028),bay*bay);
-            c+=hue*(.56+.44*bay)*(.42+.58*side)*(1.-.51*mullion);
-          }
-        }
-        if(actors){
-          // Cold skylight separates the travelling figure from dark pines.
-          float halo=smoothstep(.39,.98,edge)*(.31+.69*lambert);
-          vec3 edgeColor=mix(vec3(.117,.224,.314),vec3(.526,.276,.09),clamp(warm,0.,1.));
-          c+=edgeColor*halo*.883;
-          float edgeShade=smoothstep(.59,.893,edge);
-          float keyEdge=smoothstep(.2,.8,lambert);
-          if(m==3||m==1||m==4||m==2){
-            c*=1.-(.15-.109*keyEdge)*edgeShade;
-            c+=vec3(.091,.137,.196)*keyEdge*edgeShade;
-          }
-          if(m==1)c+=color*vec3(.143,.085,.07)*(.32+.68*soft);
-          if(m==4||m==3||m==1)c*=1.-.088*smoothstep(.43,.656,edge);
-        }
-        if(actors)c*=1.-.152*smoothstep(.78,.99,edge);
-        // Preserve detail in silver hair, snow and the white stone bridge.
-        vec3 excess=max(c-vec3(.815),vec3(0.));
-        c-=excess-excess/(1.+excess*4.9);
-        if(!actors&&m==0&&abs(pos.x)<4.&&pos.z<3.&&pos.z> -39.){
-          c*=vec3(.79,.848,.933);
-          if(pos.y<.115&&d<28.){
-            c+=vec3(.94,.55,.31)*lampSpecular(pos,reflected,24.)*.40;
-            c=marble(c,v,n,d);
+        }else {
+          c+=vec3(.058,.047,.032)*rim*rimLight;
+          if(d<24.){
+            vec2 uv=pos.xz+pos.y*vec2(.56,.63);
+            c+=.023*(noiseAt(uv*vec2(8.,13.))-.5)+.016*(noiseAt(uv*58.)-.5);
           }
         }
       }
-      if(m==13){
-        vec3 hot=c;
-        c*=actors?vec3(.968,.963,.958):vec3(.986,.931,.87);
-        if(!actors&&hot.b>hot.r)c*=vec3(.878,.96,1.12);
+      if(m!=15){
+        if(!actors&&pos.y>-.31){
+          float softness=1.-smoothstep(0.,21.,pos.y);
+          float bounce=.041*softness*(1.-flake);
+          c+=vec3(.1,.34,.72)*bounce;
+          if(m==12){
+            float glare=pow(max(0.,dot(-v,sunDir)),2.);
+            c+=vec3(.115,.059,.023)*glare*rim;
+          }
+        }
+        float air=1.-exp(-.00416*max(0.,d-10.));
+        float floorFog=(1.-smoothstep(.1,12.,pos.y))*smoothstep(17.,79.,d);
+        float golden=pow(max(0.,dot(-v,sunDir)),6.);
+        vec3 haze=mix(vec3(.624,.738,.907),vec3(.995,.746,.628),golden*.72);
+        c=mix(c,haze,min(.93,air+.131*floorFog));
       }
-      float mist=.83*pow(clamp((d-10.)/175.,0.,1.),1.44);
-      vec3 haze=mix(vec3(.424,.511,.807),vec3(.309,.54,.794),smoothstep(2.,42.,pos.y));
-      if(m==15)mist*=.25;
-      if(m==13)mist*=.37;
-      c=mix(c,haze,mist);
       result=vec4(c,1.);
     }`);
   gl.useProgram(program);
@@ -626,50 +480,54 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     uniform vec4 spell;
     uniform float macro;
     uniform sampler2D reflection;
-    // Use the same angular folds as sky.js at the reflected elevation.
-    // A single soft lobe is enough on brushed, rippled ice.
-    vec3 reflectedCurtain(vec3 ray,float ripples){
-      float a=atan(ray.x,-ray.z),t=lens.y*.37;
-      float v=a+.021*sin(11.*a+.83*t)+.018*cos(6.*a-.65*t);
-      float rim=.389+.084*sin(6.*v-.36+.52*sin(t*.63))-.042*cos(10.*v+.27*t)+.023*sin(3.*v+t*.55);
-      float h=asin(clamp(-normalize(ray).y,0.,1.))+.008*ripples;
-      float dh=(h-rim)*(h<rim?20.:6.5);
-      float silk=.68+.17*sin(37.*v-1.21*t)+.12*cos(81.*v+t);
-      float hue=.5+.5*cos(5.*v+1.18-.62*t);
-      return mix(vec3(.61,.19,.84),vec3(.02,.82,.77),hue)*silk*exp(-dh*dh);
+    uniform sampler2D paintedSky;
+    uniform bool hasSky;
+    vec3 skyAt(vec3 ray){
+      vec2 q=vec2(atan(ray.x,-ray.z)*.159154943,1.-asin(clamp(-ray.y,0.,1.))/.82);
+      return texture(paintedSky,q).rgb;
     }
-    // The carpet stays matte. The inlaid medallion and the surrounding
-    // polished tiles catch a soft image of the lights and passing figures.
+    // Frost traps tiny parallel air streaks. The reflection is scattered farther
+    // across the grain in the vertical direction than along the horizon.
     vec3 frostGlass(vec3 c,vec3 ray,float d,vec2 pixel){
       vec3 pos=eye+ray*d;
       bool lake=lens.x<0.;
-      float dist=abs(pos.y-lens.x);
       if(lake){
-        if(dist>.016)return c;
+        if(abs(pos.y-lens.x)>.016)return c;
       }else{
         if(pos.z> -46.95||pos.z< -86.||abs(pos.x)>30.45||pos.y<.045||pos.y>.229)return c;
         if(abs(pos.x)<3.11&&length(pos.xz+vec2(0.,65.8))>4.12&&pos.z> -81.)return c;
       }
-      float ripples=sin(5.*pos.z+2.*sin(pos.x*.57)+lens.y)+.58*sin(9.*pos.z-pos.x*.5-lens.y);
-      vec2 offset=vec2(.21,ripples)*(lake?.0028:.00046);
-      vec2 at=uv+offset;
-      vec2 r=pixel*(lake?vec2(1.,2.2):vec2(1.,1.));
-      vec4 shine=.5*texture(reflection,at)+.25*(texture(reflection,at+r)+texture(reflection,at-r));
-      vec3 tint=lake?vec3(.17,.33,.69):vec3(.26,.44,.77);
-      if(lake&&shine.a<.997)tint+=reflectedCurtain(ray,ripples);
-      vec3 ghost=shine.rgb+(1.-shine.a)*tint;
-      float floorAngle=1.-abs(normalize(ray).y);
-      float strength=lake?.279+.442*floorAngle:.197+.278*floorAngle;
-      if(!lake&&pos.y>.16)strength*=.52;
-      float flare=smoothstep(.625,.91,max(ghost.r,ghost.g));
-      vec3 mirrorLight=ghost*vec3(.93,.99,1.09)+flare*vec3(.23,.18,.142);
-      return mix(c,mirrorLight,strength*lens.z*(1.-smoothstep(26.,49.,d)));
+      float ripple=sin(7.*pos.z+1.7*sin(pos.x*.78)+.45*lens.y)+.51*sin(18.*pos.z-pos.x*.5-.25*lens.y)+.31*sin(57.*pos.z+sin(1.4*pos.x));
+      float sheen=1.-abs(normalize(ray).y);
+      vec2 at=uv+vec2(.22,ripple)*(lake?.00284:.00053);
+      vec2 r=pixel*(lake?vec2(.82,2.32):vec2(1.,1.));
+      vec4 shine=.34*texture(reflection,at)+.223*(texture(reflection,at+r)+texture(reflection,at-r));
+      r*=2.37;
+      shine+=.107*(texture(reflection,at+r)+texture(reflection,at-r));
+      vec3 mist=mix(vec3(.657,.815,.899),vec3(.989,.873,.75),pow(sheen,5.));
+      if(lake&&hasSky)mist=skyAt(normalize(ray));
+      vec3 ghost=shine.rgb+(1.-shine.a)*mist;
+      float strength=lake?.201+.472*sheen:.055+.075*sheen;
+      if(!lake&&pos.y>.16)strength*=.42;
+      vec3 silver=ghost*vec3(.845,.901,.933)+vec3(.101,.076,.052);
+      vec3 result=mix(c,silver,strength*lens.z*(1.-smoothstep(26.,49.,d)));
+      if(lake){
+        float spark=smoothstep(1.,1.61,ripple+.43*sin(147.*pos.z+.71*pos.x));
+        float strip=atan(ray.x,-ray.z)-.411;
+        float width=.046+.085*(1.-sheen);
+        float column=1./(1.+pow(abs(strip/width),2.));
+        float glitter=column*(.165+.546*spark)*smoothstep(.59,.83,sheen);
+        result+=vec3(.996,.658,.371)*glitter*(1.-result*.735);
+        result*=vec3(.949,.955,.995);
+        result+=vec3(.041,.037,.029)*spark;
+      }
+      return result;
     }
     // Reconstruct the world position from the final depth after moving
     // actors have been composited over the cached opaque scenery.
     float shadowAt(float d){
       vec3 rel=(vec3(uv*2.-1.,1.)*slope*d)*orientation+fromCenter;
-      vec2 plane=rel.xz+vec2(-.59,.83)*rel.y;
+      vec2 plane=rel.xz+vec2(-1.132,2.602)*rel.y;
       float fade=1.-smoothstep(8.,9.9,max(abs(plane.x),abs(plane.y)));
       vec3 st=vec3(.5+plane/20.,.5-(rel.y+.046)/64.);
       vec3 p=vec3(.00122,.0006,0.);
@@ -704,75 +562,31 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       float altar=beam(ray,d,vec3(.0,7.91,-82.92),vec3(.0,-.68045,.73279),2.25);
       return vec3(.075,.141,.208)*light+vec3(.061,.216,.297)*altar;
     }
-    // Recover snow, mist and the aurora from the same world-space ray.
-    // The light stays on the ground while the camera circles the traveler.
-    float pool(vec2 v,float radius){
-      float falloff=1./(1.+dot(v,v)*radius);
-      return falloff*falloff;
-    }
     vec3 winterLight(vec3 rgb,vec3 ray,float depth){
       vec3 pos=eye+ray*depth;
-      float t=lens.y;
-      float light=smoothstep(.58,1.,max(rgb.r,rgb.g));
-      float snowy=smoothstep(.04,.26,rgb.b-rgb.r+.14);
-      float low=1.-smoothstep(.12,3.5,pos.y);
-      float distanceFog=smoothstep(8.,148.,depth);
-      float shimmer=sin(.27*pos.x-.18*pos.z+.27*t+1.68*sin(.32*pos.z+.17*t));
-      float current=.5+.5*sin(.52*pos.x+.42*pos.z+.96*shimmer-.38*t);
-      float outside=max(smoothstep(-56.,-48.,pos.z),1.-smoothstep(-108.,-93.,pos.z))+smoothstep(7.,11.,abs(pos.x));
-      outside=min(1.,outside);
-      // Keep the cream whites of the wool and the lights in the windows.
-      float shade=(1.-light)*(.52+.48*snowy);
-      rgb*=1.-shade*vec3(.186,.205,.089);
-      rgb+=vec3(.022,.016,.056)*max(0.,1.-rgb.g*1.63);
-      float nearGround=low*outside*snowy*(1.-smoothstep(.59,.87,rgb.g)*.45);
-      if(nearGround>.002){
-        vec2 p=pos.xz;
-        float cold=.5+.5*shimmer;
-        float lace=smoothstep(.63,1.,current);
-        float ice=1.-smoothstep(.12,.55,abs(pos.y+.39));
-        vec3 aurora=mix(vec3(.49,.085,.57),vec3(.024,.52,.60),cold);
-        float splash=(.055+.266*lace)*(.48+.38*cold+.55*ice);
-        vec3 local=vec3(0.);
-        if(abs(p.x)<28.&&p.y>0.&&p.y<82.){
-          float gold=pool(p-vec2(-4.76,32.2),.118)+pool(p-vec2(4.84,31.36),.105)
-            +pool(p-vec2(-3.8,51.),.11)+pool(p-vec2(3.7,55.),.088)
-            +pool(p-vec2(4.31,21.),.098)+pool(p-vec2(7.9,25.),.064)
-            +pool(p-vec2(-11.,60.),.11)+pool(p-vec2(12.,61.),.11);
-          float rose=pool(p-vec2(-7.55,18.6),.036)+pool(p-vec2(0.,60.),.041);
-          local=vec3(.77,.384,.132)*gold+vec3(.77,.306,.165)*rose;
-        }
-        vec3 player=pos-eye+fromCenter;
-        local+=pool(player.xz,.94)*(1.-smoothstep(.3,2.,abs(player.y)))*vec3(.021,.063,.108)*(.77+.23*shimmer)*(1.-smoothstep(.22,.96,pos.y));
-        rgb=rgb*(1.-nearGround*vec3(.112,.103,.058))+
-          nearGround*(aurora*splash+local)*(1.-.43*rgb);
+      vec3 look=normalize(ray);
+      float haze=pow(max(0.,dot(look,vec3(.3864,.2484,-.8882))),19.);
+      rgb+=vec3(.186,.097,.041)*haze*smoothstep(6.,75.,depth)*(1.-rgb*.79);
+      // Layer of fine mist just above the ice. A fragment in front of
+      // the far bank receives much less haze than its distant silhouette.
+      float air=smoothstep(13.,57.,depth)*(1.-smoothstep(.42,5.83,pos.y));
+      float wavelet=.49+.33*sin(pos.x*.17+pos.z*.054+lens.y*.091)+.18*sin(pos.z*.213-pos.x*.093);
+      float onWater=(1.-smoothstep(43.,55.,abs(pos.z+18.)))*smoothstep(-.366,.074,pos.y);
+      rgb=mix(rgb,mix(vec3(.721,.779,.861),vec3(1.,.877,.775),haze),air*onWater*(.085+.249*wavelet));
+      if(pos.z<0.&&pos.z> -38.&&abs(pos.x)<57.&&abs(pos.y+.39)<.042){
+        float above=smoothstep(7.,32.,depth);
+        rgb=mix(rgb,vec3(.939,.902,.927),.148*above*(.59+.41*wavelet));
       }
-      // The lamps' warm bloom is distinct from the light cast by the spell.
       if(spell.w>0.){
         vec3 r=pos-spell.xyz;
         float a=spell.w;
         float radius=length(r.xz);
-        float crest=radius-a*(5.1-.88*a)+.135*shimmer;
-        float wave=1./(1.+crest*crest*5.);
+        float crest=radius-a*(5.1-.88*a)+.094*sin(pos.z+.37*pos.x);
+        float wave=1./(1.+crest*crest*6.);
         float fade=(1.-smoothstep(.21,1.95,a))*(1.-smoothstep(.08,.94,abs(r.y)));
-        rgb+=mix(vec3(.62,.19,.97),vec3(.12,.95,1.),smoothstep(-.46,.28,crest))*
-          (wave+.38*pool(r.xz,.16))*fade*(1.-.54*rgb);
+        vec3 hue=mix(vec3(.979,.844,.65),vec3(.73,.86,.97),smoothstep(-.46,.28,crest));
+        rgb=mix(rgb,hue,.55*wave*fade);
       }
-      float drift=smoothstep(6.,44.,depth)*(1.-smoothstep(.24,6.2,pos.y+.58*shimmer));
-      float veil=distanceFog*.35+drift*(.172+.094*current);
-      vec3 mist=mix(vec3(.42,.587,.921),vec3(.819,.649,.966),.52+.35*sin(.034*pos.x+.038*pos.z+t*.066));
-      mist+=drift*vec3(.03,.14,.08);
-      float foothills=1.-smoothstep(3.,41.,pos.y);
-      mist+=vec3(.22,.084,.012)*foothills*distanceFog;
-      rgb=mix(rgb,mist,veil*(1.-light*.63)*mix(.42,1.,outside));
-      // Moonbeams spread from a common direction, disappearing at close range.
-      vec3 sky=normalize(ray);
-      float dx=sky.x-.235;
-      float dy=.36-sky.y;
-      float fan=dx*.59+dy*.24;
-      float scatter=1./(1.+16.*dx*dx+5.*dy*dy+14.*max(0.,sky.z));
-      float rays=.49+.22*sin(fan*57.+.16*t)+.12*sin(fan*111.-.12*t);
-      rgb+=vec3(.596,.662,.997)*scatter*rays*smoothstep(4.,43.,depth)*.34*outside*(1.-.61*rgb);
       return rgb;
     }
     out vec4 result;
@@ -883,38 +697,46 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         }
         float shadow=shadowAt(d);
         float ao=occlusion(d,pixel);
-        c.rgb*=1.-vec3(.378,.31,.211)*shadow;
-        c.rgb*=1.-vec3(.671,.652,.53)*clamp(cover,0.,1.);
-        c.rgb*=1.-vec3(.764,.73,.584)*ao;
+        c.rgb*=1.-vec3(.326,.232,.111)*shadow;
+        c.rgb*=1.-vec3(.51,.445,.359)*clamp(cover,0.,1.);
+        c.rgb*=1.-vec3(.615,.53,.416)*ao;
         if(dot(rel,rel)<8.&&d<focus+2.){
-          float edge=max(max(z(uv+x),z(uv-x)),max(z(uv+y),z(uv-y)))-d;
-          float stroke=smoothstep(.10,.44,edge)*(1.-smoothstep(1.,8.,dot(rel.xz,rel.xz)))*smoothstep(.04,.35,rel.y);
-          c.rgb=mix(c.rgb,vec3(.044,.042,.156),.233*stroke);
+          // Scale the pen to the viewport so super-sampling doesn't
+          // erase the contour. Keep a finer line at hair and ribbon overlaps.
+          float pen=clamp(.00113/pixel.y,.96,2.65);
+          vec2 dx=x*pen,dy=y*pen;
+          float edge=max(max(z(uv+dx),z(uv-dx)),max(z(uv+dy),z(uv-dy)))-d;
+          float gap=.031+.018*d;
+          float line=.36*smoothstep(gap*.54,gap,edge)+.64*smoothstep(gap,gap*3.2,edge);
+          float stroke=line*(1.-smoothstep(2.,8.,dot(rel.xz,rel.xz)))*smoothstep(.05,.33,rel.y);
+          vec3 ink=vec3(.112,.086,.118)+.178*c.rgb;
+          c.rgb=mix(c.rgb,ink,(.454-.126*macro)*stroke);
         }
       }
       if(lens.x>0.&&lens.z>.01&&abs(eye.x)<15.){
         vec3 ray=(vec3(uv*2.-1.,1.)*slope)*orientation;
         vec3 tint=shafts(normalize(ray),d*length(ray));
-        c.rgb+=tint*(1.-c.rgb*.69)*lens.z*(1.-smoothstep(8.,15.,abs(eye.x)));
+        c.rgb+=.45*tint*(1.-c.rgb*.69)*lens.z*(1.-smoothstep(8.,15.,abs(eye.x)));
       }
       if(c.a>.68&&d<619.){
         vec3 ray=(vec3(uv*2.-1.,1.)*slope)*orientation;
         c.rgb=mix(c.rgb,winterLight(c.rgb,ray,d),smoothstep(.68,.96,c.a));
       }
-      vec3 core=textureLod(glow,uv,.9).rgb*.26+textureLod(glow,uv,2.2).rgb*.54;
-      vec3 haze=textureLod(glow,uv,3.36).rgb*.83+textureLod(glow,uv,4.32).rgb*.84;
-      vec3 diffuse=haze*vec3(1.16,.87,.93)+haze.rbb*vec3(.02,.09,.15)+haze.ggr*vec3(.12,.08,.14);
-      c.rgb=c.rgb*(1.+.035*c.rgb)-.009*c.a;
-      c.rgb+=(.89*core+.73*diffuse)*(1.-c.rgb*.76);
-      // Soft shoulder and cooler low tones, preserving the colour of ice.
-      vec3 film=c.rgb;
-      float lum=dot(film,vec3(.225,.682,.093));
-      film=mix(vec3(lum),film,.941);
-      film=film*(1.087-.064*film)-.024*c.a;
-      float highlight=smoothstep(.725,1.,lum);
-      c.rgb=max(vec3(0.),film+vec3(.03,.012,-.012)*highlight*c.a);
-      vec2 edges=uv*(1.-uv);
-      c.rgb*=mix(vec3(.817,.793,.941),vec3(1.),smoothstep(0.,.80,16.*edges.x*edges.y));
+      vec3 over=textureLod(glow,uv,1.7).rgb*.078+textureLod(glow,uv,3.7).rgb*.165;
+      c.rgb+=over*(1.-c.rgb*.91);
+      float lum=dot(c.rgb,vec3(.254,.65,.096));
+      c.rgb=mix(vec3(lum),c.rgb,1.09);
+      c.rgb=c.rgb*(1.067-.061*c.rgb)-.025*c.a;
+      vec3 shade=mix(vec3(.003,.012,.031),vec3(.031,.005,-.018),smoothstep(.458,.946,lum));
+      c.rgb+=shade*c.a;
+      float ink=1.-smoothstep(.14,.751,lum);
+      c.rgb=max(vec3(0.),c.rgb*(1.-.034*ink));
+      vec2 centered=(uv-.5)*vec2(1.35,1.);
+      float edgeDark=smoothstep(.252,.72,dot(centered,centered));
+      c.rgb*=1.-vec3(.051,.039,.026)*edgeDark;
+      // One low-amplitude layer of photographic grain, spatially stable.
+      float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))-.5;
+      c.rgb+=c.a*grain*.012;
       result=vec4(c.rgb,max(c.a,max(c.r,max(c.g,c.b))));
     }`);
   const targets=[];
@@ -952,6 +774,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     lastCam=null;
   }
   let activeCam;
+  let skyTexture;
   function finish(){
     gl.disable(gl.DEPTH_TEST);
     gl.bindVertexArray(null);
@@ -964,6 +787,18 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     gl.viewport(0,0,frame.width,frame.height);
     gl.useProgram(grade);
+    if(!skyTexture){
+      skyTexture=gl.createTexture();gl.activeTexture(gl.TEXTURE8);
+      gl.bindTexture(gl.TEXTURE_2D,skyTexture);
+      const ok=window.alpineDome&&window.alpineDome.width<=gl.getParameter(gl.MAX_TEXTURE_SIZE);
+      gl.uniform1i(gl.getUniformLocation(grade,'hasSky'),ok?1:0);
+      gl.uniform1i(gl.getUniformLocation(grade,'paintedSky'),8);
+      if(ok)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,window.alpineDome);
+      else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    }
     gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,frame.depth);
     gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,light.color);
     gl.generateMipmap(gl.TEXTURE_2D);
@@ -1107,10 +942,10 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
   function software() {
     const ctx=canvas.getContext('2d',{alpha:true});
     if (!ctx) throw new Error('Canvas 2D unavailable');
-    const {min,max,ceil}=Math;
+    const {min,max,ceil,abs}=Math;
     const fog=new Float32Array(179*179+1);
-    for (let i=362;i<fog.length;i++)
-      fog[i]=.89*((Math.sqrt(i)-19)/172)**1.58;
+    for (let i=101;i<fog.length;i++)
+      fog[i]=1-Math.exp(-.0048*(Math.sqrt(i)-10));
     let w,h,frame,pixels,depth,background,zBuffer;
     let cx,cy,f,c,s,p,q,ex,ey,ez;
     // Reuse static color and depth while only the traveler and spirits move.
@@ -1124,6 +959,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       depth=new Float32Array(w*h);
       background=new Uint32Array(w*h);
       zBuffer=new Float32Array(w*h);
+      lake=null;
       valid=false;
     }
     // Half-open spans, always walking shared edges top to bottom. This keeps
@@ -1166,6 +1002,9 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       const invY=((d2-d0)*dx1-(d1-d0)*dx2)/area;
       // Interpolate vertex lighting across the face as well as inverse depth.
       const r0=color&255,g0=color>>8&255,b0=color>>16&255;
+      // Spare alpha values carry the material until the opaque pass ends.
+      const tag=color>>>24,shadow=tag===253;
+      const opaque=(tag===254||(!valid&&tag===252)?tag:255)<<24;
       const r1=(c1&255)-r0,g1=(c1>>8&255)-g0,b1=(c1>>16&255)-b0;
       const r2=(c2&255)-r0,g2=(c2>>8&255)-g0,b2=(c2>>16&255)-b0;
       const rx=(r1*dy2-r2*dy1)/area,gx=(g1*dy2-g2*dy1)/area,bx=(b1*dy2-b2*dy1)/area;
@@ -1182,9 +1021,13 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         const end=y*w+r;
         for (let k=y*w+l;k<end;k++,d+=invX) {
           if (d>depth[k]) {
-            depth[k]=d;
             const u=k-y*w-x0,v=y-y0;
-            pixels[k]=paint?portraitSample(r0+u*rx+v*ry,g0+u*gx+v*gy,b0+u*bx+v*by+.5):0xff000000|(r0+u*rx+v*ry+.5)|((g0+u*gx+v*gy+.5)<<8)|((b0+u*bx+v*by+.5)<<16);
+            if(shadow){
+              if(depth[k]===zBuffer[k])pixels[k]=mix(background[k],0xff421c0b,(r0+u*rx+v*ry)|0);
+              continue;
+            }
+            depth[k]=d;
+            pixels[k]=paint?portraitSample(r0+u*rx+v*ry,g0+u*gx+v*gy,b0+u*bx+v*by+.5):opaque|(r0+u*rx+v*ry+.5)|((g0+u*gx+v*gy+.5)<<8)|((b0+u*bx+v*by+.5)<<16);
           }
         }
       }
@@ -1216,8 +1059,9 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       for (let i=2;i<n;i++)
         raster(bx[0],by[0],bd[0],bx[i-1],by[i-1],bd[i-1],bx[i],by[i],bd[i],color);
     }
-    // Same material IDs as the WebGL shader. Keep the fallback free of
-    // per-pixel square roots and use a wrap light for eyes, skin and fur.
+    // Same materials and sun direction as the WebGL scene. The snow already
+    // contains baked contact shadows, so keep the colour wash at the vertices.
+    const saturate=x=>min(1,max(0,x));
     function light(t,s,i,j,x,y,z,fog,actor){
       const m=s[j+3];
       let r=t[i+3],g=t[i+4],b=t[i+5];
@@ -1226,42 +1070,65 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         const fill=side*(-.58*s[j]+.68*s[j+1]-.445*s[j+2])/127;
         return (r+.5)|((g+.5)<<8)|((b+max(7,min(52,33+fill*26)))<<16);
       }
-      if(m===15)fog*=.25;
-      if(m===13)fog*=.4;
-      if(m<13&&m!==11){
-        const facing=s[j]*x+s[j+1]*y+s[j+2]*z;
-        const sign=facing>0?-1/127:1/127;
-        const nx=s[j]*sign,ny=s[j+1]*sign,nz=s[j+2]*sign;
-        const lit=max(0,-.57*nx+.68*ny+.46*nz);
-        const moon=max(0,.41*nx+.7*ny-.58*nz);
-        const ground=m===9||m===10;
-        const k=(ground?.76:actor?.68:.61)+ny*.075+lit*(ground?.19:.31)+.13*moon;
-        const l=m===2?.84+.18*lit:k;
-        const rim=max(0,1-Math.abs(facing*sign)*1.65/(Math.sqrt(x*x+y*y+z*z)||1));
-        const edge=rim*rim*(.16+.84*moon);
-        let shine=0;
-        if(m===3)shine=31*max(0,1-5*Math.abs(ny-.34));
-        if(m>=5&&m<=7)shine=78*lit**16+51*edge;
-        const back=actor?.98:.9;
-        r=r*l*back+6*lit+shine+edge*33;
-        g=g*(l+.03)*back+shine+edge*59;
-        b=b*(l+.076)+13*(1-lit)+shine*.75+edge*67;
-        if(!actor&&(m===7||m===6)&&b>r+9){
-          const band=.5+.5*Math.cos(1.33*t[i]+.97*t[i+2]-.63*t[i+1]);
-          r+=band*8;g+=band*38+edge*34+8;b+=band*38+edge*39+14;
-        }
-        if(ground||m===3||m===4){r*=.82;g*=.836;b*=.944;}
-        if(ground){
-          const lane=.5+.5*Math.sin(.36*t[i]+.41*t[i+2]);
-          r+=17*(1-lane);g+=23*lane;b+=17;
-        }
+      const sign=(s[j]*x+s[j+1]*y+s[j+2]*z)>0?-1/127:1/127;
+      const nx=s[j]*sign,ny=s[j+1]*sign,nz=s[j+2]*sign;
+      const sun=saturate(.31+2.24*(.3864*nx+.2484*ny-.8882*nz));
+      const warm=.63*sun+.21*max(0,ny);
+      const X=t[i],Y=t[i+1],Z=t[i+2];
+      // Undo the baked fade of trails.shadow on the ice, village road,
+      // bridge and raised palace rug. Composite it over the actual floor.
+      if(actor&&m===14&&fixed.length&&ny>.8&&(abs(Y+.347)<.0001||abs(Y-.043)<.0001||
+        abs(Y-.125)<.0001||abs(Y-.143)<.0001||abs(Y-.183)<.0001)){
+        const rug=Y>.12&&Z< -47&&g<59;
+        const fade=Y<0?(119-g)/68:rug?(168-r)/124:(206-g)/159;
+        return 0xfd000000|saturate(fade)*235;
       }
-      fog=min(.95,fog*1.16);
+      if(m===15){fog*=.42;r=81+.62*r;g=76+.62*g;b=66+.62*b;}
+      else if(m===13){r=145+r*.38;g=114+g*.38;b=72+b*.38;}
+      else if(m===11&&!actor){
+        const edge=saturate((r-40)/83),mist=saturate(fog*6);
+        return 0xfe000000|(56+71*edge+64*mist)|((102+57*edge+53*mist)<<8)|((143+48*edge+43*mist)<<16);
+      }
+      else if(!actor&&(m===10||m===14)&&Z< -43&&Z> -99&&abs(X)<37&&Y>.24){
+        // The sun reaches the eastern buttresses before the lower arcade.
+        const ridge=saturate((Y+.26*X-11)*.133);
+        const key=saturate(.22+.94*nx-.38*nz+.25*ny);
+        const lit=.62*key+ridge*(.29+.63*key);
+        r=r*(.595+.39*lit)+26*ridge*key;g=g*(.664+.208*lit)+8*ridge*key;b=b*(.824+.03*lit);
+      }
+      else if(!actor&&(m===9||m===10)){
+        const bank=saturate(1.35-.0021*(X-34)**2-.0064*(Z+1)**2);
+        const beam=warm*(.73-.56*bank);
+        r*=.56+.41*beam;g*=.655+.269*beam;b*=.818+.057*beam;
+      }
+      else if(m!==14){
+        const l=(actor?.760:.637)+.048*ny;
+        r=r*(l+.315*warm)+5;g=g*(l+.054+.202*warm)+6;b=b*(l+.16+.013*warm)+8;
+      }
+      fog=min(.92,fog*(1+.68*saturate(1-Y*.13)));
       const f=1-fog;
-      return 0xff000000|min(255,r*f+148*fog+.5)|(min(255,g*f+151*fog+.5)<<8)|(min(255,b*f+235*fog+.5)<<16);
+      const alpha=!actor&&m===9?0xfc000000:0xff000000;
+      return alpha|min(255,r*f+162*fog+.5)|(min(255,g*f+190*fog+.5)<<8)|(min(255,b*f+233*fog+.5)<<16);
     }
-    function batch(chunk,cut) {
+    // During a walk the distant trees and towers still show practically
+    // the same faces. Reuse their vertex colours between nearby preview
+    // frames. A settled view always gets a fresh lighting evaluation.
+    const colours=new WeakMap();
+    function batch(chunk,cut,draft=false) {
       const t=chunk.data,n=chunk.surface,actor=!!chunk.dynamic;
+      let cache;
+      if(!actor){
+        let entry=colours.get(chunk);
+        if(!entry){
+          entry={data:new Uint32Array(t.length/6)};
+          colours.set(chunk,entry);
+        }
+        const range=max(1.7,.072*chunk.depth);
+        if(!draft||!(abs(entry.x-ex)+abs(entry.y-ey)+abs(entry.z-ez)<range)){
+          entry.x=ex;entry.y=ey;entry.z=ez;entry.data.fill(0);
+        }
+        cache=entry.data;
+      }
       for (let i=0;i<t.length;i+=18) {
         const x0=t[i]-ex,y0=t[i+1]-ey,z0=t[i+2]-ez;
         const x1=t[i+6]-ex,y1=t[i+7]-ey,z1=t[i+8]-ez;
@@ -1284,6 +1151,16 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
           if(row===ceil(cy+v1*a1)&&row===ceil(cy+v2*a2))continue;
           const col=ceil(cx+u0*a0);
           if(col===ceil(cx+u1*a1)&&col===ceil(cx+u2*a2))continue;
+          if(draft){
+            const vx=u1*a1-u0*a0,vy=v1*a1-v0*a0,wx=u2*a2-u0*a0,wy=v2*a2-v0*a0;
+            if(abs(vx*wy-vy*wx)<.38)continue;
+          }
+        }
+        const index=i/6;
+        if(!cross&&cache&&cache[index]){
+          raster(cx+u0*a0,cy+v0*a0,a0,cx+u1*a1,cy+v1*a1,a1,cx+u2*a2,cy+v2*a2,a2,
+            cache[index],cache[index+1],cache[index+2]);
+          continue;
         }
         const a=x0+x1+x2,b=y0+y1+y2,e=z0+z1+z2;
         const dist2=(a*a+b*b+e*e)/9;
@@ -1292,9 +1169,174 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         if(cross){
           clipped(u0,v0,d0,u1,v1,d1,u2,v2,d2,color);
         } else {
-          raster(cx+u0*a0,cy+v0*a0,a0,cx+u1*a1,cy+v1*a1,a1,cx+u2*a2,cy+v2*a2,a2,color,
-            light(t,n,i+6,j+4,x1,y1,z1,mist,actor),
-            light(t,n,i+12,j+8,x2,y2,z2,mist,actor),n[j+3]===16);
+          const first=light(t,n,i+6,j+4,x1,y1,z1,mist,actor);
+          const second=light(t,n,i+12,j+8,x2,y2,z2,mist,actor);
+          if(cache){cache[index]=color;cache[index+1]=first;cache[index+2]=second;}
+          raster(cx+u0*a0,cy+v0*a0,a0,cx+u1*a1,cy+v1*a1,a1,cx+u2*a2,cy+v2*a2,a2,color,first,second,n[j+3]===16);
+        }
+      }
+    }
+    // A third-size reflection image uses the scene we just rasterized.
+    // Reflect a point at world height Y by subtracting 2*(Y+.39) from it.
+    // In camera coordinates this changes depth as well as screen height:
+    // d' = d - 2*sin(pitch)*(Y+.39). Use reciprocal depth throughout.
+    let lake,dome,reflecting=false;
+    const waves=new Float32Array(1024);
+    for(let i=0;i<1024;i++)waves[i]=Math.sin(i*Math.PI/512);
+    const wave=a=>waves[(a*(512/Math.PI))&1023];
+    const pack=(r,g,b)=>0xff000000|min(255,r+.5)|(min(255,g+.5)<<8)|(min(255,b+.5)<<16);
+    // Restrict the fine brushwork to the full-resolution cached image.
+    function snowGrain(){
+      for(let y=0;y<h;y++){
+        const forward=q+p*(y-cy)/f;
+        for(let x=0,k=y*w;x<w;x++,k++){
+          const col=pixels[k];
+          if((col>>>24)!==252)continue;
+          const d=1/depth[k],u=(x-cx)/f;
+          const X=ex+d*(s*forward+c*u),Z=ez+d*(s*u-c*forward);
+          const fleck=(Math.imul(k^(k>>>5),0x27d4eb2d)>>>27)-15;
+          const brush=wave(.9*X+.42*Z)+.61*wave(Z*4.7+1.48*X);
+          const tint=saturate(1-d/49)*(brush*3.1+fleck*.31+wave(Z*17-X*4.1)*1.4);
+          pixels[k]=pack(max(0,(col&255)+tint),max(0,(col>>8&255)+tint),max(0,(col>>16&255)+.71*tint));
+        }
+      }
+    }
+    function mix(a,b,t){
+      const rb=0xff00ff,g=0xff00;
+      return 0xff000000|((((a&rb)*(256-t)+(b&rb)*t)>>>8)&rb)|
+        ((((a&g)*(256-t)+(b&g)*t)>>>8)&g);
+    }
+    function reflectionBuffer(){
+      const W=ceil(w/3),H=ceil(h/3);
+      if(!dome&&window.alpineDome){
+        // Do not disturb the state or animation of the visible sky canvas.
+        const cv=document.createElement('canvas');
+        cv.width=2048;cv.height=267;
+        const dc=cv.getContext('2d');
+        dc.drawImage(window.alpineDome,0,0,cv.width,cv.height);
+        dome=new Uint32Array(dc.getImageData(0,0,cv.width,cv.height).data.buffer);
+      }
+      return {W,H,colour:new Uint32Array(W*H),z:new Float32Array(W*H),
+        shade:new Uint8Array(W*H),mask:new Uint8Array(w*h)};
+    }
+    function reflectLake(draft){
+      reflecting=false;
+      // The first and last water pixels also bound the work in a close-up.
+      let first=0,last=w*h-1;
+      while(first<=last && (pixels[first]>>>24)!==254)first++;
+      if(first>last)return;
+      while((pixels[last]>>>24)!==254)last--;
+      const height=ey+.39;
+      const gain=saturate((26-ey)/6)*saturate(height*4);
+      if(!gain){
+        for(let k=first;k<=last;k++)if((pixels[k]>>>24)===254)pixels[k]|=0xff000000;
+        return;
+      }
+      reflecting=true;
+      if(!lake)lake=reflectionBuffer();
+      const {W,H,colour,z,mask}=lake;
+      mask.fill(0);z.fill(0);
+      const lo=max(0,(first/w/3|0)-3),hi=min(H,(last/w/3|0)+4);
+      const step=draft?3:2;
+      for(let y=0;y<hi*3&&y<h;y+=step){
+        const vertical=p+q*(cy-y)/f;
+        for(let x=0,k=y*w;x<w;x+=step,k+=step){
+          const d=depth[k];
+          if(d<.009)continue;
+          const r=vertical+height*d;
+          if(r<.016*d)continue;
+          const scale=1-2*p*r;
+          if(scale<.05)continue;
+          const v=(cy+(y-cy+2*q*f*r)/scale)/3;
+          if(v<lo||v>=hi)continue;
+          const u=(cx+(x-cx)/scale)/3;
+          if(u<0||u>=W)continue;
+          const j=(v|0)*W+(u|0);
+          if(d>z[j]*scale){z[j]=d/scale;colour[j]=pixels[k];}
+        }
+      }
+      // Fill gaps outside the view with the reflected ray on the mountain
+      // panorama, including the sky that was above the top of the frame.
+      for(let j=lo;j<hi;j++){
+        const a=(cy-j*3-1)/f,up=-p-a*q,forward=q-p*a;
+        for(let i=0,k=j*W;i<W;i++,k++){
+          if(z[k])continue;
+          if(!dome){colour[k]=0xffdfcec2;continue;}
+          const dx=(i*3+1-cx)/f;
+          const az=yaw+Math.atan2(dx,forward);
+          const el=Math.atan2(up,Math.sqrt(forward*forward+dx*dx));
+          const u=Math.floor(az*(2048/(2*Math.PI)))&2047;
+          const v=min(266,max(0,266-el*325|0));
+          colour[k]=dome[v*2048+u];
+        }
+      }
+      for(let y=first/w|0;y<=last/w;y++){
+        const a=(y-cy)/f,down=q*a-p,forward=q+p*a;
+        const reach=height/max(.001,down);
+        const amount=gain*(.665-.448*saturate(down))*saturate((52-reach)/23);
+        const shimmer=gain*saturate(1.2-down*1.6);
+        const x0=ex+reach*(s*forward-c*cx/f),z0=ez-reach*(c*forward+s*cx/f);
+        const vx=c*reach/f,vz=s*reach/f;
+        for(let x=0,k=y*w;x<w;x++,k++){
+          const ice=pixels[k];
+          if((ice>>>24)!==254)continue;
+          const X=x0+x*vx,Z=z0+x*vz;
+          const ripple=wave(7*Z+1.65*wave(.73*X))+.54*wave(23*Z-.54*X);
+          const v=min(H-1,max(0,(y-1)*.333333+ripple*h*.00112));
+          const j=(v|0)*W,i=min(W-1,max(0,(x-1)*.333333));
+          const k0=j+(i|0),k1=min(j+W-1,k0+1),next=j+W<W*H?W:0;
+          const t=(i-(i|0))*256|0;
+          const ghost=mix(mix(colour[k0],colour[k1],t),mix(colour[k0+next],colour[k1+next],t),(v-(v|0))*256|0);
+          const ray=(x-cx)/f;
+          const gap=forward*(s*.917-c*.4)+ray*(c*.917+s*.4);
+          const spark=saturate((ripple+.38*wave(141*Z+.64*X)-1.13)*1.85);
+          const sun=(forward*(c*.917+s*.4)>0?shimmer:0)*(15+86*spark)/(1+gap*gap*228);
+          const grain=4*ripple+9*spark+4*wave(Z*2.5+X*.73);
+          const red=(ice&255)*(1-amount)+amount*(21+.843*(ghost&255));
+          const green=(ice>>8&255)*(1-amount)+amount*(15+.898*(ghost>>8&255));
+          const blue=(ice>>16&255)*(1-amount)+amount*(13+.928*(ghost>>16&255));
+          pixels[k]=pack(red+grain+sun,green+grain+.69*sun,blue+grain+.39*sun);
+          mask[k]=amount*188|0;
+        }
+      }
+    }
+    // Only changed samples can belong to the live party. Keep their ghosts
+    // off the snow, and let the cached ice show through the contact shadows.
+    function reflectActors(){
+      const {W,H,colour,z,shade,mask}=lake,height=ey+.39;
+      // The fixed scene has already been composited. Reuse its small target
+      // for the party, and cast a second silhouette away from the sun.
+      z.fill(0);shade.fill(0);
+      const side=1.132*c-2.602*s,along=1.132*s+2.602*c;
+      for(let y=0;y<h;y++){
+        const vertical=p+q*(cy-y)/f;
+        for(let x=0,k=y*w;x<w;x+=2,k+=2){
+          const d=depth[k];
+          if(d<=zBuffer[k])continue;
+          const r=vertical+height*d;
+          if(r<.014*d)continue;
+          const cast=1-(q*along+p)*r;
+          if(cast>.08&&r<3.5*d){
+            const tx=(cx+(x-cx-f*side*r)/cast)/3,ty=(cy+(y-cy+f*(q-p*along)*r)/cast)/3;
+            if(tx>=0&&tx<W&&ty>=0&&ty<H)shade[(ty|0)*W+(tx|0)]=1;
+          }
+          const scale=1-2*p*r;
+          if(scale<.05)continue;
+          const v=(cy+(y-cy+2*q*f*r)/scale)/3,u=(cx+(x-cx)/scale)/3;
+          if(u<0||u>=W||v<0||v>=H)continue;
+          const j=(v|0)*W+(u|0);
+          if(d>z[j]*scale){z[j]=d/scale;colour[j]=pixels[k];}
+        }
+      }
+      for(let j=0;j<z.length;j++){
+        if(!z[j]&&!shade[j])continue;
+        const weight=shade[j]*4+(shade[j-1]||0)+(shade[j+1]||0)+(shade[j-W]||0)+(shade[j+W]||0);
+        const x0=3*(j%W),y0=3*(j/W|0);
+        for(let y=y0;y<min(h,y0+3);y++)for(let x=x0;x<min(w,x0+3);x++){
+          const k=y*w+x;
+          if(!mask[k]||depth[k]!==zBuffer[k])continue;
+          if(z[j])pixels[k]=mix(pixels[k],colour[j],mask[k]);
+          if(weight)pixels[k]=mix(pixels[k],0xff5c3117,weight*11);
         }
       }
     }
@@ -1319,11 +1361,16 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         c=Math.cos(yaw); s=Math.sin(yaw);
         p=Math.sin(pitch); q=Math.cos(pitch);
         pixels.fill(0); depth.fill(0);
-        for (let i=0;i<count;i++)batch(fixed[i],fixed[i].fir&&cam.behindFirCut);
-        if (count) {background.set(pixels); zBuffer.set(depth);}
+        for (let i=0;i<count;i++)batch(fixed[i],fixed[i].fir&&cam.behindFirCut,valid);
+        if (count) {
+          if(!valid)snowGrain();
+          reflectLake(valid);
+          background.set(pixels); zBuffer.set(depth);
+        }
         valid=count>0;
       }
       for (let i=0;i<chunks.length;i++) if (chunks[i].dynamic) batch(chunks[i]);
+      if (count&&reflecting)reflectActors();
       ctx.putImageData(frame,0,0);
     }
     function occluded(x,y,d,r){

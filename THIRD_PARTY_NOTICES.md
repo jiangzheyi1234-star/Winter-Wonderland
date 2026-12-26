@@ -1,12 +1,18 @@
 # Third-party notices
 
+## Starbell Valley · After the Snow
+
+This local edition runs from `index.html` and the native WebGL 2 / Canvas modules in `journey/`. Its offline export embeds the same files, with no libraries or artwork loaded from the network. The three original mountain panoramas were created using the built-in image generation tool. See `studio/paintings/PROMPTS.md` for the source images and the prompts used. Blender, Playwright and FFmpeg are authoring or verification tools and are not bundled in the game.
+
+The notices below document earlier versions and reference material. The current entry point does not load the historical snow-globe code, particle-tree experiments, React or Three.js.
+
 ## Original Christmas Snow Globe scene
 
 - Repository: https://github.com/talizen/christmas-snow-globe
 - Pinned revision: `6cdc31ad6b5934070ad3defa957cd719c46580c5`
 - License: MIT
 - The original project provides the 3D winter village, Christmas tree, animated characters, character walk cycles, couple interactions, entrance animation, rendering and UI code.
-- The GitHub Actions workflow fetches this pinned revision, applies the custom Winter Wonderland configuration and publishes its Vite build.
+- An older GitHub Actions workflow fetched this pinned revision, applied the custom Winter Wonderland configuration and published its Vite build.
 
 The original project's MIT license:
 
@@ -30,7 +36,7 @@ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
 FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
 ```
 
-## Runtime dependencies
+## Historical runtime dependencies
 
 The upstream project declares React, React DOM, Three.js and Vite dependencies in its `package.json` and `package-lock.json`. Their respective licenses and notices remain with their packages in the upstream build process.
 

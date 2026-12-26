@@ -26,13 +26,13 @@ window.createTrails=function(env){
     if(calm)return;
     const travel=hypot(p.x-px,p.z-pz,p.y-py);
     if(dt>0&&Number.isFinite(dt))clock+=dt;
-    if(py===undefined||!(dt>0)||dt>.3||travel>dt*33+.13||flight!==p.flying){
+    if(!p.flying||py===undefined||!(dt>0)||dt>.3||travel>dt*33+.13||flight!==p.flying){
       history.length=0;emission=0;
     }else{
       while(history.length&&clock-history[0].time>.76)history.shift();
       if(travel>dt*.63){
         const yaw=p.yaw-direction,delta=Math.atan2(sin(yaw),cos(yaw));
-        const power=p.flying?1:!p.grounded?.89:.43+.47*smooth((travel/dt-5)*.24);
+        const power=1;
         const n=Math.floor((emission+dt)/period+1e-8);
         for(let j=1;j<=n;j++){
           const offset=period*j-emission,f=offset/dt;
@@ -139,6 +139,48 @@ window.createTrails=function(env){
       fx.stroke(path);
     }
   }
+  // The lake sends a ripple up through the trees. The six arcs are anchored
+  // at the cast point so gliding away reveals the whole figure in reflection.
+  function snowCrown(g,r,fx){
+    const t=r.age;
+    if(t<.18||t>4.72)return;
+    for(let i=0;i<6;i++){
+      const u=clamp((t-.18-.12*(i%3))/3.92);
+      const size=smooth(u*5)*smooth((1-u)*3.1);
+      if(size<.005)continue;
+      const color=i%2?lilac:mint;
+      const path=[];
+      for(let k=0;k<=30;k++){
+        const f=u-k*.009;
+        if(f<0)break;
+        const a=r.angle+PI*i/3+f*(2.36-.64*f);
+        const radius=2.25+1.43*sin(PI*f)+f*.75;
+        const x=r.x+radius*cos(a),z=r.z+radius*sin(a);
+        const y=r.y+.22+f*4.58+.45*sin(2*PI*f);
+        const tip=fx.visibility(x,y,z)*size;
+        const w=(1-k/31)*tip;
+        path.push([x,y,z,.021*w,mix(color,white,.75*w)]);
+        if(k===0&&tip>.02){
+          const flake=g.local(x,y,z,a+.53+t*.9,.29*tip);
+          for(let j=0;j<6;j++){
+            const ray=(len,offset)=>{
+              const angle=j*PI/3+.56*t;
+              return [len*cos(angle)-offset*sin(angle),len*sin(angle)+offset*cos(angle),0];
+            };
+            flake.quad(ray(.02,0),ray(.48,.062),ray(1,0),ray(.48,-.062),'!e8ffff');
+            for(const side of [-1,1])flake.tri(ray(.46,0),ray(.65,0),ray(.82,.27*side),i%2?'!f2ceff':'!88faff');
+          }
+          flake.glow(0,0,0,i%2?'#e2aaff':'#6af9ff',3.85);
+          fx.spark([x,y,z],.12*w,white);
+        }
+        if(k%3===2){
+          const theta=7*f+k*.87;
+          fx.spark([x+.18*cos(theta),y+.16*sin(theta),z],.047*w,color);
+        }
+      }
+      if(path.length>1)fx.stroke(path);
+    }
+  }
   function bloom(p){
     if(rime.some(a=>a.big&&a.age<.46))return false;
     for(let i=rime.length-1;i>=0;i--)if(rime[i].big)rime.splice(i,1);
@@ -218,9 +260,9 @@ window.createTrails=function(env){
       }
     }
   }
-  function print(x,z,yaw,speed){
+  function print(x,z,yaw,speed,aligned=false){
     const c=cos(yaw),s=sin(yaw);
-    x+=foot*.123*c;z+=foot*.123*s;
+    if(!aligned){x+=foot*.123*c;z+=foot*.123*s;}
     const y=env.height(x,z);
     if((env.lake(x,z)&&!bridge(x,z))||palace(x,z)){
       if(rime.length<15)rime.push({x,z,y,angle:yaw,age:0});
@@ -249,7 +291,13 @@ window.createTrails=function(env){
     const grounded=p.grounded&&!p.flying&&abs(p.y-env.height(p.x,p.z))<.06;
     if(grounded&&planted&&dt>0){
       const dx=p.x-px,dz=p.z-pz,d=hypot(dx,dz);
-      if(d>1e-5&&d<=dt*15+.05){
+      if(p.steps?.contacts){
+        for(const hit of p.steps.contacts){
+          foot=hit.side;print(hit.x,hit.z,hit.yaw,hit.speed,true);
+        }
+        p.steps.contacts.length=0;
+        stride=0;
+      }else if(d>1e-5&&d<=dt*15+.05){
         const spacing=PI/(p.speed>6.5?1.91:2.56); // Match the two walking cadences.
         stride+=d;
         while(stride>=spacing){
@@ -268,7 +316,10 @@ window.createTrails=function(env){
     if(!calm&&!(cam?.macro>.15)&&(history.length||rime.length)){
       const fx=silk(g,cam);
       if(history.length)wake(g,fx);
-      for(const r of rime)if(r.big)plume(g,r,fx);
+      for(const r of rime)if(r.big){
+        plume(g,r,fx);
+        if(env.garden.distance(r.x,r.z)<7.5)snowCrown(g,r,fx);
+      }
     }
     for(const r of rime)iceFlower(g,r);
     for(const m of marks){

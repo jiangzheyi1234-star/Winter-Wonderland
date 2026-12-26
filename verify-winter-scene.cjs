@@ -5,10 +5,30 @@ const assert = require('node:assert/strict');
 const {mkdirSync} = require('node:fs');
 const {execFileSync} = require('node:child_process');
 const {join} = require('node:path');
-const base = 'http://127.0.0.1:4173/Winter-Wonderland/';
+const base = process.env.WINTER_BASE_URL || 'http://127.0.0.1:4173/Winter-Wonderland/';
 const report = process.env.WINTER_REPORT_DIR || 'winter-visual-report';
 mkdirSync(report,{recursive:true});
 execFileSync(process.execPath,[require.resolve('./test/field.cjs')],{stdio:'inherit'});
+execFileSync(process.execPath,[require.resolve('./test/gait.cjs')],{stdio:'inherit'});
+execFileSync(process.execPath,[require.resolve('./test/cape.cjs')],{stdio:'inherit'});
+execFileSync(process.execPath,[require.resolve('./test/treads.cjs')],{stdio:'inherit'});
+
+// Exercise the normal save hook without having to wait for an autosave.
+const readSave = (page,flush=false)=>page.evaluate(flush=>{
+  if(flush)window.dispatchEvent(new Event('pagehide'));
+  return JSON.parse(localStorage.getItem('aurora.pals.journey.1'));
+},flush);
+async function reloadAt(page,x,z){
+  // Install the fixture after the old document's pagehide, only once.
+  await page.addInitScript(({x,z})=>{
+    const slot='testSlot:'+x+','+z;
+    if(sessionStorage.getItem(slot))return;
+    sessionStorage.setItem(slot,'yes');
+    localStorage.setItem('aurora.pals.journey.1',JSON.stringify({x,z,yaw:0}));
+  },{x,z});
+  await page.reload();
+  await page.waitForSelector('body[data-ready="yes"]',{timeout:40000});
+}
 
 async function verify(browser, mode) {
   const mobile=mode==='mobile',software=mode==='software';
@@ -20,20 +40,25 @@ async function verify(browser, mode) {
     HTMLCanvasElement.prototype.getContext=function(type,...args){
       return type==='webgl2'? null : get.call(this,type,...args);
     };
-    if(!sessionStorage.getItem('testSlot')){
-      sessionStorage.setItem('testSlot','yes');
-      localStorage.setItem('aurora.pals.journey.1',JSON.stringify({x:1.1,z:33.1,yaw:0}));
-    }
   });
   const page=await context.newPage(),errors=[];
   const el=id=>page.locator('#'+id);
-  const snap=name=>page.screenshot({path:join(report,mode+'-'+name+'.png'),timeout:30000});
-  const ready=async()=>{
+  // A software WebGL capture can take an extra render while the ice stair
+  // settles. Asset, shader and interaction assertions still run separately.
+  const snap=name=>page.screenshot({path:join(report,mode+'-'+name+'.png'),timeout:75000});
+  const ready=async(expected='铃风镇')=>{
     await page.waitForSelector('body[data-ready="yes"]',{timeout:40000});
     assert.equal(await page.locator('body').getAttribute('data-renderer'),software?'software':'webgl2');
-    assert.equal(await el('zone').innerText(),'铃风镇');
+    const zone=await el('zone').innerText();
+    if(expected instanceof RegExp)assert.match(zone,expected);
+    else assert.equal(zone,expected);
+    return zone;
   };
   const tap=async id=>mobile?el(id).tap():el(id).click();
+  const travel=async zone=>{
+    if(mobile)await tap('garden');else await page.keyboard.press('g');
+    await page.waitForFunction(name=>document.getElementById('zone').textContent===name,zone);
+  };
   page.on('pageerror',err=>{console.error(err);errors.push(err.message);});
   page.on('console',msg=>{
     if (/WebGL: INVALID_|GL_INVALID_|shader.*(?:error|fail)/i.test(msg.text())) errors.push(msg.text());
@@ -41,11 +66,21 @@ async function verify(browser, mode) {
   page.on('response',res=>{if(res.status()>=400)errors.push(res.status()+' '+res.url());});
   try {
     await page.goto(base);
-    await ready();
-    await snap('start');
+    const shore=await ready(/^(冰花庭|白桦湾)$/);
+    await snap('shore');
+    const {x,z,yaw}=await readSave(page,true);
+    assert.deepEqual([x,z,yaw],[34,-6,-.163]);
+    assert.equal(await page.locator('#garden span').textContent(),'返回村口');
     assert.equal(await el('friend').innerText(),'雪铃狐');
     assert.equal(await el('total').innerText(),'1/8');
     assert.match(await el('festive').innerText(),/点亮圣诞树/);
+    await travel('铃风镇');
+    assert.equal(await page.locator('#garden span').textContent(),'前往'+shore);
+    const home=await readSave(page);
+    assert.deepEqual([home.x,home.z,home.yaw],[0,37,0]);
+    await el('notice').waitFor({state:'hidden'});
+    await snap('start');
+    console.log('Verified',mode,'fresh shoreline spawn and return to the village.');
     if(!mobile&&!software){
       await page.keyboard.press('v');
       assert.equal(await el('closeup').textContent(),'恢复视角');
@@ -54,6 +89,15 @@ async function verify(browser, mode) {
       await snap('portrait');
       await page.keyboard.press('v');
       assert.equal(await el('closeup').textContent(),'人物近景');
+      await page.keyboard.press('j');
+      assert.equal(await el('trackingShot').textContent(),'结束跟拍');
+      await page.keyboard.down('w');
+      await page.waitForTimeout(850);
+      await snap('tracking');
+      await page.keyboard.up('w');
+      await page.keyboard.press('j');
+      assert.equal(await el('trackingShot').textContent(),'侧面跟拍');
+      await page.keyboard.press('r');
       await page.keyboard.press('q');
       await page.waitForTimeout(1200);
       await snap('blossom');
@@ -61,6 +105,8 @@ async function verify(browser, mode) {
       await el('hud').waitFor({state:'visible'});
     }
     if(software) {
+      await reloadAt(page,1.1,33.1);
+      await ready();
       assert.match(await el('interact').innerText(),/桃绒兔/);
       await page.keyboard.press('e');
       await page.keyboard.press('1');
@@ -85,12 +131,22 @@ async function verify(browser, mode) {
         await el('up').waitFor({state:'visible'});
       }
       await tap('openMap');
-      assert.equal(await page.locator('#spots button').count(),8);
+      assert.equal(await page.locator('#spots button').count(),9);
+      await page.locator('#spots').getByRole('button',{name:shore}).waitFor();
       await snap('map');
       await page.getByRole('button',{name:'星霜城',exact:true}).click();
       await el('route').waitFor({state:'visible'});
       await tap('flight');
       assert.equal(await el('flight').getAttribute('aria-pressed'),'true');
+      await travel(shore);
+      assert.equal(await el('flight').getAttribute('aria-pressed'),'false');
+      await snap('garden');
+      await page.reload();
+      await ready(shore);
+      await tap('garden');
+      await page.waitForFunction(()=>document.getElementById('zone').textContent==='铃风镇');
+      await tap('flight');
+      console.log('Verified',mode,'garden travel, save and return.');
       if(mobile){
         await el('down').waitFor({state:'visible'});
         await page.setViewportSize({width:844,height:390});
@@ -145,7 +201,11 @@ async function verify(browser, mode) {
   }
 }
 (async()=>{
-  const browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
+  // CI uses SwiftShader. Local testing can exercise the installed browser's
+  // graphics driver as well. Both runs include a separate forced 2D context.
+  const browser=await chromium.launch(process.env.WINTER_CHROME==='1'
+    ? {channel:'chrome'}
+    : {args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
   try {
     for(const mode of ['desktop','mobile','software']) await verify(browser,mode);
     const holiday=await browser.newContext({viewport:{width:1280,height:800}});
@@ -174,6 +234,18 @@ async function verify(browser, mode) {
     assert.equal(await page.locator('#amount').innerText(),'8');
     assert.deepEqual(errors,[]);
     console.log('Verified holiday rewards, light replay and old save compatibility.');
+    await reloadAt(page,0,-78.1);
+    assert.match(await page.locator('#interact').innerText(),/许愿/);
+    await page.keyboard.press('e');
+    const wish='愿白桦林迎来初雪';
+    await page.locator('#wish input').fill(wish);
+    await page.locator('#wish button').click();
+    assert.ok((await page.locator('#notice').textContent()).includes(wish));
+    assert.equal(await page.locator('#wish input').inputValue(),'');
+    assert.ok(!JSON.stringify(await readSave(page,true)).includes(wish));
+    await page.screenshot({path:join(report,'wish.png')});
+    assert.deepEqual(errors,[]);
+    console.log('Verified the palace wish and that its text is not stored in the save.');
     await holiday.close();
     // The software GL runner shares its worker pool among open tabs.
     // Isolate each capture and wait for the game to commit its first frame.

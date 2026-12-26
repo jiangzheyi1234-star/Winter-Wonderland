@@ -1,0 +1,8 @@
+node_modules/
+/dist/
+/studio/build/
+/winter-visual-report/
+/Starbell.html
+__pycache__/
+*.py[cod]
+*.blend[0-9]*

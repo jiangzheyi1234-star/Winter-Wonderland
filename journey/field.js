@@ -15,7 +15,8 @@ window.createField=function(env,ctrl,notify) {
   const sites=[
     ['castle','星霜城',0,-66],['town','铃风镇',0,60],['peach','桃花亭',74,-2],
     ['mill','雪风磨坊',-83,26],['moon','月环遗迹',62,75],['lake','星镜湖',0,-18],
-    ['ridge','霜松岭',-78,-69],['summit','静夜峰',84,-92]
+    ['ridge','霜松岭',-78,-69],['summit','静夜峰',84,-92],
+    ['garden','白桦湾',env.garden.x,env.garden.z]
   ].map(([id,name,x,z])=>({id,name,x,z}));
   const fixed=[
     ['npc','旅人阿栎',-7.2,35.6,1,'你看，北边的花丛动了一下！走近野生精灵，跟着它唱三音小调，就能和它成为朋友。'],
@@ -41,6 +42,10 @@ window.createField=function(env,ctrl,notify) {
     friends,bells,presents,starlit:presents.has(0)&&saved.starlit!==false,near:null,focus:null,tracked:null,unsaved:false};
   if(Number.isFinite(saved.x)&&Number.isFinite(saved.z)&&abs(saved.x)<130&&saved.z<124&&saved.z>-136){
     if(ctrl.place(saved.x,saved.z)&&Number.isFinite(saved.yaw))ctrl.rig.yaw=p.yaw=saved.yaw;
+  }
+  else if(typeof document!=='undefined'){
+    const {x,z,yaw}=env.garden;
+    if(ctrl.place(x,z))ctrl.rig.yaw=p.yaw=yaw;
   }
   // Keep a cooldown across reloads but never trust a timestamp beyond one cycle.
   const remaining=(list,i,limit)=>min(limit,max(0,((Number(list?.[i])||0)-Date.now())/1000));
@@ -69,7 +74,7 @@ window.createField=function(env,ctrl,notify) {
   // A few predictable habitats make even rare species discoverable with a hint.
   const homes=[
     [1,2.47,32.9],[2,-2.34,29.8],[1,-10,41],[0,5.8,55],[2,2.6,70],
-    [0,-8.8,-37],[2,5.5,12],[3,5.5,-9],[3,-8.5,-23],[3,22,-12],[3,-35,-18],[3,-24,-31],[3,39,-24],
+    [0,-8.8,-37],[2,5.5,12],[3,5.5,-9],[3,-8.5,-23],[3,6,-25],[3,-35,-18],[3,-24,-31],[3,-42,-19],
     [4,-78,28],[4,-93,32],[4,-52,22],[2,-35,29],[2,-62,-8],[4,-102,-21],
     [1,64,6],[1,83,6],[5,68,-4],[5,62,70],[1,32,91],[5,83,84],
     [6,-76,-68],[6,-87,-72],[6,-21,-65],[6,21,-65],[0,11,-40],[0,6,-64],
@@ -163,11 +168,15 @@ window.createField=function(env,ctrl,notify) {
       for(let i=0;i<3;i++){
         const q=party[i],a=poses[i];
         q.x=a.x;q.z=a.z;q.y=a.y;q.yaw=q.angle=a.yaw;q.move=p.move;q.turn=0;q.visible=true;
+        q.distance=(q.distance||0)+dt*p.speed;q.speed=p.speed;
       }
       buddy.y+=.03;gait.phase=p.phase;gait.move=p.move;
       return;
     }
-    const out=state.ally===3&&env.lake(p.x,p.z)?1.45:.32;
+    // In a tracking shot, compensate for the fox's response time so its
+    // head remains just ahead of the hem even as the traveller accelerates.
+    const ahead=ctrl.rig.tracking&&!p.flying?.122*min(5,p.steps?.speed||p.speed):0;
+    const out=state.ally===3&&env.lake(p.x,p.z)?1.45:.32+ahead;
     let travel=0;
     for(let i=0;i<3;i++){
       const q=partyOrder[i];
@@ -180,7 +189,7 @@ window.createField=function(env,ctrl,notify) {
       const dx=a.x-q.x,dz=a.z-q.z,d=hypot(dx,dz);
       // Settle immediately on load or after using the village return.
       if(!Number.isFinite(d)||d>7||!dt||q.yaw==null||env.blocked(q.x,q.z,.30,floorAt(q.x,q.z))){
-        q.x=a.x;q.z=a.z;q.y=a.y;q.yaw=q.angle=p.yaw;q.move=0;
+        q.x=a.x;q.z=a.z;q.y=a.y;q.yaw=q.angle=p.yaw;q.move=0;q.distance=0;q.speed=0;
         continue;
       }
       const k=1-Math.exp(-dt*(i===0?5.8:i===1?7:4.8));
@@ -200,7 +209,11 @@ window.createField=function(env,ctrl,notify) {
         }else{x=q.x;z=q.z;}
       }
       const moved=hypot(x-q.x,z-q.z);
-      const direction=moved>.012&&d>.3?atan2(x-q.x,q.z-z):p.yaw+(i===0?.22:0);
+      const stepSpeed=moved/dt;
+      const direction=stepSpeed>.12&&d>.02?atan2(x-q.x,q.z-z):p.yaw+(i===0?.16:0);
+      q.distance=(q.distance||0)+min(moved,dt*10);
+      q.speed=((q.speed||0)-min(10,stepSpeed))*Math.exp(-dt*13)+min(10,stepSpeed);
+      if(q.speed<.006)q.speed=0;
       q.yaw+=shortest(direction-q.yaw)*(1-Math.exp(-dt*7.4));
       q.angle=q.yaw;
       q.x=x;q.z=z;
@@ -256,7 +269,17 @@ window.createField=function(env,ctrl,notify) {
     state.near=skyway.mode?null:nearby();
   }
   const shadow=trails.shadow;
+  function drawResident(g,cam,t,a,yaw,detail){
+    if(!cam.focus)shadow(g,a.x,a.z,a.y,.52);
+    drawTraveler(g.local(a.x,a.y+.003,a.z,yaw),0,0,t+a.x,a.id,false,0,{detail});
+  }
   function draw(g,cam,t){
+    // Reverse shot from the traveller's point of view. Keep the resident
+    // breathing and blinking without putting the party in front of the lens.
+    if(cam.speaker){
+      drawResident(g,cam,t,cam.speaker,cam.faceYaw,true);
+      return;
+    }
     skyway.draw(g,cam,t);
     trails.draw(g,cam);
     // Guard the line from the lens to the traveller. A pet halfway down
@@ -270,10 +293,15 @@ window.createField=function(env,ctrl,notify) {
       const clear=min(1,max(0,(d-.62)/.59))+min(1,max(0,(depth-.79)/.16));
       q.view=q.visible===false?0:depth<0?1:min(1,clear);
     }
-    drawSnowPair(g,gait,cam,t,1,placeCompanion);
-    wings.draw(g,cam,t);
-    drawSleigh(g,t);
-    drawWishes(g,cam,t);
+    // Keep the walking composition to the traveler and one chosen companion.
+    // The guardians appear when guiding the party along the ice stair.
+    if(skyway.mode)drawSnowPair(g,gait,cam,t,.82,placeCompanion);
+    else {stag.view=0;sprite.view=0;}
+    if(state.starlit){
+      wings.draw(g,cam,t);
+      drawSleigh(g,t);
+      drawWishes(g,cam,t);
+    }
     if(state.starlit){
       // A companion light, deliberately offset from the shoulder and fox.
       const x=p.x+.58*cos(p.yaw)+.072*sin(t*1.46),z=p.z+.58*sin(p.yaw)+.12;
@@ -293,22 +321,22 @@ window.createField=function(env,ctrl,notify) {
     const ahead=a=>((a.x-cam.x)*sy-(a.z-cam.z)*cy)*cp+(a.y-cam.y)*sp>-.45;
     if(hypot(cam.x-p.x,cam.z-p.z,cam.y-p.y-1)>.94){
       if(!cam.focus)shadow(g,p.x,p.z,p.y,.42);
-      const hero=g.local(p.x,p.y+.014,p.z,p.yaw);
+      const hero=g.local(p.x,p.y+.003,p.z,p.yaw);
       drawTraveler(hero,p.phase,p.grounded?p.move:p.flying?.15:.56,t,0,p.flying,skyway.sparkle,
-        {lean:p.lean,bank:p.bank,land:p.land,detail:hypot(ax,az,ay+.31)<3.9});
+        {lean:p.lean,bank:p.bank,land:p.land,steps:p.steps,flight:p.flying,grounded:p.grounded,detail:hypot(ax,az,ay+.31)<3.9});
       if(p.flying)drawGlider(hero,t);
     }
     const b=buddy;
     const cut=a=>cam.macro>.15&&hypot(cam.x-a.x,cam.y-a.y-1,cam.z-a.z)<1.13;
     if(ahead(b)&&!cut(b)&&b.view>.008){
       if(!cam.focus)shadow(g,b.x,b.z,b.y,.48);
-      drawSpirit(g.local(b.x,b.y+.046,b.z,b.angle,b.view),state.ally,t,b.move,true);
+      drawSpirit(g.local(b.x,b.y+.024,b.z,b.angle,b.view*.69),state.ally,t,b.move,true,b);
     }
     for(const a of wildlife){
       const d=dist(a);
-      if(d>42||!ahead(a)||cut(a)||a.sleep>0||!unlocked(a.id))continue;
+      if(d>(a.id===7?42:22)||!ahead(a)||cut(a)||a.sleep>0||!unlocked(a.id))continue;
       if(!cam.focus)shadow(g,a.x,a.z,a.y,.43);
-      drawSpirit(g.local(a.x,a.y+.05,a.z,a.angle,a.id===7?1.5:1.02),a.id,t+a.time,a.move,d<13);
+      drawSpirit(g.local(a.x,a.y+.05,a.z,a.angle,a.id===7?1.18:.68),a.id,t+a.time,a.move,d<13);
     }
     for(const a of fixed) {
       if(!ahead(a)||cut(a)||dist(a)>52)continue;
@@ -320,10 +348,7 @@ window.createField=function(env,ctrl,notify) {
           g.ell(a.x,y,a.z,.069,.144,.069,'!fff08c',4,2);g.glow(a.x,y,a.z,'#ffd74a',.72);
         }
       }
-      if(a.type==='npc'){
-        if(!cam.focus)shadow(g,a.x,a.z,a.y,.52);
-        drawTraveler(g.local(a.x,a.y+.04,a.z,d<6?face(a,p):a.x>0?-1.2:1.1),0,0,t+a.x,a.id);
-      }
+      if(a.type==='npc')drawResident(g,cam,t,a,d<6?face(a,p):a.x>0?-1.2:1.1,d<9);
       if(a.type==='chime'){
         const y=a.y+1.4+sin(t*2.3+a.id)*.085,col=bells.has(a.id)?'#92f6fe':'#ffce45';
         g.tube(a.x,y,a.z,.37,.18,.47,col,10);g.tube(a.x,y-.04,a.z,.4,.4,.075,'#ff9433',10);
@@ -334,11 +359,12 @@ window.createField=function(env,ctrl,notify) {
     }
     for(const a of fruit){
       if(dist(a)>28||!ahead(a)||a.sleep>0)continue;
-      const y=a.y+.48+.085*sin(2*t+a.x);
-      g.ell(a.x,y,a.z,.2,.22,.19,'#fe3258',8,5);
-      g.ell(a.x-.06,y+.07,a.z+.15,.04,.04,.04,'!fff6c2',5,3);
-      g.ell(a.x+.08,y+.24,a.z,.15,.052,.072,'#65c535',6,3);
-      g.glow(a.x,y,a.z,'#ffbd4a',.68);
+      const y=a.y+.19+.025*sin(1.9*t+a.x);
+      g.ell(a.x,y,a.z,.122,.13,.12,'#b43742',8,5);
+      g.ell(a.x-.039,y+.066,a.z+.091,.027,.022,.026,'#ffd4ba',5,3);
+      g.ell(a.x+.069,y+.121,a.z,.093,.024,.048,'#55745b',6,3);
+      g.ell(a.x-.063,y+.134,a.z-.023,.071,.023,.044,'#77926a',6,3);
+      if(dist(a)<6)g.glow(a.x,y,a.z,'#ffce77',.32);
     }
   }
   function region(){
@@ -346,6 +372,7 @@ window.createField=function(env,ctrl,notify) {
     const {x,z}=p;
     if(abs(x)<37&&z<-45&&z>-103)return '星霜城';
     if(z>23&&z<81&&abs(x)<38)return '铃风镇';
+    if(env.garden.distance(x,z)<7.5)return '白桦湾';
     if(lakeArea())return '星镜湖';
     if(z<-33)return x>46?'静夜峰':x<-42?'霜松岭':'冰晶原野';
     if(x< -38)return '风车草原';

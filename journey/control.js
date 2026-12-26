@@ -5,7 +5,7 @@ window.createTravelerControl = function createTravelerControl(env) {
   const clamp=(x,a,b)=>max(a,min(b,x));
   const p={x:0,y:0,z:37,yaw:0,phase:0,move:0,speed:0,flying:false,grounded:true};
   const rig={yaw:0,tilt:.251,distance:5.82};
-  const skyway=createSkyway(env,p,rig);
+  const skyway=createSkyway(env,p,rig), gait=footwork(env,p,()=>skyway.onIce);
   const radius=.34, height=1.82;
   let vx=0,vy=0,vz=0,jumpHeld=false,grace=0,buffered=0;
   const calm=!!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
@@ -68,7 +68,7 @@ window.createTravelerControl = function createTravelerControl(env) {
     p.speed=p.phase=p.move=0; p.grounded=true; p.flying=false;
     vx=vy=vz=grace=buffered=lift=elapsed=turnRate=pace=impact=0;
     p.lean=p.bank=p.land=0;floorY=p.y;settled=false;
-    jumpHeld=false; arm=rig.distance;
+    jumpHeld=false; arm=14;gait.reset();
   }
   function place(x,z) {
     if (!Number.isFinite(x)||!Number.isFinite(z)) return false;
@@ -96,7 +96,7 @@ window.createTravelerControl = function createTravelerControl(env) {
   }
   function zoom(delta) {
     if(delta)skyway.manual();
-    if (Number.isFinite(delta)) rig.distance=clamp(rig.distance+delta,1.14,14);
+    if (Number.isFinite(delta)) rig.distance=clamp(rig.distance+delta,rig.tracking?2.8:1.14,14);
   }
   function fly() {
     skyway.cancel(true);
@@ -118,7 +118,7 @@ window.createTravelerControl = function createTravelerControl(env) {
     return true;
   }
   function integrate(dt,tx,tz,ty) {
-    const gain=1-exp(-dt*(p.flying?11:p.grounded?17:8));
+    const gain=1-exp(-dt*(p.flying?11:p.grounded?(tx||tz?10.75:14.75):8));
     vx+=(tx-vx)*gain; vz+=(tz-vz)*gain;
     if (abs(vx)<.0001) vx=0;
     if (abs(vz)<.0001) vz=0;
@@ -170,15 +170,28 @@ window.createTravelerControl = function createTravelerControl(env) {
   function step(dt,input={}) {
     if (!Number.isFinite(dt)||dt<=0) return p;
     dt=min(.25,dt); elapsed=min(.25,elapsed+dt);
+    const priorX=p.x,priorZ=p.z,priorYaw=p.yaw,priorY=p.y;
     if(skyway.step(dt,input)){
+      const stair=skyway.treadPose?.(dt);
+      if(stair){
+        gait.reset();p.steps=stair;p.phase=stair.phase;p.move=stair.walk;
+      }else{
+        const dx=p.x-priorX,dz=p.z-priorZ,da=p.yaw-priorYaw;
+        if(hypot(dx,dz)>dt*12+.02)gait.reset();
+        gait.tick(dt,dx,dz,atan2(sin(da),cos(da)),(p.y-priorY)/dt,p.speed>.08||abs(da)>.002);
+      }
       vx=vy=vz=buffered=grace=turnRate=pace=impact=0;
       p.lean=p.bank=p.land=0;floorY=p.y;jumpHeld=!!input.jump;
       return p;
     }
     const f=input.forward||0, r=input.right||0, s=sin(rig.yaw),c=cos(rig.yaw);
     const boost=Number.isFinite(input.boost)?clamp(input.boost,0,3):1;
-    const base=p.flying?(input.sprint?18:12):(input.sprint?9:5);
-    const speed=base*boost/max(1,hypot(f,r));
+    const base=p.flying?(input.sprint?18:12):(input.sprint?4.52:1.64);
+    // Let the foot pivot before pushing off in a radically different direction.
+    const wanted=(f||r)?rig.yaw+atan2(r,f):p.yaw;
+    const alignment=cos(wanted-p.yaw);
+    const drive=p.flying||!p.grounded?1:.032+.968*clamp((alignment-.069)*1.147,0,1);
+    const speed=base*boost*drive/max(1,hypot(f,r));
     const tx=(s*f+c*r)*speed,tz=(s*r-c*f)*speed;
     const ty=(Number(!!input.jump)-Number(!!input.down))*(input.sprint?13:8);
     if (input.jump&&!jumpHeld&&!p.flying) buffered=.14;
@@ -188,9 +201,9 @@ window.createTravelerControl = function createTravelerControl(env) {
     const n=Math.ceil(dt*max(90,9*max(abs(vx),abs(vz),abs(tx),abs(tz),abs(vy))));
     for(let i=0;i<n;i++) integrate(dt/n,tx,tz,ty);
     const traveled=hypot(p.x-x,p.z-z);
-    p.phase+=traveled*(input.sprint ? 1.91 : 2.56);
+    if(!p.grounded)p.phase+=traveled*.61;
     p.speed=traveled/dt;
-    p.move+=(min(1,p.speed/4)*(p.flying ? .25 : 1)-p.move)*(1-exp(-dt*14));
+    p.move+=(min(1,p.speed/1.53)*(p.flying ? .25 : 1)-p.move)*(1-exp(-dt*14));
     if (p.move<.0001) p.move=0;
     // Critically damp the facing angle, with a speed limit on reversals. A
     // short deceleration keeps the shoulders moving as the last foot settles.
@@ -198,24 +211,27 @@ window.createTravelerControl = function createTravelerControl(env) {
     if(f||r){
       const a=atan2(tx,-tz)-p.yaw;
       const error=atan2(sin(a),cos(a));
-      const rate=p.flying?14:21,decay=exp(-rate*dt);
+      const rate=p.flying?14:15.5,decay=exp(-rate*dt);
+      const swivel=p.flying?9.92:8.35-4.1*clamp((p.speed-1.32)/2.64,0,1);
       const speed=turnRate-rate*error;
-      twist=clamp(error+(speed*dt-error)*decay,-dt*11.4,dt*11.4);
-      turnRate=clamp((turnRate-rate*speed*dt)*decay,-11.4,11.4);
+      twist=clamp(error+(speed*dt-error)*decay,-dt*swivel,dt*swivel);
+      turnRate=clamp((turnRate-rate*speed*dt)*decay,-swivel,swivel);
     }else{
       twist=turnRate*(1-exp(-dt*35))/35;
       turnRate*=exp(-dt*35);
     }
     p.yaw+=twist;
+    gait.tick(dt,p.x-x,p.z-z,twist,vy,!!(f||r));
+    if(p.grounded&&p.steps)p.move=p.steps.walk;
     if(!calm){
       // A planted step follows the ground immediately. The lens glides over
       // kerbs and bridge seams, without losing sight of the feet on a jump.
-      const heightLag=p.flying?.29:p.grounded?.21:.45;
-      floorY=p.y+clamp((floorY-p.y)*exp(-dt*(p.grounded?12:8)),-heightLag,heightLag);
+      const heightLag=p.flying?.29:.45;
+      floorY=p.y+clamp((floorY-p.y)*exp(-dt*(p.grounded?8.6:7)),-heightLag,heightLag);
       if(abs(floorY-p.y)<.0001)floorY=p.y;
       if(!wasGrounded&&p.grounded)impact=clamp((-fall-2.2)*.013,0,.09);
       p.land+=(impact-p.land)*(1-exp(-dt*26));impact*=exp(-dt*12);
-      const running=clamp((p.speed-4.5)/5,0,1);
+      const running=clamp((p.speed-1.96)/2.56,0,1);
       pace+=(running-pace)*(1-exp(-dt*5.7));
       if(abs(running-pace)<.001)pace=running;
       p.lean+=((.026+.109*pace)*p.move-p.lean)*(1-exp(-dt*11));
@@ -247,17 +263,57 @@ window.createTravelerControl = function createTravelerControl(env) {
     }
     return distance;
   }
+  // Cut to the listener's side of the conversation. This is an independent
+  // lens: a post behind the player must never raise it like the orbit boom.
+  function dialogueCamera(a,eyes,width,height,available){
+    const base=hypot(a.x-p.x,a.z-p.z)>.08?atan2(a.x-p.x,p.z-a.z):p.yaw;
+    const range=1.56,lift=.037,y=a.y+.003+eyes+lift;
+    let turn=0,d=0,best=-Infinity;
+    // Prefer a slight three-quarter view. Try the other shoulder and
+    // shorten the shot before putting the camera against a wall.
+    // Reverse the composition in the palace to open the nave behind the keeper.
+    const shoulder=a.z<0?-1:1;
+    for(const offset of [.265,-.265,.11,-.11,.49,-.49,0,.78,-.78,1.12,-1.12,1.59,-1.59,2.25,-2.25,PI]){
+      const angle=shoulder*offset;
+      const dx=-sin(base+angle),dz=cos(base+angle);
+      let clear=0;
+      for(let i=1;i<=13;i++){
+        const u=range*i/13,x=a.x+dx*u,z=a.z+dz*u;
+        if(occluded(x,y,z)||env.blocked(x,z,.23,y-.18))break;
+        clear=u;
+      }
+      const score=clear-.31*abs(abs(angle)-.265);
+      if(score>best){turn=angle;d=clear;best=score;}
+      if(best===range)break;
+    }
+    // Leave looking room on the far side of the face. The actual dialogue
+    // box determines the crop, including line wrapping on narrow phones.
+    const ray=base+turn,look=clamp(turn,-.32,.32),arm=max(.62,d);
+    const room=clamp(available,.38*height,.85*height);
+    const depth=arm-.145,focal=depth*min(1.24*room,1.82*width);
+    const pan=look*min(.26*width,.55*height);
+    const cam={x:a.x-sin(ray)*arm,y,z:a.z+cos(ray)*arm,
+      yaw:ray+atan2(pan,focal),pitch:-atan2(lift,depth)-atan2(height*.5-room*.395,focal),
+      focal,macro:1,speaker:a,faceYaw:ray+PI-look};
+    const span=hypot(arm,lift);
+    return guardFirs(cam,-sin(ray)*arm/span,lift/span,cos(ray)*arm/span,span+.13);
+  }
   function camera(focal) {
-    const yaw=rig.yaw,requested=skyway.eyeTilt(rig.tilt);
+    const profile=!!rig.tracking,yaw=rig.yaw-(profile?2.113:0);
     const sx=-sin(yaw),sz=cos(yaw);
     // Zoom deliberately towards the face, independent of wall avoidance.
     const close=clamp((4.45-rig.distance)/2.9,0,1);
-    const portrait=close*close*(3-2*close);
+    const portrait=profile?0:close*close*(3-2*close);
+    // The eastern terrace faces the high crown of the palace. Open
+    // the lens gradually on approach, without changing the orbit controls.
+    const around=clamp((14-env.garden.distance(p.x,p.z))/10,0,1);
+    const vista=profile?0:around*around*(3-2*around)*(1-portrait);
+    const requested=skyway.eyeTilt(rig.tilt)-.084*vista;
     const t=clamp((1.91-rig.distance)/.77,0,1);
     const macro=t*t*(3-2*t);
     const lag=settled?clamp(floorY-p.y,-.45,.45)*(1-portrait):0;
-    const pivot=p.y+skyway.correction+1.08+.29*portrait+.322*macro+lag;
-    const distance=rig.distance+.47*pace*(1-portrait);
+    const pivot=p.y+skyway.correction+(profile?.941:1.08)+.29*portrait+.322*macro+lag;
+    const distance=rig.distance+.24*pace*(1-portrait)+2.53*vista;
     const probe=(a,d)=>sweep(pivot,sx*cos(a),sin(a),sz*cos(a),d);
     const nominal=probe(requested,distance);
     // If backed into a corner, use the vertical space above the traveller.
@@ -288,22 +344,27 @@ window.createTravelerControl = function createTravelerControl(env) {
     if (limit-arm<.0001) arm=limit;
     elapsed=0;
     const cam={x:p.x+arm*dx,y:base+arm*dy,z:p.z+arm*dz,
-      yaw,pitch:-tilt+(.22-.182*portrait-.02*macro)*(1-.92*lift),
-      focal:focal*(1+.74*macro)*(1-.04*pace*(1-portrait)-.105*lift),macro};
-    // Tree silhouettes extend well beyond the trunk. Keep the full orbit
-    // and fade just the branches and ornaments between the lens and hero.
-    // The same test handles the village, courtyard and mountain forests.
-    const stop=arm+.13;
+      yaw,pitch:-tilt+(.22+.006*vista-.182*portrait-.02*macro)*(1-.92*lift),
+      focal:focal*(1+.74*macro)*(1-.04*pace*(1-portrait)-.105*lift-.134*vista),macro};
+    if(profile){
+      cam.pitch=-tilt;
+      cam.focal=focal*(1.386-.102*lift);
+    }
+    return guardFirs(cam,dx,dy,dz,arm+.13);
+  }
+  // Tree silhouettes extend well beyond the trunk. Fade just the branches
+  // and ornaments between the lens and the subject.
+  function guardFirs(cam,dx,dy,dz,stop){
     cam.firSight=[-dx,-dy,-dz,stop];
     cam.behindFirCut=(x,y,z)=>{
       if(y<=.138)return false;
       const u=x-cam.x,v=y-cam.y,w=z-cam.z;
       const depth=-u*dx-v*dy-w*dz;
-      const width=1.58+max(0,stop-depth)*1.55;
+      const width=.77+.117*max(0,depth);
       return depth<stop&&u*u+v*v+w*w-depth*depth<width*width;
     };
     return cam;
   }
   home();
-  return {p,rig,skyway,step,camera,turn,zoom,home,place,fly};
+  return {p,rig,skyway,step,camera,dialogueCamera,turn,zoom,home,place,fly};
 };

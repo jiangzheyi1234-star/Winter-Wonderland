@@ -8,9 +8,9 @@ global.localStorage = {
   setItem(key, value) { storage.set(key, String(value)); }
 };
 global.winterMusic = { chime(note) { notes.push(note); } };
-for (const script of ['drawing', 'trees', 'town', 'citadel', 'isles', 'starfir', 'festival', 'snow', 'valley',
+for (const script of ['drawing', 'trees', 'town', 'citadel', 'isles', 'starfir', 'festival', 'snow', 'shore', 'icegarden', 'valley',
                       'spirits', 'traveler', 'snowpath', 'royalfriends', 'crown', 'treads', 'skyway',
-                      'control', 'trails', 'moonwings', 'lanterns', 'sleigh', 'field']) {
+                      'footwork','control', 'trails', 'moonwings', 'lanterns', 'sleigh', 'field']) {
   require('../journey/' + script + '.js');
 }
 
@@ -60,16 +60,50 @@ assert.equal(field.unlocked(7), false);
 assert.equal(field.find(7), undefined);
 assert.ok(!field.visible().some(a => a.id === 7));
 
+// A lamp behind the player used to push the view above the post carrier.
+// Sweep the four residents' accessible approaches, including tight corners.
+{
+  const prev={x:p.x,z:p.z},before={...ctrl.rig};
+  let count=0;
+  const residents=fixed.filter(a=>a.type==='npc');
+  assert.equal(residents.length,4);
+  for(const a of residents) {
+    const eyes=[0,1.673,1.599,1.731][a.id];
+    for(const r of [.27,.91,1.73,2.53,3.18])for(let deg=0;deg<360;deg+=3) {
+      const theta=deg*Math.PI/180;
+      p.x=a.x+r*Math.sin(theta);p.z=a.z+r*Math.cos(theta);
+      if(env.blocked(p.x,p.z,.34,env.height(p.x,p.z)))continue;
+      const c=ctrl.dialogueCamera(a,eyes,1366,768,572);
+      finite(c.x,c.y,c.z,c.yaw,c.pitch,c.focal);
+      assert.equal(c.speaker,a);
+      assert.ok(distance(c,a)>1.04&&Math.cos(c.faceYaw-c.yaw)<-.83,a.name+' turned away');
+      assert.ok(abs(c.y-a.y-eyes)<.12,a.name+' outside eye level');
+      for(let k=1;k<=30;k++){
+        const x=a.x+(c.x-a.x)*k/30,z=a.z+(c.z-a.z)*k/30;
+        assert.ok(!env.blocked(x,z,.135,c.y-.15,true)&&!env.blocked(x,z,.19,c.y-.1),'blocked view of '+a.name);
+      }
+      count++;
+    }
+  }
+  assert.ok(count>2000);
+  assert.deepEqual(ctrl.rig,before);
+  Object.assign(p,prev);
+  console.log('Verified',count,'clear dialogue views with no change to exploration camera.');
+}
+
 const seen = new Set();
-for (let i = 0; i < 8; i++) {
-  const cam = ctrl.camera(540);
-  finite(cam.x, cam.y, cam.z, cam.pitch, cam.yaw, cam.focal);
-  for (const chunk of env.visible(cam, 960, 540)) {
+function checkChunks(chunks) {
+  for (const chunk of chunks) {
     if (seen.has(chunk.data)) continue;
     seen.add(chunk.data);
     mesh(chunk);
     finite(chunk.x, chunk.y, chunk.z, chunk.r);
   }
+}
+for (let i = 0; i < 8; i++) {
+  const cam = ctrl.camera(540);
+  finite(cam.x, cam.y, cam.z, cam.pitch, cam.yaw, cam.focal);
+  checkChunks(env.visible(cam,960,540));
   ctrl.turn(Math.PI / 4, 0);
 }
 assert.ok(seen.size > 0, 'no visible world geometry');
@@ -201,7 +235,8 @@ console.log('Verified clear views through both holiday firs.');
   assert.ok(frames*dt>42&&frames*dt<44);
   assert.equal(skyway.mode,'crown');
   assert.ok(abs(q.y-24.96)<.001);
-  for(let i=0;i<24;i++)control.step(dt,{right:1});
+  // Match the 1.64 m/s walk on the promenade, covering 2.3 metres.
+  for(let i=0;i<Math.ceil(1.4/dt);i++)control.step(dt,{right:1});
   assert.ok(q.x>2);
   skyway.toggle();
   assert.equal(skyway.mode,'return');
@@ -290,7 +325,8 @@ for (const { a } of wild) {
 }
 const first = {...buddy};
 const meetings = new Set(), regions = new Set();
-for (let i = 0; i < 800 && state.near?.type !== 'wish'; i++) {
+// The northbound route is 112 m. Allow 76 s at the new 1.64 m/s walk.
+for (let i = 0; i < Math.ceil(76/dt) && state.near?.type !== 'wish'; i++) {
   tick({ forward: 1 });
   assert.ok(!p.flying && abs(p.x) < .01, 'northbound walk left the centre line');
   regions.add(field.region());
@@ -346,9 +382,48 @@ function arrive(target, path = route(target)) {
   }
   tick();
   assert.ok(distance(target,p) < 1.15);
-  assert.equal(state.near, target, 'could not interact with ' + target.name);
+  if(target.id==='garden')assert.equal(field.region(),target.name);
+  else assert.equal(state.near, target, 'could not interact with ' + target.name);
   checkActors();
 }
+
+const garden=field.sites.find(s=>s.id==='garden');
+assert.match(garden.name,/^(冰花庭|白桦湾)$/);
+// Node starts in the village. Recreate the browser's eastern landing and
+// make sure place() did not quietly move the party to a different spot.
+{
+  const {x,y,z,yaw}=env.garden;
+  assert.deepEqual([x,z,yaw],[34,-6,-.163]);
+  assert.equal(distance(garden,env.garden),0);
+  assert.ok(free(x,z) && ctrl.place(x,z));
+  ctrl.rig.yaw=p.yaw=yaw;
+  field.tick(0,time);
+  assert.deepEqual([p.x,p.y,p.z],[x,env.height(x,z),z]);
+  assert.ok(p.grounded && !p.flying && p.y===y);
+  assert.equal(field.region(),garden.name);
+  assert.ok(buddy.visible && distance(p,buddy)<3);
+  const birch=env.trees.find(t=>t.type==='birch' && distance(t,p)<10);
+  assert.ok(birch && !free(birch.x,birch.z),'missing shoreline birch or trunk collision');
+  const cam=ctrl.camera(540);
+  assert.equal(cam.yaw,yaw);
+  assert.ok(distance(cam,p)>5,'shoreline camera blocked at landing');
+  const parts=env.visible(cam,960,540);
+  env.mirrors(cam,960,540);
+  assert.ok(parts.length && cam.mirrorWeight>0 && cam.mirrorParts.length);
+  checkChunks(parts);
+  checkChunks(cam.mirrorParts);
+  checkActors();
+  assert.ok(env.lake(8,-17) && ctrl.place(8,-17));
+  assert.equal(p.y,-.39);
+  assert.equal(cam.mirrorLevel,p.y);
+}
+arrive(garden);
+assert.equal(p.y,env.height(p.x,p.z));
+assert.ok(field.bloom());
+for(let i=0;i<150;i++){tick();if(i%30===10)checkActors();}
+assert.equal(field.region(),garden.name);
+assert.ok(snowPath(env,p.x,p.z)?.length,'ice garden has no route to the stair');
+console.log('Verified the east bank landing, birch, reflection, walking route, spell and return path.');
 
 const residents = fixed.filter(a => a.type === 'npc');
 const letters = fixed.filter(a => a.type === 'letter');

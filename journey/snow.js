@@ -1,4 +1,4 @@
-// Project the scenery onto the snow from a low winter moon. Baking once keeps
+// Project the scenery onto the snow from the morning sun. Baking once keeps
 // contact shadows, soft blue penumbrae and light pools on lower-end devices.
 window.snowValley=function(g,env,chunks,path,lakeD,lamps){
   'use strict';
@@ -10,7 +10,7 @@ window.snowValley=function(g,env,chunks,path,lakeD,lamps){
   const shade=new Float32Array(size*size);
   function cast(x,y,z){
     if(y<.087||y>23)return;
-    const i=floor(half+(x-.59*y)*scale),j=floor(half+(z+.83*y)*scale);
+    const i=floor(half+(x-1.132*y)*scale),j=floor(half+(z+2.602*y)*scale);
     if(i<1||j<1||i>=size-1||j>=size-1)return;
     const idx=i+j*size;
     shade[idx]=shade[idx+1]=shade[idx+size]=shade[idx+size+1]=1;
@@ -64,7 +64,7 @@ window.snowValley=function(g,env,chunks,path,lakeD,lamps){
     return z> -50&&env.road(x,z)?.48:0;
   }
   function wash(x,z,y,road,grain=0){
-    const x0=floor(half+(x-y*.59)*scale),z0=floor(half+(z+y*.83)*scale);
+    const x0=floor(half+(x-y*1.132)*scale),z0=floor(half+(z+y*2.602)*scale);
     const shadow=shade[z0*size+x0]||0;
     const v=sin(z*.32+.42*x)*.43+sin(z*.17-.7*x)*.44+.15*sin(x*4-z*2.8);
     let warm=0;
@@ -75,8 +75,8 @@ window.snowValley=function(g,env,chunks,path,lakeD,lamps){
       warm+=a[3]*(1-clamp(f/2.56))**3;
     }
     warm=1.04*clamp(warm);
-    const scalar=v*10+grain-24*shadow;
-    return [161+scalar+warm*106-39*road,185+scalar*.93+warm*38-46*road,230+scalar*.61-warm*45-55*road];
+    const scalar=v*5+grain*.45-11*shadow;
+    return [230+scalar+warm*5-41*road,236+scalar*.93+warm*1-40*road,245+scalar*.61-warm*6-40*road];
   }
   env.snowTint=(x,z)=>wash(x,z,env.terrain(x,z),coverage(x,z)*.47);
   // The rendered water plane meets the same level used by the controller.
@@ -100,7 +100,7 @@ window.snowValley=function(g,env,chunks,path,lakeD,lamps){
         const outer=soft((max(abs(x),abs(z+6))-113)/27);
         if(outer){
           const brush=cos(.52*x+.12*z)+.65*sin(.21*z-.071*x)+.43*cos(1.21*z);
-          c=mix(c,tint([90,115,166],21*brush+31*h),.81*outer);
+          c=mix(c,tint([144,172,193],21*brush+31*h),.81*outer);
         }
       }else if(z>4&&z<48&&abs(x)<4){
         y+=.014*soft(1-road)*soft((4-abs(x))*1.7);
@@ -378,10 +378,10 @@ window.snowValley=function(g,env,chunks,path,lakeD,lamps){
       }
       // Softly varying illumination from neighbouring slopes. A higher
       // ridge silhouettes its leeward slope even if the face points east.
-      const rock=close?[12,28,83]:far?[116,88,153]:[18,27,91];
-      const ice=close?[139,169,218]:far?[255,221,216]:[197,210,240];
+      const rock=close?[91,125,151]:far?[151,171,199]:[107,135,164];
+      const ice=close?[174,201,215]:far?[251,223,213]:[205,216,228];
       const light=close?[217,218,247]:far?[300,240,190]:[300,241,219];
-      const air=close?[94,113,189]:far?[249,151,164]:[180,159,202];
+      const air=close?[171,193,215]:far?[245,202,194]:[208,211,225];
       for(let i=0;i<count;i++){
         const curr=ring[i],next=ring[(i+1)%count],prev=ring[(i+count-1)%count];
         for(let j=0;j<=rows;j++){
@@ -418,15 +418,15 @@ window.snowValley=function(g,env,chunks,path,lakeD,lamps){
         }
       }
     }
-    range(2,669,6,289,18,51,44);
-    range(1,1340,14,238,15,38,54);
-    range(0,rim.length,6,0,21,27,16);
+    if(!window.alpineDome)range(2,669,6,289,18,51,44);
+    if(!window.alpineDome)range(1,1340,14,238,15,38,54);
+    range(0,rim.length,6,0,21,window.alpineDome?7:27,window.alpineDome?5:16);
   }
   // Compact layered spruce silhouettes. Each fan faces inwards so the little
   // saw-tooth skirts remain legible against the snow even at valley scale.
   function spruce(x,z,h,root=env.terrain(x,z)){
     const y=root-.62,d=h/hypot(x,z);
-    const ink=tint([43,68,123],rand()*15),mist=tint([88,123,174],rand()*25);
+    const ink=tint([82,113,128],rand()*15),mist=tint([141,169,184],rand()*25);
     const fuzz=(x+z)*.19;
     for(let j=0;j<3;j++){
       const Y=y+j*.241*h,w=.197-j*.042,a=sin(fuzz+j)*.37;

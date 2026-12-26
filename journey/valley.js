@@ -18,7 +18,7 @@ window.buildValley=function() {
       hypot(max(0,ax-12),max(0,-52-z,z-58)),...sites.map(([X,Z])=>hypot(x-X,z-Z)-12));
     const hills=2.45+1.1*sin(x*.14+z*.065)+1.2*sin(z*.173)+1.3*cos(x*.225-z*.058);
     const ridge=max(0,ax-103,-z-108,z-98);
-    return soft(clearance/19)*(max(0,hills)*.69+ridge*ridge*.014);
+    return soft(clearance/19)*(max(0,hills)*.69+ridge*ridge*.0042);
   }
   const W=145,L=147,S=2,A=144,B=152,grid=new Float32Array(W*L);
   for(let j=0;j<L;j++)for(let i=0;i<W;i++)grid[i+j*W]=surface(i*S-A,j*S-B);
@@ -27,9 +27,11 @@ window.buildValley=function() {
     const u=a-i,v=b-j;
     return u>=v?grid[k]*(1-u)+grid[k+1]*(u-v)+grid[k+1+W]*v:grid[k]*(1-v)+grid[k+W]*(v-u)+grid[k+1+W]*u;
   }
+  let shoreline;
   function height(x,z){
     let h=terrain(x,z);
     if(h<-.39)h=-.39;
+    if(shoreline&&abs(x-34)<14&&abs(z+6)<10)h=max(h,shoreline(x,z));
     if(h<=0&&abs(x)<3.84&&z>-39&&z<3)h=.082;
     for(const s of steps)if(abs(x-s.x)<=s.w&&abs(z-s.z)<=s.d)h=max(h,s.y);
     return h;
@@ -64,7 +66,7 @@ window.buildValley=function() {
       const w=walls[j],a=abs(w.x-x);
       if(a>40||y>w.h+.02||(orbit&&w.fir))continue;
       if(w.r){
-        const range=w.r+r;
+        const range=w.r+r+(orbit&&y>w.cap?.43:0);
         if(a<range&&a*a+(z-w.z)**2<range*range)return true;
       }else if(a<r+w.w&&abs(z-w.z)<r+w.d)return true;
     }
@@ -142,18 +144,10 @@ window.buildValley=function() {
     b.glow(0,h+.22,0,'#ff8d26',2.15);
     b.glow(0,h+.22,0,'#ffe476',.98);
     b.sink.lights.at(-1).twinkle=true;
-    block(x,z,.18);walls.at(-1).h=h+1;
+    block(x,z,.18);Object.assign(walls.at(-1),{h:y+h+1.16,cap:y+h-.85});
     if(z>2&&z<60){
       holidayBow(b.mat('fabric'),0,h-.4,.176,1.22);
-      const ribbon=fine.mat('fabric');
-      for(const s of [-1,1]){
-        const p=[.148*s,-.746,.195],q=[.268*s,-.776,.195];
-        const a=[.101*s,-.947,.228],b=[.207*s,-.947,.25],tip=[.188*s,-1.038,.239];
-        ribbon.quad(p,q,b,a,'#dc203d');
-        ribbon.tri(a,tip,[.117*s,-1.122,.219],'#b61930');
-        ribbon.tri(a,b,tip,'#ed2e46');
-        ribbon.tri(b,tip,[.23*s,-1.086,.252],'#f44943');
-      }
+
     }
   }
   g.box(0,-.135,-18,7.7,.42,42,'#9cb6d3');
@@ -264,7 +258,12 @@ window.buildValley=function() {
   function plant(x,z,type,s){
     const y=terrain(x,z);
     const seed=round(random()*999999);
-    tree(firs.local(x,y,z,random()*6,s),type,seed);
+    const yaw=random()*6;
+    // A windward clearing above the old mooring.
+    if(z<5&&z> -6&&x>24&&x<43)return;
+    if(x>40&&x<57&&z> -30&&z< -15&&abs(terrain(x,z))>.001)return;
+    if(type==='rose'&&z<0&&x<59)type='snow';
+    tree(firs.local(x,y,z,yaw,s),type,seed);
     trees.push({x,z,type});
     block(x,z,(type==='rose'?.47:.36)*s,true);walls.at(-1).h=y+5.2*s;
   }
@@ -287,7 +286,7 @@ window.buildValley=function() {
   for(const side of [-1,1]) {
     for(let i=0;i<195;i++){
       const z=3+random()*39,x=path(z)+side*(2.45+random()*(z>23?4.3:7.7));
-      if(hypot(x+7.55,z-18.6)<4.1||x>6.6&&z>19&&z<30||i%3===0)continue;
+      if(hypot(x+7.55,z-18.6)<4.1||x>6.6&&z>19&&z<30||i%3!==0)continue;
       const kind=i%4===0?'tall':i%4===1?'pink':'flower';
       patch(small.local(x,0,z,random()*6,.46+random()*.63),kind,17*i+side);
     }
@@ -337,7 +336,7 @@ window.buildValley=function() {
     }
     function bank(cx,cz,width,berry){
       const y=terrain(cx,cz);
-      if(y<-.04||blocked(cx,cz,.38)||road(cx,cz))return;
+      if(y<-.04||blocked(cx,cz,.38)||road(cx,cz)||hypot(cx-34,cz+6)<11)return;
       const angle=rand()*.8-.4;
       if(rand()<.45)frost.ell(cx,y-.098,cz,.76*width,.31*width,.47*width,'#b7cce0',8,4,angle);
       for(let i=0;i<4;i++){
@@ -364,6 +363,8 @@ window.buildValley=function() {
   }
   winterBanks();
   winterFestival(g,small,env,lanterns);
+  env.garden=makeIceGarden(g,firs,env);
+  shoreline=env.garden.snowHeight;
   const chunks=g.build(),details=small.build(),lights=g.lights.slice();
   for(const {piece,center} of parcels)for(const ch of piece.build()){
     ch.parcel=center;chunks.push(ch);

@@ -44,52 +44,21 @@ window.buildStarFir=function(g,env){
   }
   const as=(m,surface)=>m.mat(surface);
   const pine=as(f,'pine'),snow=as(f,'snow'),gold=as(f,'gold'),silk=as(f,'fabric');
-  // Fold a strip of satin around the two lobes of the bow. Each loop
-  // returns to the knot, open inside, with a narrow strand of piping.
-  function bow(m,wrap,fabric,edge){
-    const strips=wrap?13:16;
+  // Fold narrow linen into a pair of open loops. The fabric lies low
+  // against the lid, leaving the wax tag visible from the path.
+  function knot(m,col,hem){
     for(const side of [-1,1]){
-      const P=(x,y,z)=>[side*x,y,z];
-      let last;
-      for(let i=0;i<=strips;i++){
-        const t=i*T/strips,b=.5-.5*cos(t),u=sin(t);
-        const x=.042+b*.447;
-        const y=wrap?.082+.111*b+.136*u:.102*b+.053*u+.045*side*b;
-        const z=wrap?.019+.12*b+.037*u:.068*b+.197*u;
-        const w=wrap?.048+.063*b:.053+.158*b;
-        const dy=wrap?w*(.15+.34*u):w*(.91+.14*u),dz=wrap?w:w*(-.24+.37*u);
-        const lo=P(x,y-dy,z-dz),mid=P(x,y+.027*b,z+.025*u);
-        const hi=P(x,y+dy,z+dz),hem=P(x,y+.88*dy,z+.88*dz);
-        if(last){
-          const [a,d,c,e]=last;
-          m.quad(lo,a,d,mid,fabric);
-          m.quad(mid,d,e,hem,fabric);
-          m.quad(hem,e,c,hi,wrap?edge:'!ffd579');
-        }
-        last=[lo,mid,hi,hem];
+      const p=(j,u)=>{
+        const a=T*j/12;
+        return [side*(.02+.176*(1-cos(a))),.069+.046*(1-cos(a))+.099*sin(a),.057*u+.032*sin(a)];
+      };
+      for(let j=0;j<12;j++){
+        m.quad(p(j,-1),p(j+1,-1),p(j+1,.82),p(j,.82),col);
+        m.quad(p(j,.82),p(j+1,.82),p(j+1,1),p(j,1),hem);
       }
-      last=null;
-      const steps=wrap?6:10;
-      for(let i=0;i<=steps;i++){
-        const t=i/steps,w=.056+.081*t;
-        const x=.04+.23*t+.043*sin(5*t)+.091*t*t*side;
-        const y=wrap?.049-.02*t+.055*sin(PI*t):-(.61+.059*side)*t;
-        const z=wrap?.39*t:.084+.086*sin(6*t)+.205*t;
-        const curl=.092*sin(5*t+side*.6);
-        const a=P(x-w,y,z-curl),b=P(x+w,y+.067*t,z+curl);
-        const edgePoint=P(x+w*.81,y+.061*t,z+.81*curl);
-        if(last){
-          const [c,d,l]=last;
-          m.quad(l,edgePoint,b,d,wrap?edge:'!ffd579');
-          if(i===steps){
-            const e=P(x,wrap?y:y+.13,wrap?z-.075:z);
-            m.tri(c,l,e,fabric);m.tri(a,c,e,fabric);m.tri(e,l,edgePoint,fabric);
-          }else m.quad(c,a,edgePoint,l,fabric);
-        }
-        last=[a,b,edgePoint];
-      }
+      m.quad([0,.045,.01],[side*.08,.043,0],[side*.32,.012,.24],[side*.21,.014,.29],col);
     }
-    m.ell(0,wrap?.116:0,wrap?.028:.078,.113,.102,.125,wrap?fabric:edge,7,4);
+    m.ell(0,.082,.023,.088,.079,.085,col,7,4);
   }
   // Round the corners of both the box and the lip of its lid. Extra material
   // along the folded seam catches a thin highlight even below the canopy.
@@ -108,11 +77,13 @@ window.buildStarFir=function(g,env){
     }
   }
   env.block(X,Z,1.65,true);
-  f.disc(.28,.033,.09,4.65,4.35,'#8195c4',48);
-  gold.tube(0,.035,0,3.57,3.46,.085,'#cc9041',48);
-  silk.disc(0,.123,0,3.36,3.36,'#91304a',48);
-  gold.disc(0,.126,0,3.16,3.16,'#ffc478',48);
-  silk.disc(0,.129,0,3.11,3.11,'#6c2439',48);
+  // A weathered timber dais half buried in the snow.
+  as(f,'wood').tube(0,.016,0,3.57,3.46,.09,'#88694e',48);
+  snow.tube(0,.101,0,3.57,3.52,.028,'#d5e0ea',48);
+  for(let j=0;j<16;j++){
+    const a=T*j/16;
+    snow.ell(...at(a,3.52,-.051),.91,.198+.063*cos(7*j),.39,'#e1eaf1',9,4,-a);
+  }
   const bark=as(f,'wood');
   bark.tube(0,.13,0,.54,.061,11.45,'#573024',16);
   // Scored bark and a hammered copper foot, visible from beneath the canopy.
@@ -140,15 +111,15 @@ window.buildStarFir=function(g,env){
     const y=hypot(x,z)>3.6?.041:.13;
     const m=env.present?env.present(X+x,y,Z+z,yaw,s).mat('fabric'):silk.local(x,y,z,yaw,s);
     const [box,lid,satin,trim]=[
-      ['#bd1234','#ee2c3b','#ffbd39','!fff5a3'],
-      ['#09696f','#27a18f','#ffbd4c','!fff5bd'],
-      ['#f1d7aa','#fff0c4','#e11933','!ff8a65'],
-      ['#444298','#6962bd','#ffc94a','!ffedde']
+      ['#993c41','#b05a4e','#e9c490','#ebce99'],
+      ['#436c66','#538079','#cfb78d','#ebddc7'],
+      ['#c8ac88','#e2c9a4','#994245','#c68262'],
+      ['#455975','#5b6b80','#ba9464','#dfc7a6']
     ][n];
     parcel(m,1,.9,0,h-.104,box);
     parcel(m,1.067,.96,h-.122,.151,lid);
     m.box(0,h-.115,0,1.06,.016,.968,trim);
-    const tie=n===2?m:as(m,'gold');
+    const tie=m;
     for(const d of [-1,1]){
       tie.box(0,(h-.122)*.5,d*.452,.154,h-.122,.013,satin);
       tie.box(d*.502,(h-.122)*.5,0,.013,h-.122,.126,satin);
@@ -162,17 +133,7 @@ window.buildStarFir=function(g,env){
     tie.box(0,h-.038,0,.167,.154,.97,satin);
     tie.box(0,h-.034,0,1.079,.156,.133,satin);
     tie.box(-.06,h+.042,0,.012,.005,.95,trim);
-    bow(tie.local(0,h+.037,0,.075,.96),true,satin,trim);
-    // Gilt double rules on all four faces, and a tiny wax-sealed tag.
-    for(let j=0;j<4;j++){
-      const face=m.local(0,0,0,j*PI*.5),z=j%2?.504:.454,w=j%2?.414:.46;
-      for(const y of [.044,h-.17])
-        face.quad([-w,y,z],[w,y,z],[w,y+.012,z],[-w,y+.012,z],trim);
-      for(const d of [-1,1]){
-        const x=d*(w-.05);
-        spark(face,x,.48*(h-.122),z,.056,trim);
-      }
-    }
+    knot(tie.local(0,h+.037,0,.075,.91),satin,trim);
     if(n!==2){
       const tag=m.local(0,h-.064,.5);
       tag.beam([0,0,0],[.118,-.101,.036],.009,.009,'#ffe48d',4,false);
@@ -205,11 +166,11 @@ window.buildStarFir=function(g,env){
   // A matching pair of parcels facing the lane behind the tree.
   gift(-.92,-3.51,.88,3.39,1,.84);
   gift(-1.82,-3.18,.73,2.9,0,.56);
-  shine(f,1.68,1.55,3.05,'#ffbf49',1.09);
-  const shade=['#104334','#175647','#0d5143','#10564b'];
-  const evergreen=['#1c7355','#21825d','#187a55','#177761','#14705b'];
-  const shoot=['#42bf8a','#34ab83','#61c48f','#33ad80','#4ab77c','#65b980'];
-  const buds=['#8ed398','#70ce92','#6ac99d','#add48f'];
+  shine(f,1.68,1.55,3.05,'#ffce81',.7);
+  const shade=['#203b3a','#294541','#243f42','#264544'];
+  const evergreen=['#31554e','#365850','#2f534c','#3b5c58','#345553'];
+  const shoot=['#65927c','#638775','#77907c','#698579','#688875','#719280'];
+  const buds=['#92a995','#87a690','#89a694','#a5b599'];
   const sat=x=>max(0,min(x,1));
   const mix=(a,b,t)=>a+(b-a)*t;
   // A shoot has a rounded spine and two ranks of needles, brought to
@@ -274,22 +235,32 @@ window.buildStarFir=function(g,env){
   // The top of each snowdrift follows the branch, with independently
   // displaced scallops around its lower hem. No horizontal sheets of snow.
   function drift(m,center,r,width,thick){
-    const [x,y,z]=center,n=8,base=[x,y-thick*.4,z],peak=[x,y+thick,z];
-    const A=[],B=[],C=[];
+    // Keep the branch random stream independent of cap tessellation.
+    // The underside dips around the branch and the edge sags off-axis.
+    const [x,y,z]=center,n=12;
+    const base=[x,y-thick*.689,z],peak=[x-.14*width,y+thick,z-.22*r];
+    const p=[],q=[],s=[],tone=sin(y*71+x*3);
+    const samples=Array.from({length:8},()=>[random(),random()]);
+    const sample=(i,k)=>{
+      const t=8*i/n,j=floor(t);
+      return mix(samples[j][k],samples[(j+1)%8][k],t-j);
+    };
     for(let j=0;j<n;j++){
-      const a=j*T/n,k=.88+random()*.23;
-      const u=width*cos(a)*k,v=r*sin(a)*k,h=thick*random()*.43-v*.18;
-      A.push([x+u*.68,y+h-thick*.18,z+v*.74]);
-      B.push([x+u,y+h+thick*.14,z+v]);
-      C.push([x+u*.74,y+h+thick*.57,z+v*.76]);
+      const a=j*T/n,b=.854+sample(j,0)*.224+.14*cos(5*a+tone);
+      const u=width*cos(a)*b,v=r*sin(a)*b;
+      const h=(sample(j,1)-.61)*thick*.752-v*(.214+.067*tone);
+      p.push([x+u*.807,y+h-thick*.226,z+v*.851]);
+      q.push([x+u,y+h+thick*.18,z+v]);
+      s.push([x+u*.786,y+h*.815+thick*.64,z+v*.773]);
     }
     for(let j=0;j<n;j++){
       const i=(j+1)%n;
-      gradient(m,base,A[j],A[i],'#819ccc','#cbdaf8','#cbdaf8');
-      gradient(m,A[j],B[j],B[i],'#adc6ec','#ddecff','#c7dfff');
-      gradient(m,A[j],B[i],A[i],'#adc6ec','#c7dfff','#afc3e8');
-      m.quad(B[j],C[j],C[i],B[i],'#dfedff');
-      m.tri(C[j],peak,C[i],'#e5f9ff');
+      gradient(m,base,p[j],p[i],'#7089b4','#b3c6df','#b3c6df');
+      gradient(m,p[j],q[j],q[i],'#a6bbd7','#d4e1ed','#c9daea');
+      gradient(m,p[j],q[i],p[i],'#a3b6d3','#c9daea','#a6bad9');
+      gradient(m,q[j],s[j],s[i],'#c9daea','#e3eaf3','#e5eff5');
+      gradient(m,q[j],s[i],q[i],'#c9daea','#e5eff5','#d4e1ed');
+      gradient(m,s[j],peak,s[i],'#e3eaf3','#f7f8f9','#e3edf2');
     }
   }
   // Golden-angle placement avoids repeated rings, with a larger number
@@ -381,21 +352,21 @@ window.buildStarFir=function(g,env){
     }
     const end=core(1);end[2]+=.176*size;end[1]+=(.16*t-.16)*size;
     spray(m,core(.69),end,.235*size,true,y<7.82);
-    if(random()<.55&&y<11.3){
+    if(random()<.72&&y<11.3){
       const sm=snow.local(0,y,0,-a);
-      const [x,h,z]=core(.826),k=(.86+random()*.38)*size;
+      const [x,h,z]=core(.833),k=(.937+random()*.385)*size;
       const sx=x+(random()-.5)*.29*size;
-      drift(sm,[sx,h+.146*size,z],.53*k,.45*k,.221*k);
+      drift(sm,[sx,h+.134*size,z],.629*k,.503*k,.281*k);
       const side=random()>.5?1:-1;
-      drift(sm,[sx+side*.29*k,h+.122*size,z+.168*k],.335*k,.268*k,.167*k);
+      drift(sm,[sx+side*.319*k,h+.112*size,z+.219*k],.441*k,.357*k,.202*k);
     }
   }
   // Five colours of blown glass with shaded lacquer beneath the gold leaf.
   // A vertical bail is supported by a slender offshoot of a real branch.
   const lacquer=[
-    ['#b40839','#fc143b','#ff7376'],['#c9571e','#ffb035','#ffdf7a'],
-    ['#10498f','#0dc7ce','#79faf1'],['#a30b4a','#eb2158','#ff6881'],
-    ['#bd8393','#ffdfac','#fff2dd']
+    ['#752536','#b04842','#d37563'],['#87542f','#c09456','#dfc792'],
+    ['#293c4c','#486968','#77998d'],['#652a39','#933d49','#be6865'],
+    ['#877451','#c1ad89','#eee0ba']
   ];
   function suspend(m,r){
     let best=Infinity,anchor;
@@ -491,110 +462,42 @@ window.buildStarFir=function(g,env){
         }
       }
     }
-    spark(m.local(-.384,.48,.831,.412),0,0,0,.229,'!fffce6');
-    m.ell(-.184,.598,.803,.057,.065,.05,'!fffacc',5,2);
+    m.ell(-.196,.602,.782,.054,.069,.04,'#fff4d3',5,2);
   }
-  // Festoon strands are tied into the limbs at uneven intervals.
-  // A heavier cord and a longer, more deeply draped chain of lanterns
-  // descend independently, meeting only at the satin bows.
+  // A single fine wire seems to disappear behind the heavier branches.
+  // Leave exposed pin lights for the rising wave during the star ceremony.
   const ties=[-1.21,-.48,.55,1.62,2.94,4.15,5.31,6.43,7.75,9.22,
               10.83,12.02,13.35,15.11,17.13,18.98,20.78,23.08,25.99,28.6];
   const tieHeight=a=>2.372+a*.316+.148*sin(3.48*a)+.095*cos(a*1.717)+max(0,-a)*.19;
-  let counter=0;
   for(let j=1;j<ties.length;j++){
     const a=ties[j-1],b=ties[j],ya=tieHeight(a),yb=tieHeight(b);
     const span=(b-a)*surfaceRadius((ya+yb)*.5);
-    const samples=2*max(4,Math.round(1.75*span));
-    const outer=(.25+.24*random())*(j===1?.59:1),inner=(.17+.44*random())*(j<3?.69:1);
-    const locus=(t,drop)=>{
-      const a1=mix(a,b,t),y=mix(ya,yb,t)-4*t*(1-t)*drop;
-      const r=surfaceRadius(y)+.131+.065*sin(4.35*a1)-(j===1?.65*(1-t)**3:0);
-      return [a1,y,r];
-    };
-    const [A,Y,R]=locus(0,0);
-    if(j!==1&&(j%3||cos(A)>.37)){
-      const sb=silk.local(...at(A,R+.123,Y),-A,.986-.04*Y);
-      bow(sb,false,'#ef1e37','#ffc14f');
-      const stone=as(sb,'glass');
-      stone.ell(0,0,.19,.066,.085,.051,'#1ebfb0',7,4);
-      spark(sb,-.025,.025,.241,.062,'!fffadb');
-    }
-    let previous;
+    const samples=2*max(3,Math.round(span*1.13));
+    const drop=.24+.239*random();
+    let last;
     for(let i=0;i<=samples;i++){
-      const t=i/samples;
-      const [a1,y,r]=locus(t,outer),[a2,Y,R]=locus(t,outer+inner);
-      const band=Array.from({length:5},(_,j)=>{
-        const b=j*T/5;
-        return at(a1,r+.028*cos(b),y+.034*sin(b));
-      });
-      const p=at(a2,R,Y),q=at(a2,R,Y+.017);
-      if(previous){
-        const [old,A,B]=previous;
-        for(let j=0;j<5;j++){
-          const k=(j+1)%5;
-          gold.quad(old[j],old[k],band[k],band[j],j===1?'!ffdf7a':j===0?'#ffcb50':'#df8d21');
-        }
-        gold.quad(A,B,q,p,'!ffcd59');
-      }
-      previous=[band,p,q];
+      const t=i/samples,angle=mix(a,b,t),y=mix(ya,yb,t)-4*t*(1-t)*drop;
+      const radius=surfaceRadius(y)+.074*sin(3.46*angle)-.094*cos(2*PI*t);
+      const p=at(angle,radius,y);
+      if(last)gold.beam(last,p,.011,.011,'#a58a5a',4,false);
+      last=p;
       if(i%2===0)continue;
-      const m=gold.local(...at(a2,R+.019,Y-.049),-a2);
-      const size=(.061+random()*.027)*(1.12-.032*y);
-      m.ell(0,0,0,size*.86,size*1.13,size*.86,'!fff9bf',7,3);
-      m.tube(0,.58*size,0,.63*size,.27*size,.61*size,'#ffcb56',4,0,false);
-      if(i%6===1)spark(m,0,0,.065,size*2.35,'!fffde1');
-      if((i===3||i===samples-3)&&j%2===0&&j>2){
-        // Tiny hanging star crystals catch the eye as the camera turns.
-        const depth=i===3?.33:.248;
-        m.beam([0,-.03,0],[0,-depth+.14,0],.009,.008,'!ffca70',4,false);
-        const tip=k=>[sin(k*PI*.25)*(k%2?.038:.092),-depth+cos(k*PI*.25)*(k%2?.032:.149),0];
-        for(let k=0;k<8;k++)for(const d of [-1,1]){
-          m.tri(tip(k),tip(k+1),[0,-depth,.037*d],k%2?'!fffec5':'!ffae34');
-        }
-      }
-      shine(m,0,0,0,i%6===1?'#ffdf76':'#ffb135',.41+random()*.29);
+      const m=gold.local(...p,-angle),size=.047+random()*.015;
+      m.tube(0,-.049,0,.023,.018,.058,'#96703d',5,0,false);
+      m.ell(0,-.072,0,size,size*1.16,size,'!ffdd94',6,4);
+      shine(m,0,-.072,0,'#ffcd75',.37+random()*.17);
     }
-    const count=max(1,Math.round(span/1.34));
-    for(let k=0;k<count;k++){
-      const t=(k+.36+random()*.29)/count;
-      const [a1,y]=locus(t,outer);
-      const r=(.172+random()*.107)*(1.1-.026*y);
-      // Leave breathing room above the rosettes at either end.
-      const clearance=max(0,.753-min(t,1-t)*span);
-      const pos=y+.69+random()*.416+sin(5.6*a1+.37*y)*.166+clearance*.68;
-      if(pos<10.74)ornament(a1,pos,r,[0,1,3,2,1,0,4,2][counter++%8]);
+    for(let k=0;k<(span>3.9?2:1);k++){
+      const v=span>3.9?.227+.493*k:.502;
+      const angle=mix(a,b,v)+.136*(random()-.5);
+      const y=mix(ya,yb,v)+.386+random()*.397;
+      if(y<10.68)ornament(angle,y,.127+.062*random(),[0,1,3,4,1,0,2][(2*j+k)%7]);
     }
   }
-  // Scatter smaller fairy lights across the branches in addition to
-  // the large lanterns. They have emissive surfaces but no separate flares.
-  for(let i=0;i<124;i++){
-    const a=2.39996*i,y=1.79+i*.075+.3*random();
-    const r=surfaceRadius(y)+.028+.204*random();
-    const lamp=gold.local(...at(a,r,y),-a),size=.026+.027*random();
-    lamp.ell(0,0,0,size,size*1.27,size,i%4?'!fff592':'!fffde1',4,2);
-  }
-  // Small lights deep in the tips break the outline away from the ropes.
-  for(let i=0;i<32;i++){
-    const a=i*2.4,y=1.85+i*.291,r=surfaceRadius(y)+.113;
-    const m=gold.local(...at(a,r,y),-a);
-    m.ell(0,0,0,.036,.04,.036,'!fff6b7',4,2);
-    spark(m,0,0,.037,.095,'!fff69d');
-    shine(m,0,0,0,'#ffc950',.37);
-  }
-  // The smallest glints float just clear of the boughs, distinct from
-  // the wired lights and the much heavier crystal pendants.
-  for(let i=0;i<29;i++){
-    const a=i*2.4+.82,y=1.74+i*.351+.26*detail();
-    const m=gold.local(...at(a,surfaceRadius(y)+.33+.52*detail(),y),-a);
-    const radius=.042+.049*detail();
-    spark(m,0,0,0,radius,'!fff9bb');
-    spark(m.local(0,0,0,PI*.5),0,0,0,radius,'!ffe986');
-    shine(m,0,0,0,'#ffb737',.27+.22*detail());
-  }
-  // Pierced brass frame, raised luminous crystal and small satellite glints.
-  gold.tube(0,11.37,0,.134,.081,.67,'#ffb632',10);
-  gold.ell(0,11.68,0,.21,.16,.21,'#ffbc59',12,6);
-  const crown=gold.local(0,12.37,0,-.29);
+  // The star stays at the point targeted by the celebration camera.
+  gold.tube(0,11.37,0,.096,.061,.694,'#b58a50',10);
+  gold.ell(0,11.68,0,.139,.126,.139,'#d4b078',12,6);
+  const crown=gold.local(0,12.37,0,-.29,.83);
   function vertex(i,k,z){
     const r=(i%2?.532:1.17)*k,a=i*PI/5;
     return [sin(a)*r,cos(a)*r,z];
@@ -602,15 +505,15 @@ window.buildStarFir=function(g,env){
   for(let i=0;i<10;i++){
     for(const s of [-1,1]){
       let old;
-      for(const [k,d,col] of [[1,0,null],[.959,.059,'!fff198'],[.887,.092,'#ffb838'],
-          [.821,.051,'!fffbd1'],[.817,0,'#f38521']]){
+      for(const [k,d,col] of [[1,0,null],[.959,.059,'#ffe0a4'],[.887,.092,'#c98c48'],
+          [.821,.051,'#ffeac0'],[.817,0,'#c68034']]){
         const a=vertex(i,k,d*s),b=vertex(i+1,k,d*s);
         if(old)crown.quad(old[0],old[1],b,a,col);
         old=[a,b];
       }
       const A=vertex(i,.736,0),B=vertex(i+1,.736,0);
-      crown.tri(A,B,[0,0,.285*s],i%2?'!ffda39':'!ffffac');
-      if(i%2===0)crown.beam(A,vertex(i,.84,0),.023,.019,'#fff276',5,false);
+      crown.tri(A,B,[0,0,.285*s],i%2?'#e7b867':'!ffe4a6');
+      if(i%2===0)crown.beam(A,vertex(i,.84,0),.023,.019,'#d9a954',5,false);
     }
   }
   // The same five-leaf rosette is inlaid on both sides of the topper.
@@ -622,22 +525,13 @@ window.buildStarFir=function(g,env){
       const tip=ray(0,.674,.109),base=ray(0,.131,.316);
       for(const d of [-1,1]){
         const flank=ray(d*.088,.322,.268);
-        face.tri(base,flank,tip,d===1?'#f69319':'!fff8ad');
-        face.tri(base,ray(d*.046,.335,.281),ray(0,.51,.195),'!fffde9');
+        face.tri(base,flank,tip,d===1?'#ad7434':'#ffeab2');
+        face.tri(base,ray(d*.046,.335,.281),ray(0,.51,.195),'#ffefa8');
       }
-      face.ell(...ray(0,.94,.02),.04,.04,.04,'!ffffcc',5,3);
     }
-    face.ell(0,0,.269,.219,.219,.093,'#f49122',12,5);
+    face.ell(0,0,.269,.219,.219,.093,'#b37d46',12,5);
     face.ell(0,0,.319,.168,.168,.105,'!ffffcd',12,5);
     spark(face,0,0,.426,.246,'!ffffff');
   }
-  shine(crown,0,0,0,'#ffab24',2.97);
-  shine(crown,0,0,0,'#ffde4a',1.53);
-  for(let i=0;i<8;i++){
-    const a=i*T/8+.16,m=crown.local(...at(a,1.24+.29*random(),random()*1.3-.68),-a);
-    const radius=.065+.096*random();
-    spark(m,0,0,0,radius,'!fff58b');
-    spark(m.local(0,0,0,PI*.5),0,0,0,radius,'!fff58b');
-    if(i%2)shine(m,0,0,0,'#ffdd4f',.43);
-  }
+  shine(crown,0,0,0,'#ffcd75',1.97);
 };

@@ -1,14 +1,19 @@
-(() => {
+(async () => {
   'use strict';
   const $=id=>document.getElementById(id),body=document.body,stage=$('stage'),panel=$('panel');
   const {sin,cos,atan2,PI,hypot,min,max,abs,round,floor,random}=Math;
   const clamp=(x,a=0,b=1)=>max(a,min(b,x));
   const touch=matchMedia('(pointer: coarse)').matches;
-  let timeout;
+  let timeout,lastInput=0;
+  function wake(){
+    lastInput=gameTime;
+    if(body.classList.contains('resting'))body.classList.remove('resting');
+  }
   function notify(text,duration=2000) {
     clearTimeout(timeout);$('notice').textContent=text;
     timeout=setTimeout(()=>{$('notice').textContent='';},duration);
   }
+  await window.alpineReady;
   const env=buildValley(),ctrl=createTravelerControl(env),{p,rig,skyway}=ctrl;
   const field=createField(env,ctrl,notify),{sites,species,state,fixed}=field;
   const parcels=fixed.filter(a=>a.type==='gift'),tree=parcels[0];
@@ -22,14 +27,16 @@
   const buttons=(target,label,fn,cl='')=>{
     const b=document.createElement('button');b.textContent=label;b.type='button';b.className=cl;b.onclick=fn;$(target).append(b);return b;
   };
-  const heads=new Map();
+  const heads=new Map(),eyeHeight=[0,1.673,1.599,1.731];
+  let dialogueShot,dialogueStart=0;
   function head(id){
     if(heads.has(id))return heads.get(id);
     const cv=document.createElement('canvas');cv.width=cv.height=156;
     const art=artist(),npc=id<0;
-    if(npc)drawTraveler(art,0,0,0,-id);
+    if(npc)drawTraveler(art.local(0,0,0,-.17),0,0,0,-id,false,0,{detail:true});
     else drawSpirit(art.local(0,0,0,-.16),id,0,0,true);
-    adventureRenderer(cv,true).draw({x:0,y:npc?1.56:1.07,z:-2.7,yaw:PI,pitch:npc?-.118:-.16,focal:cv.height*(npc?2.02:1.61)},[art.build()]);
+    const eye=eyeHeight[-id];
+    adventureRenderer(cv,true).draw({x:0,y:npc?eye+.043:1.07,z:npc?-1.16:-2.7,yaw:PI,pitch:npc?-.047:-.16,focal:cv.height*(npc?1.855:1.61)},[art.build()]);
     const url=cv.toDataURL();heads.set(id,url);return url;
   }
   function refresh(){
@@ -41,7 +48,7 @@
     $('progress').textContent='星铃 '+state.bells.size+' / 3';
     body.classList.toggle('flying',p.flying);
     $('flight').setAttribute('aria-pressed',String(p.flying));
-    const hints=p.flying?['WASD 移动','空格/C 升降','F 着陆','M 地图']:['WASD 移动','拖动 环视','空格 跳跃','E 互动','M 地图'];
+    const hints=p.flying?['WASD 移动','空格/C 升降','F 着陆','M 地图']:['WASD 移动','拖动 环视','V 近景','J 跟拍','P 隐藏界面'];
     $('hint').innerHTML=hints.map(s=>'<span><kbd>'+s.split(' ')[0]+'</kbd>'+s.split(' ')[1]+'</span>').join('');
     if(state.unsaved)$('storage').textContent='浏览器禁止了本地保存。关闭页面后，本次进度将丢失。';
   }
@@ -51,7 +58,7 @@
   function dismiss(){
     if(panel.open)panel.close();
     $('meeting').hidden=true;body.classList.remove('meeting');
-    state.focus=meeting=null;release();
+    dialogueShot=state.focus=meeting=null;release();
   }
   function show(id,text){
     dismiss();$('title').textContent=text;
@@ -127,6 +134,10 @@
   }
   function greet(a,text) {
     release();state.focus=meeting=a;$('meeting').hidden=false;body.classList.add('meeting');
+    if(a.type==='npc'){
+      dialogueShot=null;dialogueStart=performance.now()*.001;
+      clearTimeout(timeout);$('notice').textContent='';
+    }
     $('speaker').textContent=a.name;$('portrait').src=head(a.type==='npc'?-a.id:a.id);
     $('dialogue').textContent=text;$('actions').replaceChildren();
   }
@@ -224,8 +235,14 @@
     restoreOrbit();body.classList.remove('walking');ctrl.fly();refresh();
     notify(p.flying?(touch?'展翼飞行 · 用箭头升降':'展翼飞行 · 空格上升，C 下降'):'已收起羽翼');
   }
-  let previous=null;
+  let previous=null,sideSaved=null;
   function restoreOrbit(){
+    if(sideSaved){
+      rig.tilt=sideSaved.tilt;rig.distance=sideSaved.distance;
+      delete rig.tracking;sideSaved=null;body.classList.remove('tracking');
+      clearTimeout(timeout);$('notice').textContent='';
+      $('trackingShot').textContent='侧面跟拍';
+    }
     if(!previous)return;
     Object.assign(rig,previous);previous=null;delete rig.explorationYaw;
     $('closeup').textContent='人物近景';
@@ -233,9 +250,19 @@
   function portrait(){
     dismiss();watchStar=false;
     if(previous){restoreOrbit();return;}
+    restoreOrbit();
     previous={...rig};rig.explorationYaw=rig.yaw;
-    rig.yaw=p.yaw+PI;rig.tilt=.075;rig.distance=1.14;
+    rig.yaw=p.yaw+PI+.434;rig.tilt=.06;rig.distance=1.14;
     $('closeup').textContent='恢复视角';
+  }
+  function profile(){
+    dismiss();watchStar=false;
+    if(sideSaved){restoreOrbit();return;}
+    restoreOrbit();
+    sideSaved={tilt:rig.tilt,distance:rig.distance};
+    rig.tracking=true;rig.distance=3.48;rig.tilt=.049;body.classList.add('tracking');
+    $('trackingShot').textContent='结束跟拍';
+    notify(touch?'向上推摇杆前进 · 在指南中结束跟拍':'按 W 前进，按住 Shift 疾跑 · J 结束跟拍',2450);
   }
   function iceStair(){
     restoreOrbit();watchStar=false;release();
@@ -243,7 +270,23 @@
     notify(text,2400);refresh();
   }
   $('ascent').onclick=iceStair;
-  function home(){restoreOrbit();dismiss();body.classList.remove('walking');ctrl.home();refresh();field.save();notify('回到了铃风镇');}
+  function home(){
+    restoreOrbit();dismiss();watchStar=false;body.classList.remove('walking');
+    ctrl.home();field.tick(0,gameTime);lastChart=-1;refresh();field.save();notify('回到了铃风镇');
+  }
+  function visitGarden(){
+    if(field.region()==='白桦湾'){home();return;}
+    restoreOrbit();dismiss();watchStar=false;
+    clearTimeout(timeout);$('notice').textContent='';
+    const {x,z,yaw}=env.garden;
+    rig.tilt=.251;rig.distance=5.82;
+    if(!ctrl.place(x,z)){notify('冰湖暂时无法落脚');return;}
+    rig.yaw=p.yaw=yaw;
+    body.classList.remove('walking');field.tick(0,gameTime);lastChart=-1;
+    refresh();field.save();
+    
+  }
+  $('garden').onclick=visitGarden;
   $('festive').onclick=()=>{
     const a=parcels.find(p=>!state.presents.has(p.id))||tree;
     if(state.near===a)encounter(a);
@@ -253,8 +296,9 @@
   $('quest').onclick=quests;$('journal').onclick=$('buddy').onclick=journal;$('sound').onclick=music;
   $('route').onclick=()=>track(null);$('interact').onclick=()=>encounter(state.near);
   $('closeup').onclick=portrait;
+  $('trackingShot').onclick=profile;
   $('home').onclick=home;$('close').onclick=$('leave').onclick=dismiss;
-  $('clean').onclick=()=>{dismiss();body.classList.add('clean');};
+  $('focusMode').onclick=$('clean').onclick=()=>{dismiss();body.classList.add('clean');};
   panel.oncancel=()=>release();
   panel.onclick=e=>{
     const r=panel.getBoundingClientRect();
@@ -285,14 +329,17 @@
     $(id).onpointerdown=e=>{e.preventDefault();$(id).setPointerCapture(e.pointerId);advance();actions[id]=true;};
     $(id).onlostpointercapture=()=>{advance();actions[id]=false;};
   }
-  const commands={KeyT:iceStair,KeyQ:bloom,KeyV:portrait,KeyM:map,KeyH:guide,KeyB:journal,KeyE:()=>encounter(state.near),KeyR:home,KeyF:flight,KeyN:music,KeyP:()=>body.classList.toggle('clean')};
+  const commands={KeyG:visitGarden,KeyT:iceStair,KeyQ:bloom,KeyV:portrait,KeyJ:profile,KeyM:map,KeyH:guide,KeyB:journal,KeyE:()=>encounter(state.near),KeyR:home,KeyF:flight,KeyN:music,KeyP:()=>body.classList.toggle('clean')};
   window.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey)return;
     if(panel.open){
       if((e.code==='KeyM'&&!$('region').hidden)||(e.code==='KeyB'&&!$('catalog').hidden)||(e.code==='KeyH'&&!$('guide').hidden))dismiss();
       return;
     }
-    if(e.code==='Escape'){restoreOrbit();body.classList.remove('clean');dismiss();return;}
+    if(e.code==='Escape'){
+      if(meeting?.type!=='npc'){restoreOrbit();body.classList.remove('clean');}
+      dismiss();return;
+    }
     if(meeting){
       if(!e.repeat&&/^Digit[123]$/.test(e.code))$('actions').children[Number(e.code.at(-1))-1]?.click();
       if(e.code==='KeyE'&&!e.repeat)dismiss();
@@ -304,7 +351,11 @@
   });
   window.addEventListener('keyup',e=>{if(keys.has(e.code)){advance();keys.delete(e.code);}});
   stage.oncontextmenu=e=>e.preventDefault();
-  stage.onwheel=e=>{e.preventDefault();watchStar=false;ctrl.zoom(Math.sign(e.deltaY)*(rig.distance<2.12?.17:.57));};
+  stage.onwheel=e=>{
+    e.preventDefault();
+    if(meeting?.type==='npc')return;
+    watchStar=false;ctrl.zoom(Math.sign(e.deltaY)*(rig.distance<2.12?.17:.57));
+  };
   stage.onpointerdown=e=>{
     if(e.target.closest('button,#stick')||meeting||panel.open)return;
     e.preventDefault();stage.setPointerCapture(e.pointerId);
@@ -338,10 +389,14 @@
   function advance(){
     const ms=performance.now();
     if(joy.id!=null||actions.up||actions.down)watchStar=false;
-    let left=stamp?min(.45,(ms-stamp)/1000):0;stamp=ms;
+    const elapsed=stamp?min(.45,(ms-stamp)/1000):0;stamp=ms;
     if(panel.open||meeting||document.hidden)return;
-    while(left>0){
-      const dt=min(left,.075);left-=dt;gameTime+=dt;
+    // Equal subdivision avoids a rounding remainder being read as an
+    // extra stationary sample by the foot contact solver.
+    if(elapsed<1e-7)return;
+    const steps=Math.max(1,Math.ceil(elapsed*60-1e-7)),dt=elapsed/steps;
+    for(let i=0;i<steps;i++){
+      gameTime+=dt;
       ctrl.turn((held('ArrowRight')-held('ArrowLeft'))*dt*1.92,(held('ArrowDown')-held('ArrowUp'))*dt*1.14);
       if(previous&&(joy.forward||joy.right||held('KeyW')||held('KeyA')||held('KeyS')||held('KeyD')))restoreOrbit();
       ctrl.step(dt,{forward:held('KeyW')-held('KeyS')+joy.forward,right:held('KeyD')-held('KeyA')+joy.right,
@@ -378,7 +433,7 @@
       const k=min((fine?2400:light?1280:1820)/max(w,h),max(devicePixelRatio,fine?1.28:1));
       c.width=round(w*k);c.height=round(h*k);
     }
-    preview=false;oldSky=null;cam=null;
+    preview=false;oldSky=null;cam=null;dialogueShot=null;
   }
   function cpu(){
     const next=world.cloneNode(false);world.replaceWith(next);world=next;
@@ -436,7 +491,8 @@
       const lightUp=treeLight&&state.presents.has(0);
       const beat=sin(t*2.68+seed);
       const sweep=treeLight&&pulse?max(0,1-abs((sceneTime*5)%16-1-l.y)/3):0;
-      const strength=(l.twinkle?.474+.157*beat:.213)+(lightUp?.17:0)+sweep*.58;
+      const strength=(l.twinkle?.038+.018*beat:.046)+(lightUp?.09:0)+sweep*.39;
+      if(strength<.085&&d>12)continue;
       ctx.globalAlpha=min(1,strength)*clamp(d*.6);
       if(view.gpu){
         const star=l.twinkle?clamp(max((beat-.81)*4,sweep)):0;
@@ -453,11 +509,11 @@
         }
       }
     }
-    ctx.globalAlpha=.46;
+    ctx.globalAlpha=.115;
     for(const l of live.lights){
       const pt=project(l);
       if(!pt)continue;
-      if(view.gpu)view.dot(pt[0]/W,pt[1]/H,pt[3],min(.12,pt[2]*l.r/H),l.c,.38,.105,.16+.5*l.r);
+      if(view.gpu)view.dot(pt[0]/W,pt[1]/H,pt[3],min(.12,pt[2]*l.r/H),l.c,.095,.012,.16+.5*l.r);
       else if(!view.occluded(pt[0]/W,pt[1]/H,pt[3],l.r))halo(pt[0],pt[1],min(H*.12,pt[2]*l.r),l.c);
     }
     // Ice dust belongs to the nave, so turning the camera reveals the
@@ -478,59 +534,6 @@
         }
       }
     }
-    // Two currents of fireflies wind through the snow. The world coordinates
-    // and depth test make them pass behind the traveler and between the firs.
-    if(!calm&&!(cam.macro>.45)){
-      function mote(x,y,z,color,brightness,radius,star){
-        const pt=project({x,y,z});
-        if(!pt||pt[3]>54||pt[3]<.65)return;
-        const [sx,sy,scale,d]=pt;
-        const r=clamp(scale*radius,3.1,H*.062);
-        const fade=clamp((d-.65)*.68)*clamp((54-d)/21)*brightness;
-        if(view.gpu)view.dot(sx/W,sy/H,d,r/H,color,fade,star*fade,.018);
-        else if(!view.occluded(sx/W,sy/H,d,.04)){
-          ctx.globalAlpha=clamp(fade);halo(sx,sy,r,color);
-          if(star>.51)spark(sx,sy,r*.31);
-        }
-      }
-      if(abs(p.x)<43&&p.z> -115&&p.z<114){
-        for(let i=0;i<490;i++){
-          const n=i*2.399963,side=i%2?1:-1;
-          const z=70-((i*.618034+t*.009)%1)*156;
-          if(abs(cam.z-z)>49)continue;
-          const w=.42*z+side*1.85+.58*sin(z*.66-t*.45)+t*.21;
-          const stream=sin(z*.29+t*.49);
-          const x=side*(3.4+1.32*cos(w)+.67*sin(n)+stream*.56)+.23*sin(n*15+t);
-          const y=.36+.84*(1+sin(w))+.18*cos(n+t*.61)+.13*sin(n*5.11);
-          const glow=.52+.48*cos(n*6.31+2.3*t);
-          const hue=side>0?(i%7?'#78eaff':'#ffb8ed'):(i%7?'#ffbf5c':'#f9f8ff');
-          mote(x,y,z,hue,.16+glow*.65,.09+.085*glow,i%4?.12:glow);
-        }
-      }
-      // A spiral of gold dust rises from the skirts of both Christmas firs.
-      function swirl(x,z,height,width){
-        if(hypot(x-cam.x,z-cam.z)>44)return;
-        for(let i=0;i<132;i++){
-          const v=(i*.381966+t*.041)%1,a=v*14.3-t*.86+.27*sin(i);
-          const r=width*(1.28-v)+.52+.24*sin(i*4.2+t*.34);
-          const pulse=.5+.5*sin(t*2.2+i*1.38);
-          mote(x+r*cos(a),height*v+.33+.21*cos(i*1.29),z+r*sin(a),
-            i%6?'#ffb540':'#fff0bb',(.35+.62*pulse)*sin(v*PI),.25+.22*pulse,i%3?.12:pulse);
-        }
-      }
-      swirl(-7.55,18.6,12.85,3.84);swirl(0,60,8.55,3.55);
-      // Glints are pinned to the ice rather than to the screen.
-      if(p.z<26&&p.z> -76&&abs(p.x)<82){
-        for(let i=0;i<370;i++){
-          const a=i*2.399963,r=Math.sqrt(i/370);
-          const x=2+51*r*cos(a),z=-18+13.5*r*sin(a)-sin(x*.12)*2;
-          if(abs(x)<4.1||abs(x-cam.x)>43)continue;
-          const k=.5+.5*cos(i*4.35+t*1.52+.39*x);
-          mote(x,-.344+.18*k+.31*cos(a*31)**4,z,i%4?'#92f5ff':'#ffbaff',
-            k*k*.98,.175+.13*k,k*k*.98);
-        }
-      }
-    }
     // Drifting crystals live in a repeating world volume. As a flake
     // leaves it fades out before wrapping. A roof, tree, post or passing
     // companion occludes the snowfall in the same depth buffer.
@@ -538,7 +541,7 @@
       const tile=(r,w)=>r-w*floor(r/w+.5);
       const phase=t*.27;
       const gust=.83*sin(phase)+.29*sin(2.36*phase);
-      const limit=cam.mobile?755:1180;
+      const limit=cam.mobile?340:520;
       for(let i=0;i<limit;i++){
         const seed=i*2.399963;
         const X=tile(i*9.39122+.23*t+gust+.41*sin(seed+t*.71)-cam.x,22);
@@ -552,21 +555,21 @@
         if(!pt)continue;
         const visibility=clamp((11-max(abs(X),abs(Z)))*.58)*clamp(7-abs(Y))*clamp((pt[3]-.32)*1.63);
         const r=clamp(pt[2]*(.014+.009*(i%3)),1.78,H*.021);
-        const glint=(.39+.3*sin(seed*6.74+t*.96))*visibility;
+        const glint=(.51+.21*sin(seed*6.74+t*.96))*visibility;
         view.dot(pt[0]/W,pt[1]/H,pt[3],r/H,i%4?'#d7f0ff':'#fff4ef',glint*(cam.macro>.4?.3:1),0,.004);
       }
     }
     view.flush?.();
     // A 3D helix winds up the boughs and scatters above the crown.
     if(pulse&&hypot(p.x+7.55,p.z-18.6)<65){
-      for(let i=0;i<145;i++){
+      for(let i=0;i<85;i++){
         const time=sceneTime-i*.018;
         if(time<0||time>4)continue;
         const angle=time*6+i*.24,v=clamp(time*.52),r=4.15*(1-v)+.42+(time>2?(time-2)*3.2:0);
         const y=12.24*v+(time>2?sin((time-2)*1.51)*(1+i%7)*.46:0);
         const pt=project({x:-7.55+r*cos(angle),y:y+.36,z:18.6+r*sin(angle)});
         if(!pt||view.occluded?.(pt[0]/W,pt[1]/H,pt[3],.2))continue;
-        ctx.globalAlpha=clamp(4-time)*.91;
+        ctx.globalAlpha=clamp(4-time)*.52;
         const k=min(6,pt[2]*.034)+.6;
         halo(pt[0],pt[1],k*5,i%4?'#ffbb32':'#62efff');spark(pt[0],pt[1],k);
       }
@@ -577,32 +580,32 @@
       const x=W*wrap(a+.031*sin(k+t*.54)-cam.yaw*.5-p.x*m*.009);
       const y=H*wrap(b+(.02+.038*m)*t+cam.pitch*.9+p.z*.017*m+p.y*.025);
       ctx.globalAlpha=.38+.29*sin(k+1.4*t);
-      if(i%9===0){halo(x,y,r*6,'#ffd897');spark(x,y,r*2.12);}
+      if(i%9===0){halo(x,y,r*2.9,'#f1faff');}
       else {ctx.fillStyle='#fffcea';ctx.beginPath();ctx.arc(x,y,r,0,2*PI);ctx.fill();}
     }
     // Soft out-of-focus snow drifts across the edges of the lens.
     if(!calm){
-      for(let i=0;i<36;i++){
+      for(let i=0;i<14;i++){
         const [a,b,m,k]=flakes[i];
         const x=wrap(a+.053*sin(k+t*.34)-cam.yaw*.43-p.x*.022);
         const y=wrap(b+(.033+.038*m)*t+cam.pitch*.85+p.z*.028+p.y*.026);
         const edge=clamp((abs(x-.5)-.14)*3+abs(y-.5)*.72);
         const fade=clamp(min(x,y,1-x,1-y)*18);
         const r=H*(.007+.025*m*m);
-        ctx.globalAlpha=edge*fade*(.15+.24*(.5+.5*sin(k+.85*t)));
-        halo(x*W,y*H,r*1.74,i%4===0?'#ffbc72':i%3?'#89dcff':'#ffb1ee');
+        ctx.globalAlpha=edge*fade*(.035+.11*(.5+.5*sin(k+.85*t)));
+        halo(x*W,y*H,r*1.74,i%4===0?'#ffe3cb':'#ecf6ff');
         ctx.globalAlpha*=.46;
         halo(x*W,y*H,r*.69,'#fbf4ff');
       }
     }
     const phase=gameTime-burstAt;
-    if(phase>=0&&phase<2.1){
+    if(!cam.speaker&&phase>=0&&phase<2.1){
       const u=phase/2.1;
-      for(const [a,b,m,k] of flakes){
+      for(const [a,b,m,k] of flakes.slice(0,48)){
         const r=(.1+.5*m)*(1-(1-u)**4);
         const x=W/2+cos(k)*r*H,y=H*(.59+sin(k)*r-.18*u);
-        ctx.globalAlpha=(1-u)*.96;
-        halo(x,y,10+b*22,a>.55?'#ffaf45':'#70e5ff');spark(x,y,2+6*b);
+        ctx.globalAlpha=(1-u)*Math.min(1,u*8)*.72;
+        halo(x,y,4+b*13,a>.55?'#ffd997':'#bbe0ed');spark(x,y,1+3.6*b);
       }
     }
     ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
@@ -621,6 +624,8 @@
     const name=!mode?'唤起冰阶':mode==='walk'?'停止引路':mode==='crown'?'漫步下阶':skyway.auto?'停步赏景':mode==='return'?'继续下阶':'继续登阶';
     if(previousAscent!==name){
       $('ascent').querySelector('span').textContent=name;
+      $('ascent').setAttribute('aria-label',name);
+      $('ascent').title=name+' T';
       $('ascent').classList.toggle('raised',!!mode);
       if(mode==='crown'){notify('星月台 · 自由漫步，或展翼飞向城堡',3100);reward();}
       if(previousAscent==='停止引路'&&skyway.onIce)notify('冰阶正在绽放 · 拖动可环视');
@@ -631,29 +636,49 @@
     if(a)$('interact').lastElementChild.textContent=({gift:a===tree?'查看 ':'打开 ',wild:'靠近 ',npc:'交谈 · ',chime:'敲响 ',letter:'打开 ',wish:'许愿 · '}[a.type])+a.name;
     $('amount').textContent=state.fruit;
     const zone=field.region();
-    if($('zone').textContent!==zone){$('zone').textContent=zone;winterMusic.scene(zone==='星霜城'?1:zone==='铃风镇'?0:2);}
+    if($('zone').textContent!==zone||lastChart<0){
+      $('zone').textContent=zone;
+      $('garden').querySelector('span').textContent=zone==='白桦湾'?'返回村口':'前往白桦湾';
+      winterMusic.scene(zone==='星霜城'?1:zone==='铃风镇'?0:2);
+    }
     if(tracking) {
       const d=field.dist(tracking),a=atan2(tracking.x-p.x,p.z-tracking.z)-rig.yaw,angle=atan2(sin(a),cos(a));
       $('route').lastElementChild.textContent=(angle<-.24?'◂  ':'')+tracking.name+' · '+round(d)+' 米'+(angle>.24?'  ▸':'');
       if(d<2.25){tracking=null;$('route').hidden=true;notify('已到达标记附近');}
     }
     if(gameTime-lastChart>.085||lastChart<0) {
+      $('openMap').style.setProperty('--heading',-rig.yaw+'rad');
       atlas($('mini'),p,rig.yaw,tracking,true,field.visible());lastChart=gameTime;
     }
-    if(gameTime>10&&p.speed>.2)body.classList.add('walking');
+    if(gameTime>5.8||p.speed>.3)body.classList.add('walking');
+    body.classList.toggle('resting',gameTime-lastInput>6&&!tracking&&!state.near&&!skyway.mode&&!p.flying&&!panel.open&&!meeting);
     if(gameTime-lastSave>5){lastSave=gameTime;field.save();}
   }
   let lastFrame=0;
-  function draw(ms){
-    const t=ms*.001,next=ctrl.camera(baseFocal);
-    const zoomed=next.focal!==focal;
-    focal=next.focal;
+  function sceneCamera(){
+    if(meeting?.type==='npc'){
+      // Frame after text and actions have been laid out. Leave the orbit,
+      // tracking and portrait cameras untouched until the conversation ends.
+      if(!dialogueShot)dialogueShot=ctrl.dialogueCamera(meeting,eyeHeight[meeting.id],
+        stage.clientWidth,stage.clientHeight,$('meeting').offsetTop);
+      return {...dialogueShot};
+    }
+    const next=ctrl.camera(baseFocal);
     const ease=u=>clamp(u)**2*(3-2*clamp(u));
     // Use a slightly off-centre view at the village gate on narrow screens.
     // This leaves room for the fir without changing the player's direction.
     const opening=(skyway.onIce?0:1)*ease((.69-stage.clientWidth/stage.clientHeight)*4.45)
       *ease(1-hypot(p.x,p.z-37)/7)*ease((cos(next.yaw)-.5)*2);
     next.yaw-=.124*opening;
+    // Bring the western spires into the vertical crop of a phone.
+    const narrow=ease((1.35-stage.clientWidth/stage.clientHeight)*1.35);
+    if(previous){
+      next.yaw+=.065*(1-.83*narrow)*next.macro;
+      next.pitch-=.031*next.macro;
+    }
+    if(sideSaved)next.yaw+=.069*(1-.72*narrow);
+    const lakeside=ease((14-env.garden.distance(p.x,p.z))/10)*ease((rig.distance-3.4)/2.3);
+    next.yaw-=.156*narrow*lakeside*ease((cos(next.yaw+.173)-.59)*2.439);
     // The crown is high overhead at the gift table. Follow the light up,
     // then return to the user's original camera. Any move cancels the assist.
     const age=gameTime-festivalTime;
@@ -666,6 +691,12 @@
       next.pitch+=(aim-next.pitch)*amount;
     }
     body.classList.toggle('looking',watchStar&&age<6.3);
+    return next;
+  }
+  function draw(ms){
+    const t=ms*.001,next=sceneCamera();
+    const zoomed=next.focal!==focal;
+    focal=next.focal;
     const turn=zoomed||!cam||next.yaw!==cam.yaw||next.pitch!==cam.pitch;
     let moved=turn||!cam||next.x!==cam.x||next.y!==cam.y||next.z!==cam.z;
     if(moved&&cam)idleAt=ms;
@@ -678,11 +709,11 @@
       }
     }
     if(turn||!oldSky){
-      drawSky(sky,{...cam,focal:focal*sky.height/stage.clientHeight});oldSky=true;
+      drawSky(sky,{...cam,fine:view.gpu&&quality==='fine',focal:focal*sky.height/stage.clientHeight});oldSky=true;
     }
     animateSky(sky,t);
-    cam.focal=focal*world.height/stage.clientHeight;cam.time=t;cam.focus=view.gpu?p:null;
-    if(frostWave){
+    cam.focal=focal*world.height/stage.clientHeight;cam.time=t;cam.focus=view.gpu?(cam.speaker||p):null;
+    if(frostWave&&!cam.speaker){
       const age=gameTime-frostWave.start;
       if(age>=1.95)frostWave=null;
       else cam.spell={...frostWave,age};
@@ -690,7 +721,8 @@
     cam.calm=calm;
     if(moved)staticChunks=env.visible(cam,world.width,world.height);
     if(view.gpu)env.mirrors(cam,world.width,world.height);
-    live.reset();field.draw(live,cam,gameTime);
+    const idle=cam.speaker&&!calm?max(0,t-dialogueStart):0;
+    live.reset();field.draw(live,cam,gameTime+idle);
     try{view.draw(cam,[...staticChunks,live.build()]);}
     catch(e){if(!view.gpu)throw e;console.warn(e);cpu();draw(ms);return;}
     effects(t,moved);hud();
@@ -706,6 +738,7 @@
     }
     requestAnimationFrame(tick);
   }
+  for(const event of ['pointermove','pointerdown','keydown','wheel','focusin'])addEventListener(event,wake,{passive:true});
   refresh();field.tick(0,0);draw(performance.now());
   $('load').remove();body.dataset.ready='yes';requestAnimationFrame(tick);
 })();
