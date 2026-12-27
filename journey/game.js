@@ -253,7 +253,7 @@
     if(!previous)return;
     strip.hide();body.classList.remove('portrait-mode');
     expression.set('auto');
-    Object.assign(rig,previous);previous=null;delete rig.explorationYaw;
+    Object.assign(rig,previous);previous=null;delete rig.explorationYaw;delete rig.portraitTurn;
     $('closeup').textContent='人物近景';
   }
   function portrait(){
@@ -261,8 +261,11 @@
     if(previous){restoreOrbit();return;}
     restoreOrbit();
     previous={...rig};rig.explorationYaw=rig.yaw;
-    // Look past the shoreline tree toward the sunlit ridge.
-    rig.yaw=p.yaw+PI-.23;rig.tilt=.046;rig.distance=1.14;
+    // At the east landing, compose the close shot across the lake. Rotate
+    // the staged pose and the lens together without changing travel yaw.
+    const across=p.grounded&&env.garden.distance(p.x,p.z)<1.42;
+    rig.portraitTurn=across?4.36-p.yaw:0;
+    rig.yaw=p.yaw+PI-.294;rig.tilt=across?-.047:.021;rig.distance=1.14;
     body.classList.add('portrait-mode');strip.sync('auto');strip.show();
     $('closeup').textContent='恢复视角';
   }
@@ -690,9 +693,11 @@
     // Bring the western spires into the vertical crop of a phone.
     const narrow=ease((1.35-stage.clientWidth/stage.clientHeight)*1.35);
     if(previous){
-      next.yaw+=.065*(1-.83*narrow)*next.macro;
-      next.pitch-=.014*next.macro;
-      next.focal*=1+(.128-.058*narrow)*next.macro;
+      // Leave the breezy side of the silhouette in frame. Portrait
+      // phones have less room for the trailing tresses, so centre the gaze.
+      next.yaw-=.096*(1-.94*narrow)*next.macro;
+      next.pitch-=(.059-.031*narrow)*next.macro;
+      next.focal*=1+(.405-.296*narrow)*next.macro;
     }
     if(sideSaved)next.yaw+=.069*(1-.72*narrow);
     const lakeside=ease((14-env.garden.distance(p.x,p.z))/10)*ease((rig.distance-3.4)/2.3);
@@ -737,8 +742,7 @@
       else cam.spell={...frostWave,age};
     }
     cam.calm=calm;
-    // The head is a single painted 3D surface. Only refresh the facial
-    // texture when a face, including a profile, can actually be seen.
+    // Refresh the eye and cheek paints only if her face can be seen.
     if(!cam.speaker&&(sin(p.yaw)*(cam.x-p.x)-cos(p.yaw)*(cam.z-p.z)>-.36||previous)){
       cam.expression=p.acting;
     }
@@ -764,7 +768,8 @@
   for(const event of ['pointermove','pointerdown','keydown','wheel','focusin'])addEventListener(event,wake,{passive:true});
   refresh();field.tick(0,0);
   // Open the same reversible camera as V without changing the saved pose.
-  if(new URLSearchParams(location.search).get('view')==='portrait')portrait();
+  const launch=new URLSearchParams(location.search).get('view')??document.documentElement.dataset.view;
+  if(launch==='portrait')portrait();
   draw(performance.now());
   $('load').remove();body.dataset.ready='yes';requestAnimationFrame(tick);
 })();

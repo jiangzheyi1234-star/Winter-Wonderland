@@ -18,7 +18,7 @@ window.createSnowActing=function createSnowActing(seed){
   const rest={smile:.22,joy:.045,surprise:0,shy:0,sad:0,focus:0,open:.018,blush:.12,
     gazeX:0,gazeY:0,headYaw:0,headPitch:0,headRoll:0};
   const moods={
-    soft:{...rest,smile:.42,joy:.16,blush:.23,gazeY:.018,headRoll:.021},
+    soft:{...rest,smile:.42,joy:.16,blush:.35,gazeY:-.018,headRoll:.089,headPitch:.037},
     joy:{...rest,smile:.98,joy:.94,open:.34,blush:.59,headPitch:.043,headRoll:.061},
     awe:{...rest,smile:.105,surprise:.94,open:.69,blush:.21,gazeX:.11,gazeY:.27,
       headYaw:-.035,headPitch:.088,headRoll:-.017},
@@ -29,7 +29,7 @@ window.createSnowActing=function createSnowActing(seed){
     focus:{...rest,smile:.035,focus:.93,open:.014,blush:.098,gazeY:.06,headPitch:-.038}
   };
   const keys=Object.keys(rest);
-  const pose={...rest,breath:.5,blinkL:0,blinkR:0},target={...rest},lead={...pose};
+  const pose={...rest,breath:.5,blinkL:0,blinkR:0,portrait:0},target={...rest},lead={...pose};
   let mode='auto',rng,clock,breathAngle,portraitAge,spell,joyAt;
   let nextLook,lookX,lookY,nextBlink,blinkAt,lag,hold;
   function random(){
@@ -45,7 +45,7 @@ window.createSnowActing=function createSnowActing(seed){
   function reset(){
     rng=seed>>>0;clock=breathAngle=lag=hold=0;blinkAt=-10;
     schedule();
-    Object.assign(pose,moods[mode]||rest,{breath:.5,blinkL:0,blinkR:0});
+    Object.assign(pose,moods[mode]||rest,{breath:.5,blinkL:0,blinkR:0,portrait:0});
     Object.assign(lead,pose);
     return pose;
   }
@@ -163,6 +163,8 @@ window.createSnowActing=function createSnowActing(seed){
         follow(k,target[k],gain);
       }
       follow('breath',target.breath,expression);
+      // A shoulder turn follows the eyes, easing away on the first step.
+      follow('portrait',calm?0:close,calm?1:1-exp(-h*(close>.5?10:16)));
     }
     return pose;
   }

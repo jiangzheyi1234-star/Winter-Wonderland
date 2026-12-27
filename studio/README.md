@@ -1,8 +1,25 @@
 # 白桦湾的机位与动画
 
+## 回眸的可编辑角色
+
+用 Blender 4.5 LTS 打开 `回眸-女主模型.blend`。在「01 表情」的物体数据属性中，把一个形态键设为 1 就能预览该神态，归零回到自然。左右闭眼可独立调整。眼睛、嘴唇与肤色的贴图已经内嵌。一般神态单独使用，左右闭眼可以合用。选「02 发束」调整拂风或回落，围巾跟随。按 F12 渲染。可切换近景、全身、侧颜、背面与回望五台摄影机。
+
+此工程保留静态站姿，面部和风姿都可编辑。完整走跑在游戏与下文的场景工程中。身体没有通用人形骨架。
+
+从项目根目录重建时，使用 Python 3.10 或以上与 NumPy 编译面部网格。已附从 CC0 基础模型提取的数值文件 `studio/rig/base.npz`，无需联网。若需要从原始文件提取，可在第一条命令后附加 `--vrm` 和文件路径。编译器会检查原始文件的 SHA-256 和授权元数据。来源见 [授权说明](../THIRD_PARTY_NOTICES.md)。
+
+```powershell
+python studio/rig/sculpt.py
+$env:WINTER_CHROME = '1'
+node studio/rig/avatar.cjs
+blender --background --factory-startup --disable-autoexec --python-exit-code 1 --python studio/rig/avatar.py
+```
+
+需要在本机安装 Node.js、Playwright、Chrome 和 Blender。角色文件默认生成在 `studio/build/avatar/Traveler.blend`。生成器重新打开工程，逐一检查形态键、贴图和闭眼状态。完整机位与场景的重建方法见下文。
+
 ## 直接编辑交付的 Blender 文件
 
-使用 Blender 4.5 LTS 打开 `风与雪-美术场景.blend`。贴图已经打包。工程按米建模，旅人起点为原点，正 Y 朝向湖面，正 Z 朝上。初次打开为轻量的实体视图，按 **F12** 可以查看材质、冰面反射、眼神与景深。打开工程和渲染都无需运行内置脚本。
+使用 Blender 4.5 LTS 打开 `回眸-动画场景.blend`。贴图已经打包。工程按米建模，旅人起点为原点，正 Y 朝向湖面，正 Z 朝上。初次打开为轻量的实体视图，按 **F12** 可以查看材质、冰面反射、眼神与景深。打开工程和渲染都无需运行内置脚本。
 
 选中默认 01 号机位，按空格预览。影片共 264 帧，24 帧每秒。时间轴上的标记可直接跳到关键动作。
 
@@ -43,7 +60,7 @@ blender --background studio/build/AfterSnow.blend --python-exit-code 1 --python 
 
 ## 用 Cycles 渲染 11 秒短片
 
-渲染默认使用 CPU。支持 OptiX 的 NVIDIA 显卡可设置 `$env:STAR_DEVICE = 'OPTIX'`。也可以设置 `CUDA`。下列示例使用 16 采样和降噪，以 1920 × 1080 渲染，FFmpeg 输出无声 H.264 视频。
+渲染默认使用 CPU 和 Open Image Denoise。支持 OptiX 的 NVIDIA 显卡可设置 `$env:STAR_DEVICE = 'OPTIX'`。也可以设置 `CUDA`。本次导出的 11 秒版同时使用 `$env:STAR_DEVICE = 'OPTIX'` 和 `$env:STAR_DENOISER = 'OPTIX'`，编码时加 `--neutral` 保留工程中的着色。下列示例使用 16 采样和降噪，以 1920 × 1080 渲染，FFmpeg 输出无声 H.264 视频。
 
 ```powershell
 $env:STAR_SAMPLES = '16'

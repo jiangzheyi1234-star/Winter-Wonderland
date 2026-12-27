@@ -34,9 +34,9 @@ function direct(){
       run:p.steps?.run,air:p.steps?.air,flight:p.flying};
     if(frame>=50&&frame<=97){
       // Look up past a drifting flake, then catch the approaching lens on
-      // screen left. Eye targets use viewer space (right/up positive).
+      // screen right. Eye targets use viewer space (right/up positive).
       const turn=smooth(54,62,frame);
-      input.lookX=.28-.68*turn+.128*smooth(78,97,frame);
+      input.lookX=-.28+.655*turn-.128*smooth(78,97,frame);
       input.lookY=.237-.23*turn;
     }
     actor.tick(at-last,input);last=at;

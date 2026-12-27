@@ -14,7 +14,7 @@ for im in packed:
 assert len([o for o in sc.objects if o.type=='CAMERA'])==6
 assert len([c for c in bpy.data.collections if c.get('starbell_export')])==3
 actors=[o for o in sc.objects if o.type=='MESH' and o.data.shape_keys]
-assert len(actors)>=4
+assert len(actors)==6
 for ob in actors:
     assert len(ob.data.shape_keys.key_blocks)>90
     print('Animated part',ob.name,len(ob.data.vertices),'verts',len(ob.data.shape_keys.key_blocks),'keys')
@@ -22,6 +22,9 @@ for ob in actors:
 # takes.json beside the .blend are needed to evaluate the camera or acting.
 actor=next(o for o in actors if o.data.uv_layers.get('Portrait UV'))
 hair=next(o for o in actors if o.name.endswith('|  Hair'))
+layers={o.name.split('|  ')[-1]:o for o in actors if o.parent==actor.parent}
+assert set(layers)=={'Face','Hair','Scarf','Cape','Coat'}
+assert len({o.data.materials[0] for o in layers.values()})==len(layers)
 nodes=actor.data.materials[0].node_tree
 atlas=json.loads(bpy.data.texts['01   表情采样  |  Poses.json'].as_string())
 im=next(n.image for n in nodes.nodes if n.type=='TEX_IMAGE')
@@ -44,7 +47,7 @@ for f in range(55,98):
 for curve in nodes.animation_data.action.fcurves:
     assert all(k.interpolation=='CONSTANT' for k in curve.keyframe_points)
 def pose(f):return cells[order[f-1]]['pose']
-assert pose(55)['surprise']>.4 and pose(55)['gazeX']-pose(65)['gazeX']>.4
+assert pose(55)['surprise']>.4 and pose(65)['gazeX']-pose(55)['gazeX']>.4
 assert pose(75)['joy']>.8 and pose(75)['blinkL']<.03
 assert min(pose(85)['blinkL'],pose(85)['blinkR'])>.98 and pose(85)['smile']>.9
 assert max(pose(95)['blinkL'],pose(95)['blinkR'])<.03
@@ -64,9 +67,9 @@ verify_paint()
 def points(part,f):
     keys=part.data.shape_keys.key_blocks
     buf=np.empty(3*len(part.data.vertices),dtype=np.float32)
-    keys['Breeze %03d'%f].data.foreach_get('co',buf)
+    keys[expected[keys_at.index(f)]].data.foreach_get('co',buf)
     return buf.reshape((-1,3))
-for part in [actor,hair]:
+for part in [actor,hair,layers['Scarf']]:
     motion=np.linalg.norm(points(part,55)-points(part,75),axis=1)
     assert np.isfinite(motion).all() and motion.max()>.001,(part.name,motion.max())
     print('Portrait motion',part.name,round(float(motion.max()),5),'m')
@@ -91,6 +94,23 @@ coords=np.empty(2*len(uv.data),dtype=np.float32)
 uv.data.foreach_get('uv',coords)
 assert coords.min()>=-.001 and coords.max()<=1.001
 assert (np.ptp(coords.reshape((-1,2)),axis=0)>.4).all()
+# The new face has separate corneal and mouth islands below the skin.
+# An animated atlas alone cannot close the eyes or open the lips. Check
+# that the very same keyed frames really deform those three openings.
+def verify_face_mesh():
+    idx=np.empty(len(uv.data),dtype='i4')
+    actor.data.loops.foreach_get('vertex_index',idx)
+    u,v=coords.reshape((-1,3,2)).mean(axis=1).T
+    masks=[(v<.31)&(u>left)&(u<right) for left,right in [(0.,.36),(.36,.694),(.694,1.)]]
+    def areas(f):
+        a,b,c=points(actor,f)[idx].reshape((-1,3,3)).transpose((1,0,2))
+        area=np.linalg.norm(np.cross(b-a,c-a),axis=1)
+        return np.array([area[mask].sum() for mask in masks])
+    glance,laugh,open_eyes=map(areas,(65,85,95))
+    assert (laugh[:2]<.05*glance[:2]).all() and (open_eyes[:2]>.42*glance[:2]).all()
+    assert laugh[2]>glance[2]*2
+    print('Verified both eyelids and mouth opening on the keyed 3D mesh.')
+verify_face_mesh()
 span=tile-2*gutter-1
 scale=nodes.nodes['Portrait Size'].inputs[1].default_value
 assert max(abs(scale[i]-span/im.size[i]) for i in (0,1))<1.e-6

@@ -6,6 +6,12 @@ This local edition runs from `index.html` and the native WebGL 2 / Canvas module
 
 The notices below document earlier versions and reference material. The current entry point does not load the historical snow-globe code, particle-tree experiments, React or Three.js.
 
+## Facial base geometry in the 回眸 edition
+
+The source for the skin topology and the initial facial shape deltas is **Base_Female** by VRoid Project, pixiv Inc., from the beta version of VRoid Studio. The source VRM declares CC0 in its metadata. See [pixiv's beta sample model terms](https://vroid.pixiv.help/hc/ja/articles/4402614652569), the [Base_Female mirror](https://handy.moe/3d/base-female/) and [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+
+The input file was `base-female.vrm` with SHA-256 `1995f174f6c8f2211f3c56c9e5fe4f9daf27ee5e648f129479582a259238149b`. The source archive contains the extracted numeric data in `studio/rig/base.npz`. The compiler selects two skin patches, reshapes the head, lips and eyelids, and produces the two detail levels and sparse expression controls in `journey/rig.js`. The game supplies its own eyes, hair, face painting, costume, motion, and rendering. It makes no runtime request for the source VRM or any remote model. This credit addresses this specific beta sample only.
+
 ## Original Christmas Snow Globe scene
 
 - Repository: https://github.com/talizen/christmas-snow-globe

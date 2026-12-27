@@ -48,7 +48,7 @@ def main():
              '-frames:v', str(count), '-vf', ','.join(filters), '-an',
              '-c:v', 'libx264', '-threads', '5', '-crf', '16', '-preset', 'fast',
              '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
-             '-movflags', '+faststart', '-metadata', 'title=星铃物语 · 雪晴 | 风与雪', str(staged)], check=True)
+             '-movflags', '+faststart', '-metadata', 'title=星铃物语 · 雪晴 | 回眸', str(staged)], check=True)
         staged.replace(dest)
     print(dest, count, 'frames at 24 fps')
 

@@ -54,7 +54,7 @@ function install({width,height,shot,origin,mode,fps}){
         // Let the in-game portrait view drive gaze, breath and expression.
         const angle=base-PI-.38+.32*u;
         c.rig.yaw=angle;
-        orbit(angle,1.59-.26*u,1.691+.015*u,1.633+.028*u,1.78+.13*u,-.021-.017*u,1.);
+        orbit(angle+(cam.portraitTurn||0),1.59-.26*u,1.654+.015*u,1.635+.014*u,1.78+.13*u,0,1.);
       }
       // "walk" is the playable tracking view, with no camera override.
       if(shot==='run')orbit(base+.51-.19*u,6.28+.68*u,1.16+.77*u,1.71+.75*u,1.14-.056*u,-.071);
@@ -74,6 +74,7 @@ function install({width,height,shot,origin,mode,fps}){
   };
   window.roll={
     prime(){
+      if(document.body.classList.contains('portrait-mode')){key('KeyV',true);key('KeyV',false)}
       key('KeyP',true);key('KeyP',false);
       for(let i=0;i<9;i++)next();
       if(shot==='walk'){key('KeyJ',true);key('KeyJ',false);next()}

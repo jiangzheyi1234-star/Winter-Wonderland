@@ -5,7 +5,7 @@ global.window=global;
 require('../journey/acting.js');
 
 const portrait={portrait:true},modes=['soft','joy','awe','shy','sad','focus'];
-const weights=['smile','joy','surprise','shy','sad','focus','blush','open','breath','blinkL','blinkR'];
+const weights=['smile','joy','surprise','shy','sad','focus','blush','open','breath','blinkL','blinkR','portrait'];
 const actor=createSnowActing(),pose=actor.pose;
 function check(p){
   assert.equal(Object.getPrototypeOf(p),Object.prototype);
@@ -119,3 +119,68 @@ for(let i=0;i<1200;i++){
   if(i>45)assert.ok(pose.focus>.92&&pose.joy<.05);
 }
 console.log('Verified eye timing, breath, seeded takes, travel, spell, gaze and steady running.');
+
+// The portrait weight turns the shoulders after the eyes settle. Changing
+// expression keeps the framing, while leaving must restore the travel pose.
+const turn=createSnowActing();
+function ramp(input,direction){
+  let prev=turn.pose.portrait;
+  const samples=[];
+  for(let i=0;i<120;i++){
+    const p=turn.tick(1/120,input);
+    check(p);
+    const change=direction*(p.portrait-prev);
+    assert.ok(change>=-1e-10&&change<.08,'sudden or reversed shoulder turn');
+    samples.push(p.portrait);
+    prev=p.portrait;
+  }
+  return samples;
+}
+assert.equal(turn.pose.portrait,0);
+const entering=ramp(portrait,1);
+assert.ok(entering[0]>0&&entering[0]<.03&&entering[11]>.08&&entering[11]<.7);
+assert.ok(entering.at(-1)>.99);
+const held={...turn.pose};
+for(const name of modes){
+  turn.set(name);
+  assert.ok(turn.tick(1/60,portrait).portrait>.99,'expression reset the shoulder turn');
+}
+const exiting=ramp({},-1);
+assert.ok(exiting[0]>.9&&exiting[11]<.85&&exiting[59]<.03&&exiting.at(-1)<.001);
+for(const movement of [{walk:1},{run:1},{flight:true},{air:1}]){
+  turn.tick(1,portrait);
+  const weight=turn.tick(.5,{...portrait,...movement}).portrait;
+  assert.ok(weight<(movement.walk ? .3 : .03),'portrait persisted during travel');
+}
+turn.tick(1,portrait);
+assert.equal(turn.tick(1/120,{...portrait,calm:true}).portrait,0);
+turn.tick(.15,portrait);
+assert.equal(turn.reset().portrait,0);
+assert.equal(turn.tick(.25).portrait,0,'residual turn after reset');
+
+// Compare identical head and gait samples through the actual mesh builder.
+// Changing only the shoulder weight must not swivel the feet or the gaze.
+for(const name of ['drawing','rig','face','locks','traveler'])require('../journey/'+name+'.js');
+function traveler(weight){
+  const g=artist();
+  drawTraveler(g,0,0,1,0,false,0,{detail:false,acting:{...held,portrait:weight}});
+  return g.build();
+}
+const rest=traveler(0),turned=traveler(held.portrait);
+assert.equal(turned.data.length,rest.data.length);
+const regions={feet:[0,0,0],coat:[0,0,0],face:[0,0,0]};
+for(let i=0;i<rest.data.length;i+=6){
+  const a=rest.data,b=turned.data,tag=rest.surface[i/6*4+3],y=a[i+1];
+  const region=y<.5?regions.feet:tag===1&&y>1.25&&y<1.5?regions.coat:tag===16&&y>1.6?regions.face:null;
+  if(!region)continue;
+  // Sum cross and dot products to estimate the yaw over the whole region.
+  region[0]+=a[i]*b[i+2]-a[i+2]*b[i];
+  region[1]+=a[i]*b[i]+a[i+2]*b[i+2];
+  region[2]++;
+  if(region===regions.feet)assert.ok(Math.hypot(a[i]-b[i],y-b[i+1],a[i+2]-b[i+2])<1e-6);
+}
+for(const r of Object.values(regions))assert.ok(r[2]>0,'missing anatomical region');
+const yaw=([cross,dot])=>Math.atan2(cross,dot);
+assert.ok(yaw(regions.coat)<-.2&&yaw(regions.coat)>-.95,'torso did not turn naturally');
+assert.ok(Math.abs(yaw(regions.face))<.1,'head followed the full shoulder turn');
+console.log('Verified portrait entry, exit, reduced motion, travel recovery, feet and gaze.');

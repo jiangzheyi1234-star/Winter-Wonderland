@@ -9,7 +9,7 @@ const {chromium}=require('playwright');
  const browser=await chromium.launch({channel:process.env.WINTER_CHROME?'chrome':undefined});
  try{
    const page=await browser.newPage({offline:true});
-   for(const name of ['horizon','sky','acting','features'])
+   for(const name of ['horizon','sky','acting','rig','face','features'])
      await page.addScriptTag({path:path.join(__dirname,'../journey',name+'.js')});
    const dome=await page.evaluate(async()=>{
      await window.alpineReady;

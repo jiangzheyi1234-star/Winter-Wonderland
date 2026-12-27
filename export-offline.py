@@ -1,14 +1,18 @@
 """Export the same game as one self-contained HTML file for offline play."""
+import argparse
 from base64 import b64encode
 from pathlib import Path
 import re
-import sys
 
 ROOT = Path(__file__).resolve().parent
 
 
-def render():
+def render(portrait=False):
     page = (ROOT / 'index.html').read_text(encoding='utf-8')
+    if portrait:
+        page = page.replace('<html lang="zh-CN">', '<html lang="zh-CN" data-view="portrait">', 1)
+        if 'data-view="portrait"' not in page:
+            raise ValueError('Portrait entry point unavailable')
     scripts = []
 
     def collect(match):
@@ -38,8 +42,12 @@ def render():
 
 
 if __name__ == '__main__':
-    output = Path(sys.argv[1] if len(sys.argv) > 1 else 'Starbell.html')
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('output', type=Path, nargs='?', default=Path('Starbell.html'))
+    parser.add_argument('--portrait', action='store_true', help='Open with the reversible portrait camera')
+    args = parser.parse_args()
+    output = args.output
     if output.suffix.lower() != '.html' or output.resolve() == ROOT / 'index.html':
         raise SystemExit('Choose an HTML file other than the source index.html')
-    output.write_text(render(), encoding='utf-8')
+    output.write_text(render(args.portrait), encoding='utf-8')
     print('Exported', output, output.stat().st_size, 'bytes')

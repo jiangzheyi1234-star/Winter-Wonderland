@@ -37,7 +37,7 @@
   // Local dimensions in metres. A single animated pose drives both the
   // heavier twill and the lighter, independently drifting scarf and hair.
   const cocoa='#483137', walnut='#603f39', seam='#866055', brass='#b98f62',
-    milk='#fff3d5', oats='#e8d5b6', twill='#475775', collar='#8e2439';
+    milk='#eee0d6', oats='#e0d2cc', twill='#475775', collar='#82293e';
   const between=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
   const material=(q,name)=>q.mat?.(name)||q;
   const rings=new Map();
@@ -101,61 +101,19 @@
       prev=ring;A=P;P=B;
     }
   }
-  // Map the living portrait to the forehead, socket, lip, cheek and jaw surfaces.
-  function portrait(h,t,detail,act){
-    const drop=.0108*(act?.open||0)+.0027*(act?.surprise||0);
-    const cheekLift=.0027*(act?.joy||0);
-    const levels=[
-      [1.588,.006,.015,-.09],[1.593,.021,.029,-.082],
-      [1.605,.041,.054,-.065],[1.624,.065,.079,-.044],
-      [1.651,.087,.095,-.032],[1.677,.102,.104,-.025],
-      [1.704,.109,.111,-.018],[1.736,.112,.114,-.015],
-      [1.772,.118,.119,-.012],[1.803,.115,.119,-.01],
-      [1.831,.108,.107,0],[1.863,.084,.082,0],[1.887,.014,.023,0]];
-    let prev;
-    const emit=(a,b,d)=>h.sink.add(a[0],b[0],d[0],a[1],b[1],d[1],16);
-    const n=detail?51:24,sectors=detail?48:24;
-    for(let i=0;i<=n;i++){
-      const [y,w,depth,center]=curve(levels,i*12/n);
-      const row=[];
-      for(let j=0;j<=sectors;j++){
-        const a=(j/sectors-.5)*PI,x=w*sin(a),z=cos(a);
-        const tip=Math.exp(-((x/.013)**2+((y-1.676)/.011)**2));
-        const ridge=Math.exp(-((x/.013)**2+((y-1.692)/.026)**2));
-        const socket=Math.exp(-(((abs(x)-.045)/.034)**2+((y-1.725)/.022)**2));
-        const nose=.0108*tip+.0047*ridge;
-        const shape=Math.exp(-(((abs(x)-.055)/.036)**2+((y-1.691)/.025)**2));
-        const cheek=(.0032+cheekLift)*shape;
-        const lip=.0050*Math.exp(-((x/.032)**2+((y-1.643)/.011)**2));
-        const jaw=drop*Math.min(1,max(0,(1.657-y)/.061))**1.36;
-        const point=h.p(x,y-jaw+cheekLift*shape,center-z*(depth+nose+cheek+lip-.0029*socket)+jaw*.38);
-        row.push([point,[(.5-x/.26)*255,Math.min(1,max(.002,(1.86-y)/.29))*255,0]]);
-        if(prev&&j){
-          emit(prev[j-1],prev[j],row[j]);emit(prev[j-1],row[j],row[j-1]);
-        }
-      }
-      prev=row;
-    }
-    const skin=material(h,'skin');
-    for(const s of both){
-      skin.ell(.111*s,1.695,-.002,.019,.034,.014,'#edbe9e',10,6);
-      skin.ell(.119*s,1.695,-.011,.011,.023,.01,'#d9987e',9,5);
-    }
-  }
-
   // Each section is a broad ribbon with a folded underside. The outline
   // and chestnut planes are built into the mesh, so the brush marks bend
   // with the fringe and continue around it in profile.
   function hairdo(h,t,m,stride,detail){
     const g=material(h,'paint');
-    const ink='#2b202c',inner='#352535',shadow='#42303a',brown='#50363c',
-      chestnut='#5b3d40',light='#78524c',edge='#966d5b';
+    const ink='#2c2231',inner='#352838',shadow='#403043',brown='#4e3947',
+      chestnut='#573f4a',light='#704f54',edge='#986b64';
     // The dark hairline recedes behind the ears. Only the space between
     // the exposed locks is filled here.
-    shell(material(h,'hair'),20,[
+    shell(g,detail?42:24,[
       [1.545,.083,.037,inner,.096],[1.609,.121,.067,inner,.077],
-      [1.691,.127,.112,inner,.044],[1.753,.125,.135,inner,.024],
-      [1.81,.122,.141,inner,.012],[1.848,.11,.125,shadow,.01],
+      [1.691,.113,.102,inner,.038],[1.753,.118,.128,inner,.023],
+      [1.81,.122,.141,inner,.012],[1.848,.11,.119,shadow,.01],
       [1.884,.077,.089,shadow,.012],[1.906,.031,.045,shadow,.008],
       [1.91,.003,.005,shadow,.006]]);
     const clip=x=>Math.min(1,max(0,x));
@@ -183,7 +141,7 @@
         const ridge=.109*sin(6*u+seed);
         // The warm mark tapers to a point at both ends. Vary its placement
         // across the fringe so adjacent tufts do not form a glossy band.
-        const mark=lit?clip(1-abs((y-1.823+.014*sin(4.6*seed)+.074*x)/.027)):0;
+        const mark=lit?clip(1-abs((y-1.839+.007*sin(4.6*seed)+.158*x)/.019)):0;
         const zig=.043*sin(7.332*seed+1.46*j);
         const cut=detail?.163*mark**1.35:0;
         const point=(i,l,h)=>{
@@ -197,7 +155,9 @@
         };
         point(0,-1,0);
         point(1,-1+pen,.16);
-        point(2,-Math.min(.745,max(.432,fold)),.51);
+        const sail=detail&&seed>=64&&seed<72;
+        const warm=sail?clip(1-abs((u-.55-.19*sin(3.82*seed))/.32)):0;
+        point(2,sail?-1+pen+.011+.235*warm*warm:-Math.min(.745,max(.432,fold)),.51);
         point(3,-.21+ridge,.865);
         point(4,.096+ridge+cut*(zig-.87),1);
         point(5,.096+ridge+cut*(.95+zig)+.009,1);
@@ -212,6 +172,7 @@
             const i=facets[v],f=facets[(v+1)%facets.length];
             let col=base;
             if(i===0||i===8)col=ink;
+            else if(i===1&&warm>.1)col=seed%3===2?'#b57764':seed%3?'#d59976':'#966458';
             else if(i===9||i===11)col=inner;
             else if(i===1||i===10||i===7&&seed%2)col=shade;
             else if(i===2&&seed===2)col=shade;
@@ -227,6 +188,36 @@
     const line=(rows,c=ink,steps=4)=>sweep(g,4,rows,c,detail?steps:2);
     const fringe=(rows,main,deep,sheen,i)=>brush(rows,-1,main,deep,sheen,i,detail?5:2);
     snowLocks({t,m,stride,detail,brush,fringe,line,ink,inner,shadow,brown,chestnut,light,edge});
+    clasp(g,detail);
+  }
+  // A forged brass winter star on a curved slide, above the tucked ear.
+  // Orient the facets towards the temple, not towards the camera.
+  function clasp(g,detail){
+    const at=(u,v,w)=>{
+      const x=u+.11*v,y=v-.11*u;
+      return [-.1238-.00080*x-.000684*w,1.7715+.001*y,-.0795+.000642*x-.000728*w];
+    };
+    const spoke=[.018,.0158,.0187,.0166];
+    const center=at(0,0,3.8),foot=at(0,0,-2.6);
+    for(let i=0;i<4;i++){
+      const a=.5*PI*i,b=sin(a),c=cos(a);
+      const point=(x,y,h)=>at(x*c+y*b,y*c-x*b,h);
+      const r=spoke[i]*1000;
+      const tip=point(0,r,.45),left=point(-2.53,2.53,1),right=point(2.53,2.53,1);
+      g.tri(center,tip,left,i===1||i===2?'#7e4c39':'#c89868');
+      g.tri(center,right,tip,i===2||i===3?'#bf8957':'#efcea0');
+      g.tri(foot,left,tip,'#674044');g.tri(foot,tip,right,'#724136');
+      if(detail){
+        const v=point(0,r+.64,.55);
+        g.quad(left,tip,v,point(-3.96,3.59,.92),'#503038');
+        g.quad(tip,right,point(3.96,3.59,.92),v,'#482d3b');
+        g.tri(point(0,1.95,3.66),point(.51,3,3.35),point(0,r*.91,1.12),'#fff1b2');
+      }
+    }
+    if(detail){
+      const jewel=at(0,0,4.4);
+      g.ell(...jewel,.00161,.0018,.00161,'#fff4bd',8,5);
+    }
   }
   // Skip the narrow light strokes on the underside and at distance.
   const fullContour=[0,1,2,3,4,5,6,7,8,9,10,11],plainContour=[0,1,2,4,7,8,9,11];
@@ -457,7 +448,7 @@
     }
   }
 
-  function dress(g,knees,lean,m,t,bank,detail,land,phase,run,turn,twist){
+  function dress(g,knees,lean,m,t,bank,detail,land,phase,run,turn,twist,facing){
     skirt(g,knees,m,t,land+abs(bank)*.25,detail,phase,run,turn);
     const q=g.local(.435*bank,0,-lean,twist);
     shell(q,24,[[1.006,.16,.121,twill,lean],[1.116,.145,.114,twill,lean*.81],
@@ -466,13 +457,21 @@
       [1.206,.142,.106,twill,lean*.65],[1.283,.155,.114,twill,lean*.47],
       [1.362,.177,.134,twill,lean*.21-.016],[1.408,.18,.13,twill,lean*.12-.01],
       [1.443,.192,.102,twill],[1.476,.168,.096,twill],[1.49,.125,.083,twill],
-      [1.528,.053,.053,twill]],p=>{p[0]-=max(0,1.45-p[1])*bank*.82;});
-    shell(q.mat('skin'),24,[[1.486,.064,.069,'#deb0a0'],[1.545,.052,.055,'#db9d8b'],
-      [1.578,.049,.051,'#e6a99a'],[1.599,.046,.051,'#d1968e'],
-      [1.616,.049,.056,'#c8877d'],[1.65,.055,.06,'#b3736b',.009]]);
-    q.box(0,1.14,-.119+lean*.77,.053,.034,.006,brass);
-    q.box(0,1.14,-.122+lean*.77,.041,.024,.005,cocoa);
-    q.box(.014,1.14,-.126+lean*.77,.024,.004,.004,brass);
+      [1.528,.053,.053,twill]],p=>{
+        // The belt stays over the hips while the upper chest turns.
+        // Taper that rotation through the fabric between waist and ribs.
+        p[0]-=max(0,1.45-p[1])*bank*.82;
+        const k=Math.min(1,max(0,(1.414-p[1])/.241)),a=-facing*k*k*(3-2*k);
+        const x=p[0],z=p[2];
+        p[0]=x*cos(a)-z*sin(a);p[2]=z*cos(a)+x*sin(a);
+      });
+    shell(q.mat('paint'),42,[[1.486,.064,.069,'#d6a398'],[1.545,.052,.055,'#cf9b8e'],
+      [1.571,.049,.051,'#c89284'],[1.597,.046,.051,'#c89284'],
+      [1.611,.049,.056,'#c89284'],[1.65,.055,.06,'#c89284',.009]]);
+    const waist=q.local(0,0,0,-facing);
+    waist.box(0,1.14,-.119+lean*.77,.053,.034,.006,brass);
+    waist.box(0,1.14,-.122+lean*.77,.041,.024,.005,cocoa);
+    waist.box(.014,1.14,-.126+lean*.77,.024,.004,.004,brass);
     return q;
   }
 
@@ -513,16 +512,21 @@
       return [x*half+.011*u*u*sin(t*1.8-2*u),
         y,z*(r+fold+u*u*.086*m*back)+.008*u+.038*u*back+joint[2]*x*x+.082*trail];
     };
-    const count=detail?84:60;
+    const count=detail?84:60,cloth=q.mat('paint');
     let prev;
     const stages=[0,.054,.117,.186,.252,.318,.403,.487,.574,.662,.74,.82,.884,.913,.929,.941,.97,.982,1];
+    const weave=[];
     for(const v of stages){
-      const row=[];
-      for(let i=0;i<=count;i++)row.push(q.p(...point(i*2*PI/count,v)));
+      const ribbon=[];
+      for(let i=0;i<=count;i++)ribbon.push(point(i*2*PI/count,v));
+      if(detail)weave.push(ribbon);
+      const row=ribbon.map(p=>q.p(...p));
       if(prev)for(let i=0;i<count;i++){
         const edge=v===.929?'#bd9e83':v===.941?'#ffedc7':v===.982?'#f7e6c5':v===1?'#be997a':oats;
-        const c=v<.186?'#cfb796':edge;
-        q.face(prev[i],row[i],row[i+1],prev[i+1],c);
+        const a=2*PI*i/count;
+        const shoulder=v<.885&&sin(a)<-.21&&a>4.39+.39*v;
+        const c=v<.186?'#b9a4a1':shoulder?'#e6cfc2':edge;
+        (shoulder?cloth:q).face(prev[i],row[i],row[i+1],prev[i+1],c);
       }
       prev=row;
     }
@@ -533,6 +537,51 @@
       q.quad(point(a,.885,.003),point(a,.893,.003),point(b,.893,.003),point(b,.885,.003),'#ac907a');
     }
     for(const side of both){
+      if(detail){
+        // The curved shoulder seam and a pair of long darts follow the
+        // moving sleeve. Vary the width from ink to a wedge of cool shade.
+        // Interpolate on the sewn triangles, including the arm support
+        // near the shoulder cap. A radial offset alone clips this seam.
+        function stitch(a,v,lift){
+          const r=(a/(2*PI)+1)%1*count,j=Math.floor(r),u=r-j;
+          let k=0;
+          while(stages[k+1]<v)k++;
+          const f=(v-stages[k])/(stages[k+1]-stages[k]);
+          const b=weave[k][j],p=weave[k+1][j+1],h=f>u?weave[k+1][j]:weave[k][j+1];
+          const w=abs(f-u),s=Math.min(u,f);
+          const r0=1-Math.max(u,f);
+          return [r0*b[0]+s*p[0]+w*h[0]+lift*sin(a),r0*b[1]+s*p[1]+w*h[1]+lift*.58,
+            r0*b[2]+s*p[2]+w*h[2]-lift*cos(a)];
+        }
+        function pleat(a,b,start,end,bow,extent,color,lift=.0022){
+          // Wide shadow wedges span several triangles on the shoulder.
+          // Sample their interior as well as both edges so that the
+          // convex wool never emerges through the middle of a fold.
+          const steps=extent>.05?4:1,n=steps>1?28:21;
+          let prev;
+          for(let i=0;i<=n;i++){
+            const u=i/n,v=start+(end-start)*u,p=sin(PI*u);
+            const t=a+(b-a)*u+bow*p,w=extent*p**.91*(1.45-.83*u),row=[];
+            for(let j=0;j<=steps;j++){
+              row.push(stitch(side*(t+w*j/steps),v,lift));
+              if(prev&&j)cloth.quad(prev[j-1],prev[j],row[j],row[j-1],color);
+            }
+            prev=row;
+          }
+        }
+        let seam;
+        for(let i=0;i<=36;i++){
+          const u=i/36,a=side*(.48+1.63*u),p=sin(PI*u),v=.33+.058*u-.164*p;
+          const lo=stitch(a,v,.0021),hi=stitch(a,v+.0038*p,.0021);
+          if(seam)cloth.quad(seam[0],seam[1],hi,lo,'#654950');
+          seam=[lo,hi];
+        }
+        pleat(1.073,1.76,.245,.636,.126,.124,'#89787f');
+        pleat(1.073,1.76,.245,.636,.126,.0072,'#644a51',.0036);
+        pleat(.95,.806,.266,.57,.02,.0072,'#674e55');
+        pleat(.61,.455,.21,.62,-.075,.147,'#a18a8b');
+        pleat(.61,.455,.21,.62,-.075,.006,'#6a5055',.0034);
+      }
       const edge=[];
       for(let j=3;j<=14;j++){
         const v=j/14;
@@ -540,7 +589,24 @@
       }
       sweep(q,4,edge,side>0?'#967965':milk);
     }
-    for(const v of [.434,.702]){
+    // The short folded end sits on the cape above its top button. Use
+    // the moving cloth as the support so it follows both shoulders.
+    const ribs=[-.98,-.928,-.734,-.32,-.23,.04,.58,.89,.949,1];
+    const dyes=['#482737','#7e3441','#8c3742','#672e40','#4e2536','#562638','#692b39','#84333f','#492333'];
+    prev=null;
+    for(let j=0;j<=14;j++){
+      const u=j/14;
+      const row=ribs.map(w=>{
+        const v=.175+(.435+.034*w)*u;
+        const a=w*(.272-.089*u)-.088*u+.028*sin(PI*u);
+        const h=.009+.009*max(0,sin(5.6*w+.84*u+.35))+.006*u*u;
+        return point(a,v,h);
+      });
+      if(prev)for(let i=0;i<dyes.length;i++)cloth.quad(prev[i],prev[i+1],row[i+1],row[i],
+          j===14?'#4f2536':dyes[i]);
+      prev=row;
+    }
+    for(const v of [.702]){
       const p=point(0,v,.013);
       // Small loop toggle and dark horn button through the cloth.
       for(const side of both){
@@ -557,45 +623,89 @@
 
   // A wool scarf wraps twice at the neck. The outside band crosses the
   // front obliquely and continues into one free, lightly fringed tail.
-  function winterScarf(q,t,m,stride,detail,turn=0,soaring=false){
-    const folds=[[1.421,.115,.121,'#78273c'],[1.438,.16,.152,'#8c2436'],
-      [1.454,.175,.16,'#a12d3a'],[1.474,.176,.166,'#a2363c'],
-      [1.496,.169,.158,'#ad303a'],[1.509,.159,.149,'#8f2533'],
-      [1.516,.168,.162,'#a22a35'],[1.535,.172,.162,'#a43339'],
-      [1.553,.163,.153,'#9c2e39'],[1.565,.149,.141,'#922132'],
-      [1.573,.142,.133,'#ab3039'],[1.584,.122,.119,'#b7383c'],
-      [1.593,.109,.106,'#af3b41'],[1.586,.085,.081,'#ac2d3a'],
-      [1.568,.052,.052,'#7c2033']];
+  function winterScarf(q,t,m,stride,detail,turn=0,soaring=false,facing=0){
+    // The upper loop slopes towards the clasp. The outer flap crosses
+    // it on the opposite bias. Their overlap gives a curved cast shadow.
+    const folds=[
+      [1.406,.107,.116,'#4e293a'],[1.424,.150,.159,'#582a3a'],
+      [1.439,.171,.174,'#612a38'],[1.462,.181,.177,'#6b2c3a'],
+      [1.487,.184,.18,'#712f3d'],[1.51,.177,.174,'#71303c'],
+      [1.527,.169,.169,'#71303c'],[1.543,.173,.171,'#74313d'],
+      [1.553,.165,.157,'#813642'],[1.541,.147,.146,'#592937'],
+      [1.556,.148,.142,'#592937'],[1.58,.145,.148,'#602a38'],
+      [1.601,.135,.137,'#702e3b'],[1.612,.121,.12,'#793440'],
+      [1.608,.107,.101,'#74313e'],[1.596,.087,.078,'#512336'],
+      [1.555,.046,.055,'#482539']];
     function wrap(a,i,offset=0){
       const x=sin(a),z=-cos(a),[y,w,r]=folds[i];
-      const k=.0028*cos(8*a+i*.216)+.0026*sin(a*5-.31*i)+offset;
-      return [x*(w+k),y+.021*x*x-.047*z*z*max(0,1-i*.078)
-        +.011*sin(i*.41+x*3)+.014*x*cos(i*.26),z*(r+k)];
+      const f=max(0,-z),s=.5+.5*cos(a+.56),under=i>=9;
+      const fold=sin(a*3+.52+i*.07);
+      const k=offset+.0042*cos(5*a+.83+i*.31)+.003*sin(a*7-.19*i)+.004*fold;
+      // The thick inner loop yields below the chin, even as the upper
+      // body turns towards the camera, and rises again behind both ears.
+      const jaw=max(0,.57*x-.82*z);
+      const layer=under?.034*x*f+.004+.005*fold-.025*jaw**3:
+        (-.058*x-.001+.017*fold+.008*cos(4*a+i*.34))*f;
+      const knot=under?-.023*f**3+.017*x*x:-.008*f**3+.019*x*x;
+      return [x*(w+k)+.0068*sin(3*a+.24*i)+.005*s,
+        y+knot+layer+.005*sin(a*2-.47*i)+.0066*cos(.78*i+.8*x),
+        z*(r+k)+.004*cos(i*.83-a*2)];
     }
+    const wool=q.mat('paint'),count=detail?100:44;
     let prev;
-    const count=detail?72:40;
     for(let i=0;i<folds.length;i++){
       const row=[];
       for(let j=0;j<count;j++)row.push(q.p(...wrap(j*2*PI/count,i)));
-      if(prev)band(q,prev,row,q.p(0,1.527,0),folds[i][3]);
+      if(prev)for(let j=0;j<count;j++){
+        const k=(j+1)%count;
+        wool.face(prev[j],row[j],row[k],prev[k],folds[i][3]);
+      }
       prev=row;
     }
-    if(detail){
-      // Small paired stitches sit between adjacent fold rings. Draw them
-      // in scarf space, so the row turns away gently at the sides.
-      for(const i of [3,7,11]){
-        const limit=i===3?10:35;
-        for(let j=-limit;j<=limit;j++){
-          const a=j*PI/75;
-          const bottom=wrap(a,i,.0011),top=wrap(a,i+1,.0011);
-          const center=between(bottom,top,.457);
-          for(const s of both){
-            const toe=between(center,wrap(a+s*.013,i+1,.00125),.674);
-            const edge=between(toe,top,.43);
-            q.tri(between(bottom,center,.42),toe,edge,s<0?'#9d303b':'#b43a3c');
-          }
-        }
+    // A tapering dart follows the cloth, growing wider on the slack
+    // side. The outline is made of wedges instead of dashed stitching.
+    function dart(row,a,b,width,color,drift=.13){
+      let last;
+      const n=detail?34:18;
+      for(let i=0;i<=n;i++){
+        const u=i/n,theta=a+u*(b-a),p=sin(PI*u);
+        const f=.52+.295*cos(4.42*u+row*.67)+drift*sin(6.71*u);
+        const A=wrap(theta,row,.00174),B=wrap(theta,row+1,.00174);
+        const lo=between(A,B,max(0,f-width*p*.5));
+        const hi=between(A,B,Math.min(1,f+width*p*.5));
+        if(last)wool.quad(last[0],last[1],hi,lo,color);
+        last=[lo,hi];
       }
+    }
+    // An irregular folded edge crosses several rows. Subdivide the
+    // width so the coloured wedge stays on the curved wool in profile.
+    function tuck(a,b,r,s,depth,width,c,offset=.0016){
+      const n=detail?46:24;
+      let last;
+      for(let i=0;i<=n;i++){
+        const u=i/n,p=sin(PI*u),theta=a+u*(b-a),row=[];
+        const lo=r+(s-r)*u+depth*p,span=width*p**.68*(1.56-1.16*u);
+        for(let k=0;k<=4;k++){
+          const f=lo+span*k*.25,h=Math.floor(f);
+          row.push(between(wrap(theta,h,offset),wrap(theta,h+1,offset),f-h));
+        }
+        if(last)for(let k=0;k<4;k++)wool.quad(last[k],last[k+1],row[k+1],row[k],c);
+        last=row;
+      }
+    }
+    tuck(-1.43,.9,2.45,4.78,-.45,1.81,'#542434');
+    tuck(-.99,.46,4.31,4.32,.74,1.01,'#913b44',.0042);
+    tuck(-1.33,1.34,5.2,7.3,-.4,1.01,'#582534',.0018);
+    tuck(-.67,.77,6.89,6.34,.64,.65,'#903c45',.0044);
+    dart(4,.72,1.55,.47,'#4c2231');
+    dart(6,.21,1.47,.24,'#522433');
+    dart(7,-1.22,.36,.26,'#ae4a4e');
+    dart(11,.28,1.57,.95,'#482133');
+    dart(12,-.89,.64,.22,'#8c4044');
+    if(detail){
+      dart(13,.13,1.53,.29,'#4c2434');
+      dart(3,.47,1.51,.24,'#472236');
+      dart(2,-1.68,.78,.17,'#482331');
     }
     // Each cross-section rolls along the drifting spine, then turns
     // toward the viewer as it unfurls. The far end lags on gusts and turns.
@@ -609,10 +719,15 @@
       const y=soaring?1.535+.087*sin(PI*v)+v*(.057*fold-.055*v):
         1.504-.221*v-.032*sin(6.97*v)-.147*v*v+v*(lift+.234*m);
       const z=soaring?.107+.863*v+.022*v*fold:
-        .092+.319*v+.053*sin(5.6*v)+v*(.416*m+.049*sin(wave+1.18));
+        .092+.394*v+.053*sin(5.6*v)+v*(.416*m+.049*sin(wave+1.18));
       const width=.057+.009*v+.005*sin(v*6.28);
-      return [x+w*(.018+.022*sin(wave+.6)+.011*v),y+w*width*(1-.42*twist*twist)+.006*w*w,
-        z+.012*w*w+.008*sin(w*5.44+wave)+twist*w*width];
+      // Only the knot turns with her shoulders. The free end drifts in
+      // the same world-space breeze as the hair as she looks back.
+      const k=Math.min(1,v*2.9),a=-facing*k*k*(3-2*k);
+      const dx=x-.108+w*(.018+.022*sin(wave+.6)+.011*v);
+      const dz=z-.092+.012*w*w+.008*sin(w*5.44+wave)+twist*w*width;
+      return [.108+cos(a)*dx-sin(a)*dz,y+w*width*(1-.42*twist*twist)+.006*w*w-.118*v*a,
+        .092+sin(a)*dx+cos(a)*dz];
     }
     const vs=[0,.037,.072,.111,.148,.184,.224,.265,.306,.348,.391,.434,.478,.52,.56,.604,.648,.693,.738,.781,.822,.851,.865,.885,.892,.94,.973,1];
     const ribs=[-1,-.93,-.72,-.45,-.21,.063,.31,.59,.84,.932,1];
@@ -692,23 +807,26 @@
     const g=material(mesh,'fabric');
     const knees=both.map((s,i)=>leg(g,s,sway,bob,stride,swing,walk,soaring,steps?.feet[i],run,air,steps?.velocity||0,hipTurn));
     const pelvis=g.local(sway,bob,0,hipTurn);
-    const twist=-hipTurn-.098*cos(beat-.13)*walk+.114*turn;
-    const q=dress(pelvis,knees,lean,walk,t,bank,detail,land,beat,run,turn,twist);
+    // The shoulders are still turning away when she looks over to us.
+    // Keep her feet, line of sight and the orbit around her unchanged.
+    const facing=-.607*(pose?.acting?.portrait||0);
+    const twist=-hipTurn-.098*cos(beat-.13)*walk+.114*turn+facing;
+    const q=dress(pelvis,knees,lean,walk,t,bank,detail,land,beat,run,turn,twist,facing);
     const armSwing=soaring?stride:cos(beat-.126)*walk;
     const arms=both.map(s=>sleeve(q,s,armSwing,walk,t,soaring,aura,run));
     const wind=soaring?.821:steps?steps.wind:m*.47;
     const lag=walk*cos(beat-.87);
     cape(q,t,wind,lag,aura,soaring,detail,arms);
-    winterScarf(q,t,wind,lag,detail,turn,soaring);
+    winterScarf(q,t,wind,lag,detail,turn,soaring,facing);
     const scale=.89;
     const acting=pose?.acting;
     const glance=quietMotion||acting?0:(1-walk)*(1-air)*max(0,cos(t*1.118-3.89))**3;
     const h=q.local(-sway*.35+.157*bank,.003*breath-.046*lean+1.59*(1-scale)-bob*.204,-.25*lean,
-      .066*stride+(acting?.headYaw??.028*sin(t*1.35))-.34*bank+.129*turn-.206*glance,scale);
+      .066*stride+(acting?.headYaw??.028*sin(t*1.35))-.34*bank+.129*turn-.206*glance-facing,scale);
     if(!quietMotion||acting)incline(h,(acting?.headPitch||0)-.098*glance+.005*breath-.048*run+.014*walk*cos(beat*2-.6),
-      .036*glance-(acting?.headRoll||0)+.006*sin(1.37*t+.46)+.024*turn-.019*stride);
+      .036*glance-(acting?.headRoll||0)+.006*sin(1.37*t+.46)+.024*turn-.019*stride+.067*facing);
     if(pose?.camera)pose.camera.crown=h.p(0,1.765,.006);
-    portrait(h,t,detail,acting);
+    drawSnowFace(h,detail,acting);
     hairdo(h,t,wind,.72*lag+.224*turn,detail);
   }
 

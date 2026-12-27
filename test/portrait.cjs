@@ -117,14 +117,18 @@ async function exercise(browser,mobile){
       await page.mouse.move(430,280);await page.mouse.down();await page.mouse.move(480,297);await page.mouse.up();
     }
     const base=await orbit(),spawn=await position();
+    const heading=()=>page.evaluate(()=>sceneTest.control.p.yaw);
+    const originalYaw=await heading();
     if(mobile){await pick('#menu');await pick('#closeup');}
     else await key('v');
     await step(650);
     await selected('auto');await shot('auto');await layout();
     const initial=await orbit();
     assert.ok(initial.distance<base.distance);
-    const angle=initial.yaw-Math.PI-await page.evaluate(()=>sceneTest.control.p.yaw);
-    assert.ok(angle<-.13&&angle>-.4,'frame the snowy ridge away from the shoreline tree');
+    assert.equal(await heading(),originalYaw,'portrait must preserve travel heading');
+    const angle=initial.yaw-Math.PI-originalYaw;
+    assert.ok(angle<-.13&&angle>-.4,'frame the snowy ridge above the lake');
+    assert.ok(Math.abs(initial.portraitTurn+originalYaw-4.36)<1e-6,'compose the east bank portrait across the water');
     if(!mobile){
       await step(1400);
       const wonder=await face();
@@ -159,6 +163,7 @@ async function exercise(browser,mobile){
       await page.waitForFunction(d=>sceneTest.control.rig.distance>d,initial.distance);
       await step(300);await key('Escape');
       await hidden();assert.deepEqual(await orbit(),base);assert.deepEqual(await position(),spawn);
+      assert.equal(await heading(),originalYaw);
       await key('v');await selected('auto');
       await pick('[data-mood="sad"]');await selected('sad');
       await pick('#portraitBar .leave');await hidden();assert.deepEqual(await orbit(),base);

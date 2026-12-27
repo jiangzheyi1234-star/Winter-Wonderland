@@ -299,7 +299,7 @@ window.createTravelerControl = function createTravelerControl(env) {
     return guardFirs(cam,-sin(ray)*arm/span,lift/span,cos(ray)*arm/span,span+.13);
   }
   function camera(focal) {
-    const profile=!!rig.tracking,yaw=rig.yaw-(profile?2.113:0);
+    const profile=!!rig.tracking,yaw=rig.yaw-(profile?2.113:0)+(rig.portraitTurn||0);
     const sx=-sin(yaw),sz=cos(yaw);
     // Zoom deliberately towards the face, independent of wall avoidance.
     const close=clamp((4.45-rig.distance)/2.9,0,1);
@@ -346,6 +346,7 @@ window.createTravelerControl = function createTravelerControl(env) {
     const cam={x:p.x+arm*dx,y:base+arm*dy,z:p.z+arm*dz,
       yaw,pitch:-tilt+(.22+.006*vista-.182*portrait-.02*macro)*(1-.92*lift),
       focal:focal*(1+.74*macro)*(1-.04*pace*(1-portrait)-.105*lift-.134*vista),macro};
+    if(rig.portraitTurn)cam.portraitTurn=rig.portraitTurn;
     if(profile){
       cam.pitch=-tilt;
       cam.focal=focal*(1.386-.102*lift);

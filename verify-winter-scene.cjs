@@ -10,6 +10,7 @@ const report = process.env.WINTER_REPORT_DIR || 'winter-visual-report';
 mkdirSync(report,{recursive:true});
 execFileSync(process.execPath,[require.resolve('./test/field.cjs')],{stdio:'inherit'});
 execFileSync(process.execPath,[require.resolve('./test/acting.cjs')],{stdio:'inherit'});
+execFileSync(process.execPath,[require.resolve('./test/face.cjs')],{stdio:'inherit'});
 execFileSync(process.execPath,[require.resolve('./test/locks.cjs')],{stdio:'inherit'});
 execFileSync(process.execPath,[require.resolve('./test/gait.cjs')],{stdio:'inherit'});
 execFileSync(process.execPath,[require.resolve('./test/cape.cjs')],{stdio:'inherit'});

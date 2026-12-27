@@ -120,6 +120,14 @@
       }
     }
     ctx.putImageData(img,0,0);
+    // A veil of cool skylight through the portrait lens. Retain the warm
+    // edge of the painted clouds and let it fade down to the tree line.
+    if(cam.macro>0){
+      const mist=ctx.createLinearGradient(0,0,0,buffer.height*.46);
+      mist.addColorStop(0,'#859fd7');mist.addColorStop(.52,'#a7b6e0a6');mist.addColorStop(1,'#b2bfea00');
+      ctx.save();ctx.globalAlpha=.58*cam.macro;ctx.fillStyle=mist;
+      ctx.fillRect(0,0,buffer.width,buffer.height);ctx.restore();
+    }
     const out=canvas.getContext('2d');
     out.drawImage(buffer,0,0,w,h);
     paintFlock(out,clock);
@@ -136,7 +144,7 @@
     }
     const now=performance.now(),draft=!changed&&quick!==sharp&&now-lastTurn<170;
     lastTurn=now;
-    settling=draft?{focal:cam.focal,pitch:cam.pitch,yaw:cam.yaw}:null;
+    settling=draft?{focal:cam.focal,pitch:cam.pitch,yaw:cam.yaw,macro:cam.macro}:null;
     dome(canvas,cam,draft);
   };
   // Only these distant birds move. Refresh a small patch of the cached sky

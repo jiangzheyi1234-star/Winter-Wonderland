@@ -227,18 +227,19 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       float gray=dot(c,vec3(.25,.64,.11));
       if(m==16){
         vec3 skin=texture(facePaint,clamp(color.xy,.001,.999)).rgb;
-        float soft=smoothstep(-.37,.46,dot(n,vec3(-.5,.57,-.645)));
-        float wrap=.49*soft+.33*smoothstep(-.08,.03,nl)+.18*flake;
-        // Use the continuous face chart to keep the broad cel shadow
-        // smooth across the jaw and keep the white of an eye neutral.
-        float oval=abs(color.x-.5);
-        float turn=smoothstep(.26,.43,oval);
-        float throat=smoothstep(.79,.966,color.y+.16*oval);
-        float under=smoothstep(.84,.952,color.y+.29*oval);
-        vec3 rose=mix(vec3(1.,.996,1.),vec3(.94,.812,.855),under*.81+turn*.12);
-        c=skin*rose*mix(vec3(.962,.943,.963),vec3(1.003,.983,.974),wrap);
-        c+=vec3(.003,.006,.01)*throat;
-        c+=rim*vec3(.011,.009,.005)+vec3(.004,.003,.003);
+        // Soft warm key on the animated face. Use the skin chart for
+        // the jaw turn, keeping the eyes, mouth and fine inks independent.
+        float painted=step(.92,color.x)+step(.69,color.y);
+        float temple=abs(color.x-.447);
+        float chin=smoothstep(.599,.695,color.y+.16*temple);
+        float turn=smoothstep(.267,.392,temple);
+        float wrap=smoothstep(-.48,.58,dot(n,vec3(-.5,.57,-.645)));
+        vec3 tint=mix(vec3(.853,.852,.897),vec3(.908,.923,.929),.33+.65*wrap);
+        tint*=mix(vec3(1.),vec3(.913,.836,.865),min(.8,chin*.61+.31*turn));
+        float flank=smoothstep(.58,.89,edge)*smoothstep(-.14,.5,nl)*smoothstep(.12,.28,temple);
+        vec3 eyeInk=mix(skin,vec3(dot(skin,vec3(.24,.52,.24))),.128);
+        c=mix(skin*tint+vec3(.089,.064,.034)*flank,eyeInk*vec3(.875,.89,.917),min(1.,painted));
+        c+=.005;
       }else if(m==15){
         c=mountains(c,n,d,nl);
       }else if(m==11){
@@ -279,10 +280,15 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
           float sunline=softRim*sunset*(.55+.45*high);
           vec3 skyFill=vec3(.008,.011,.031)*(1.-sunset)*(.3+.7*high);
           float band=1.-smoothstep(.005,.026,abs(height-.056-.12*a.x+.019*sin(a.z*17.)));
-          c+=skyFill+vec3(.069,.028,.007)*offside*enameled;
-          c+=vec3(.047,.026,.027)*band*enameled*root*(.36+.64*sunset);
-          c+=vec3(.143,.082,.044)*sunline*(.61+.39*enameled);
-          c+=vec3(.036,.018,.005)*sunset*root*high;
+          float dark=1.-smoothstep(.42,.59,c.r);
+          c+=dark*(skyFill*.73+vec3(.023,.019,.019)*offside*enameled);
+          c+=dark*vec3(.017,.011,.016)*band*enameled*root*(.36+.64*sunset);
+          c+=dark*vec3(.121,.067,.034)*sunline*(.61+.39*enameled);
+          // A thin wash at the crown and at backlit hair tips, preserving
+          // the dark pen underneath each opening in the silhouette.
+          float amber=smoothstep(.052,.144,height)*smoothstep(.086,.14,length(a-v*dot(a,v)));
+          c+=dark*vec3(.066,.034,.017)*amber*(.28+.72*enameled);
+          c+=dark*vec3(.013,.013,.011)*sunset*root*high;
         }
         if(!actors&&abs(pos.x)<37.&&pos.z< -44.){
           float high=smoothstep(6.,21.,pos.y+.18*pos.x);
@@ -332,6 +338,13 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
           if(m==3){
             float h=1.-smoothstep(.045,.15,abs(n.y-.366));
             c+=vec3(.046,.032,.032)*h*(.45+.55*top);
+          }
+          // Soft blue shadow planes on the ivory wool. In the cinematic
+          // close-up hold the local colour rather than blowing out the sunlit side.
+          if(m==1&&color.r>.66&&color.g>.56&&color.b>.52&&length(pos-crown)<1.08){
+            float fold=smoothstep(-.17,.035,nl-.19*n.y+.012);
+            vec3 cloud=mix(vec3(.715,.673,.742),vec3(.959,.864,.811),fold*.87+.08*top);
+            c=mix(c,color*cloud,.87);
           }
         }else {
           c+=vec3(.058,.047,.032)*rim*rimLight;
@@ -731,6 +744,11 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         }
         float shadow=shadowAt(d);
         float ao=occlusion(d,pixel);
+        // The close shot has its own painted shadow under the jaw. Keep
+        // the large outdoor occlusion kernel off these small contours.
+        float portrait=macro*smoothstep(1.32,1.55,rel.y)*(1.-smoothstep(.35,.66,length(rel.xz)));
+        ao*=1.-.83*portrait;
+        shadow*=1.-.78*portrait;
         c.rgb*=1.-vec3(.326,.232,.111)*shadow;
         c.rgb*=1.-vec3(.51,.445,.359)*clamp(cover,0.,1.);
         c.rgb*=1.-vec3(.615,.53,.416)*ao;
@@ -740,11 +758,11 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
           float pen=clamp(.00113/pixel.y,.96,2.65);
           vec2 dx=x*pen,dy=y*pen;
           float edge=max(max(z(uv+dx),z(uv-dx)),max(z(uv+dy),z(uv-dy)))-d;
-          float gap=.031+.018*d;
-          float line=.36*smoothstep(gap*.54,gap,edge)+.64*smoothstep(gap,gap*3.2,edge);
+          float gap=mix(.031+.018*d,.008+.009*d,macro);
+          float line=.34*smoothstep(gap*.48,gap,edge)+.66*smoothstep(gap,gap*2.8,edge);
           float stroke=line*(1.-smoothstep(2.,8.,dot(rel.xz,rel.xz)))*smoothstep(.05,.33,rel.y);
           vec3 ink=vec3(.112,.086,.118)+.178*c.rgb;
-          c.rgb=mix(c.rgb,ink,(.454-.126*macro)*stroke);
+          c.rgb=mix(c.rgb,ink,(.454+.212*macro)*stroke);
         }
       }
       if(lens.x>0.&&lens.z>.01&&abs(eye.x)<15.){
@@ -770,7 +788,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       c.rgb*=1.-vec3(.051,.039,.026)*edgeDark;
       // One low-amplitude layer of photographic grain, spatially stable.
       float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))-.5;
-      c.rgb+=c.a*grain*.012;
+      c.rgb+=c.a*grain*(.012+.021*macro);
       result=vec4(c.rgb,max(c.a,max(c.r,max(c.g,c.b))));
     }`);
   const targets=[];

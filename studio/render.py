@@ -12,7 +12,10 @@ if engine!='CPU':
 sc.render.engine='CYCLES'
 sc.render.use_persistent_data=True
 sc.cycles.samples=int(os.environ.get('STAR_SAMPLES','16'))
-sc.cycles.denoiser='OPENIMAGEDENOISE'
+denoiser=os.environ.get('STAR_DENOISER','OPENIMAGEDENOISE')
+if denoiser not in ('OPENIMAGEDENOISE','OPTIX'):
+    raise ValueError('STAR_DENOISER must be OPENIMAGEDENOISE or OPTIX')
+sc.cycles.denoiser=denoiser
 sc.cycles.use_denoising=True
 sc.cycles.use_adaptive_sampling=True
 sc.cycles.adaptive_threshold=.025

@@ -76,11 +76,11 @@ def newmat(name):
     t=a.node_tree;t.nodes.clear()
     output=t.nodes.new('ShaderNodeOutputMaterial');output.location=(420,0)
     return a,t,output
-def tint(name,power=.18,rough=.89,tex=False):
+def tint(name,power=.18,rough=.89,tex=False,diffuse=1.):
     a,t,out=newmat(name)
     bs=t.nodes.new('ShaderNodeBsdfPrincipled');bs.location=(50,0)
     bs.inputs['Roughness'].default_value=rough
-    bs.inputs['Specular IOR Level'].default_value=.106
+    bs.inputs['Specular IOR Level'].default_value=.106*diffuse
     bs.inputs['Emission Strength'].default_value=power
     if tex:
         src=t.nodes.new('ShaderNodeTexImage');src.image=face;src.extension='EXTEND'
@@ -116,13 +116,21 @@ def tint(name,power=.18,rough=.89,tex=False):
         bounce=t.nodes.new('ShaderNodeMixRGB');bounce.location=(-114,0)
         bounce.name='Scarf bounce';bounce.label='雪地反光与围巾暖色'
         bounce.blend_type='MULTIPLY';bounce.inputs[0].default_value=1.
-        bounce.inputs[2].default_value=(1.18,.99,.867,1.)
+        bounce.inputs[2].default_value=(.986,.713,.698,1.)
         t.links.new(tint_color,bounce.inputs[1])
         tint_color=bounce.outputs[0]
-    t.links.new(tint_color,bs.inputs['Base Color'])
     t.links.new(tint_color,bs.inputs['Emission Color'])
+    # The same physical lights reach the traveller as reach the snow.
+    # Only a fraction of that light modulates the ink and face pigment.
+    if diffuse<1.:
+        out.location=(680,0);bs.location=(294,0)
+        scatter=t.nodes.new('ShaderNodeVectorMath');scatter.operation='SCALE'
+        scatter.location=(87,120);scatter.label='漫反射  |  Snow light'
+        scatter.inputs['Scale'].default_value=diffuse
+        t.links.new(tint_color,scatter.inputs[0]);tint_color=scatter.outputs[0]
+    t.links.new(tint_color,bs.inputs['Base Color'])
     t.links.new(bs.outputs[0],out.inputs[0]);return a
-materials=[tint('Stone & wool  |  漫反射'),tint('Figure  |  角色底色',.36),tint('Face  |  面部',.48,.93,True),
+materials=[tint('Stone & wool  |  漫反射'),tint('Figure  |  角色底色',.36),tint('Face  |  面部',.94,.93,True,.15),
     tint('Amber panes  |  灯光',1.82),tint('Painted glass  |  彩色玻璃',.41),tint('Powder  |  雪',.061)]
 def lakeMaterial():
     a,t,out=newmat('Silver-blue lake ice  |  薄冰')
@@ -145,6 +153,10 @@ def lakeMaterial():
     t.links.new(noise.outputs['Fac'],bump.inputs['Height']);t.links.new(bump.outputs[0],bs.inputs['Normal'])
     t.links.new(bs.outputs[0],out.inputs[0]);return a
 materials.append(lakeMaterial())
+wardrobe={'coat':tint('Boots & coat  |  靴子与外套',.61,diffuse=.48),
+          'cape':tint('Cape  |  羊毛披肩',.71,diffuse=.35),
+          'scarf':tint('Winter scarf  |  酒红围巾',.85,diffuse=.23),
+          'face':materials[2],'hair':tint('Locks & hairpin  |  发束与星簪',.87,diffuse=.17)}
 for o in sc.objects:
     if o.type=='LIGHT' and o.data.type=='SUN':o.visible_glossy=False
 def airlight(a):
@@ -225,7 +237,7 @@ def animated_corners(frames,take):
         _,ix,inv=np.unique(key,return_index=True,return_inverse=True,axis=0)
         inv=inv.ravel()
     return ix,inv
-def mesh_part(name,group,data,mask,parent=None,frames=None):
+def mesh_part(name,group,data,mask,parent=None,frames=None,part=None):
     global triangles
     ids=np.flatnonzero(mask)
     if ids.size==0:return
@@ -251,20 +263,36 @@ def mesh_part(name,group,data,mask,parent=None,frames=None):
         assert (np.abs(colors[isface,2])<1.e-6).all(),'Expected single-portrait UVs'
         uvs=np.stack((colors[:,0],1.-colors[:,1]),axis=1).astype('f4')
         colors[isface]=[1.,.814,.738]
-    if parent==girl:
-        hair=(m==3)|(m==14)
-        # This colour stays attached to each painted strand through the take.
-        reach=np.clip((p[:,2]-1.53)/.35,0.,1.)
-        light=(reach**2*np.clip(.46+3.8*p[:,0],0.,1.))[:,None]
-        colors[hair]+=light[hair]*np.array([.103,.056,.03])
-        red=(m==1)&(colors[:,0]>colors[:,2]*1.65)&(colors[:,1]<colors[:,0]*.55)
-        colors[red]=colors[red]*np.array([.89,1.,1.08])+np.array([0.,.018,.022])
+    if part=='hair':
+        # A narrow warm rim stays attached to the tips as the head turns.
+        # Protect the bright metal hairpin and the ink at the silhouette.
+        a=p[corners]-convert(np.array([frame['crown']]))[0]
+        root=np.clip((.226-np.linalg.norm(a,axis=1))/.1,0.,1.)
+        shine=np.clip((colors[:,0]-.17)/.19,0.,1.)*np.clip((.59-colors[:,0])/.17,0.,1.)
+        reach=np.clip(.32+6.9*a[:,2]+4.*a[:,0],0.,1.)
+        rim=np.clip((np.hypot(a[:,0],a[:,2])-.076)/.064,0.,1.)
+        colors+=(shine*reach*root*(.24+.76*rim))[:,None]*[.113,.057,.03]
+        colors+=np.clip((.57-colors[:,:1])/.22,0.,1.)*[.032,.042,.04]
+    elif part=='scarf':
+        sun=np.clip((-.045-p[corners,0])/.125,0.,1.)[:,None]
+        colors=colors*[.845,.912,.946]+[.056,.086,.075]+sun*[.157,.067,.051]
+    elif part=='cape':
+        # Wool facing the blue snow is in soft shade, with a warmer
+        # leading edge under the sunrise. Carry the wash into each pose.
+        wrap=np.clip((.106-p[corners,0])/.25,0.,1.)[:,None]
+        colors*=np.array([.861,.828,.86])+wrap*[.292,.22,.172]
     colors[m==11]=[.44,.652,.758]
     glow=m==13
     if glow.any():
         emission=colors[glow]*.67+.33*np.array([1.,.766,.45]);colors[glow]=emission
     usemat=np.where(m==16,2,np.where(m==13,3,np.where(m==11,6,np.where(m==14,4,np.where(m==9,5,1 if parent else 0)))))
-    slot,slots=np.unique(usemat[::3],return_inverse=True)
+    # Game palette 14 is shared by ink, cloth, hair and glass. Give
+    # each garment its own independently editable material in Blender.
+    if part:
+        slot=[wardrobe[part]];slots=np.zeros(len(faces),dtype='i')
+    else:
+        ids,slots=np.unique(usemat[::3],return_inverse=True)
+        slot=[materials[int(i)] for i in ids]
     # Keep the placement handle either on the ground or at the centre of a zone.
     anchor=np.array(parent.location,dtype='f4') if parent else (vert.max(0)+vert.min(0))*.5
     me=bpy.data.meshes.new(name)
@@ -273,7 +301,7 @@ def mesh_part(name,group,data,mask,parent=None,frames=None):
     me.polygons.add(len(faces))
     me.polygons.foreach_set('loop_start',np.arange(0,len(loops),3,dtype='i'))
     me.update(calc_edges=True)
-    for i in slot:me.materials.append(materials[int(i)])
+    for material in slot:me.materials.append(material)
     me.polygons.foreach_set('material_index',slots.ravel().astype('i'))
     # The game uses two-sided shading. Align the packed split normals with
     # the winding of each patch before loading the normals on mesh corners.
@@ -326,18 +354,14 @@ def actor_samples(prefix):
 def actors():
     frames=actor_samples('hero')
     data=frames[0];m=data['m'][::3]
-    # The shell uses material 3. The contour lines, glints and complete
-    # swept strands following it use the game's flat paint material 14.
-    # Keep them editable together while retaining both material slots.
-    hair=(m==3)|((m==14)&(np.arange(len(m))>np.flatnonzero(m==16)[-1]))
-    for label,mask in (
-      ('01   表情  |  Face',m==16),
-      ('02   面颊与手  |  Skin',m==2),
-      ('03   发束  |  Hair',hair),
-      ('04   线条与色块  |  Accents',(m==14)&~hair),
-      ('05   外套与衣褶  |  Wool dress',m==1),
-      ('06   配饰  |  Findings',~np.isin(m,[1,2,3,14,16]))):
-        mesh_part(label,costume,data,mask,girl,frames)
+    labels={'coat':'05   外套与靴子  |  Coat','cape':'04   披肩  |  Cape',
+            'scarf':'03   围巾  |  Scarf','face':'01   表情  |  Face','hair':'02   发束  |  Hair'}
+    cuts=[frame['sections'][k] for k in (*labels,'end')]
+    assert cuts[0]==0 and cuts[-1]==len(m) and min(np.diff(cuts))>0,'Incomplete traveller layers'
+    for (part,label),start,end in zip(labels.items(),cuts,cuts[1:]):
+        mask=np.zeros_like(m,dtype=bool);mask[start:end]=True
+        if part=='face':assert np.array_equal(mask,m==16),'Unexpected face chart'
+        mesh_part(label,costume,data,mask,girl,frames,part)
     frames=actor_samples('fox')
     data=frames[0];m=data['m'][::3]
     mesh_part('01   雪狐  |  White fox',animal,data,np.ones_like(m,dtype=bool),fox,frames)
@@ -412,9 +436,9 @@ def look(ob,frame,origin,target,angle,focus=8.,stop=9.):
 cam=sc.camera
 look(cam,1,(0,-8.234,2.468),(0,20,4.134),1.138)
 look(cam,54,(.23,-7.54,2.265),(-.26,20,3.92),1.108)
-look(cam,55,(.792,1.209,1.687),(-.114,.008,1.622),.503,1.331,3.65)
-look(cam,97,(.609,1.073,1.711),(-.07,.001,1.658),.50,1.126,3.8)
-angle=-2.113;shift=.069
+look(cam,55,(-.417,1.393,1.675),(.089,.036,1.622),.448,1.329,4.8)
+look(cam,97,(-.19,1.283,1.65),(.097,.046,1.633),.414,1.188,5.3)
+angle=-2.47;shift=.096
 for i,sample in enumerate(takes):
     if sample['frame']<98:continue
     d=3.48+.24*min(1.,max(0.,(sample['speed']-1.64)/2.88))
@@ -423,9 +447,9 @@ for i,sample in enumerate(takes):
     target=eye+V((sin(angle+shift)*d,cos(angle+shift)*d,-d*.049))
     look(cam,sample['frame'],eye,target,.761,d,4.62)
 linear(cam);linear(cam.data)
-closeup=lens('04   微风 • Portrait',(.614,1.092,1.684),(-.051,0,1.608),.567)
+closeup=lens('04   微风 • Portrait',(-.215,1.29,1.65),(.099,.045,1.636),.414)
 closeup.data.dof.use_dof=True
-closeup.data.dof.focus_distance=1.158;closeup.data.dof.aperture_fstop=3.7
+closeup.data.dof.focus_distance=1.202;closeup.data.dof.aperture_fstop=5.2
 medium=lens('05   冰上 • Side view',(3.6,-.25,1.26),(-.66,.295,1.034),.709)
 lake=lens('06   清晨 • Horizon',(-1.5,-3.1,.83),(-14.,68.,12.),.86)
 sc.camera=cam
@@ -481,7 +505,7 @@ print('Saved',len(sc.objects),'objects,',triangles,'imported triangles',flush=Tr
 if os.environ.get('STAR_PROOF'):
     sc.render.resolution_percentage=50
     sc.cycles.samples=3
-    for view,label,f in [(cam,'wide',1),(closeup,'portrait',42),(cam,'tracking',153),(cam,'run',203)]:
+    for view,label,f in [(cam,'wide',1),(cam,'portrait',65),(cam,'laugh',85),(cam,'tracking',154),(cam,'run',202)]:
         sc.frame_set(f)
         sc.camera=view
         sc.render.filepath=str(job/('preview-'+label+'.png'))
