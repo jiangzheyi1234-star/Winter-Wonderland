@@ -7,10 +7,11 @@ import re
 ROOT = Path(__file__).resolve().parent
 
 
-def render(portrait=False):
+def render(portrait=False, lake=False):
     page = (ROOT / 'index.html').read_text(encoding='utf-8')
-    if portrait:
-        page = page.replace('<html lang="zh-CN">', '<html lang="zh-CN" data-view="portrait">', 1)
+    if portrait or lake:
+        scene = ' data-scene="lake"' if lake else ''
+        page = page.replace('<html lang="zh-CN">', f'<html lang="zh-CN" data-view="portrait"{scene}>', 1)
         if 'data-view="portrait"' not in page:
             raise ValueError('Portrait entry point unavailable')
     scripts = []
@@ -45,9 +46,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path, nargs='?', default=Path('Starbell.html'))
     parser.add_argument('--portrait', action='store_true', help='Open with the reversible portrait camera')
+    parser.add_argument('--lake', action='store_true', help='Open in the clean, temporary lakeside portrait')
     args = parser.parse_args()
     output = args.output
     if output.suffix.lower() != '.html' or output.resolve() == ROOT / 'index.html':
         raise SystemExit('Choose an HTML file other than the source index.html')
-    output.write_text(render(args.portrait), encoding='utf-8')
+    output.write_text(render(args.portrait, args.lake), encoding='utf-8')
     print('Exported', output, output.stat().st_size, 'bytes')

@@ -104,7 +104,7 @@
   // Each section is a broad ribbon with a folded underside. The outline
   // and chestnut planes are built into the mesh, so the brush marks bend
   // with the fringe and continue around it in profile.
-  function hairdo(h,t,m,stride,detail){
+  function hairdo(h,t,m,stride,detail,camera){
     const g=material(h,'paint');
     const ink='#2c2231',inner='#352838',shadow='#403043',brown='#4e3947',
       chestnut='#573f4a',light='#704f54',edge='#986b64';
@@ -113,37 +113,44 @@
     shell(g,detail?42:24,[
       [1.545,.083,.037,inner,.096],[1.609,.121,.067,inner,.077],
       [1.691,.113,.102,inner,.038],[1.753,.118,.128,inner,.023],
-      [1.81,.122,.141,inner,.012],[1.848,.11,.119,shadow,.01],
-      [1.884,.077,.089,shadow,.012],[1.906,.031,.045,shadow,.008],
-      [1.91,.003,.005,shadow,.006]]);
+      [1.81,.122,.134,inner,.019],[1.848,.11,.112,shadow,.014],
+      [1.89,.083,.100,shadow,.012],[1.913,.069,.087,shadow,.008],
+      [1.922,.050,.067,shadow,.008],[1.927,.033,.046,shadow,.004],
+      [1.929,.011,.016,shadow,.003],[1.9294,.001,.002,shadow,.003]]);
     const clip=x=>Math.min(1,max(0,x));
     // Side is -1 for the fringe, +1 for the back. The axis gradually
     // shifts from the scalp normal to the breeze as hair clears the neck.
     function brush(rows,side,base,shade,lit,seed,steps=3){
       if(!detail)steps=2;
       const count=(rows.length-1)*steps;
-      const facets=detail&&lit?fullContour:plainContour;
+      const facets=detail&&(lit||seed>=64&&seed<=71||seed>=90)?fullContour:plainContour;
       const src=hairSections[0],dest=hairSections[1];
       let prev=src,row=dest,A=rows[0],P=A;
+      let lastWarm=0,lastCut=0,lastVeil=0,lastFold=0;
       for(let j=0;j<=count;j++){
         const B=j===count?P:curve(rows,(j+1)/steps);
         const [x,y,z,w,d]=P;
         let dx=B[0]-A[0],dy=B[1]-A[1],dz=B[2]-A[2];
         const len=Math.hypot(dx,dy,dz)||1;dx/=len;dy/=len;dz/=len;
         const f=clip((y-1.546)*4.23),k=f*f*(3-2*f);
-        const nx=(x-.009)*k,ny=(y-1.765)*k+.084*m*(1-k),nz=(z-.006)*k+.16*side*(1-k);
+        const split=seed>=90&&seed<=101;
+        const flying=seed>=64&&seed<72||split;
+        const bank=flying?m*(split&&seed<93?.61*(j/count)**1.7:seed>=99?.23:.89)+.092*sin(seed+.17*j):0;
+        const nx=flying?sin(bank):(x-.009)*k;
+        const ny=flying?.114*cos(.137*j+seed):(y-1.765)*k+.084*m*(1-k);
+        const nz=flying?-cos(bank):(z-.006)*k+.16*side*(1-k);
         let X=ny*dz-nz*dy,S=nz*dx-nx*dz,T=nx*dy-ny*dx;
         const b=Math.hypot(X,S,T)||1;X/=b;S/=b;T/=b;
         const U=dy*T-dz*S,Y=dz*X-dx*T,Z=dx*S-dy*X;
         const u=j/count,p=sin(PI*u),width=max(.000065,w);
-        const pen=Math.min(.24,(detail?.00082:.00125)*(.66+.48*p)/width);
+        const pen=Math.min(.24,(detail?.00062:.00112)*(.66+.48*p)/width);
         const fold=.59+.157*sin(5.11*u+seed)+.122*cos(10.513*u+seed*.59);
         const ridge=.109*sin(6*u+seed);
         // The warm mark tapers to a point at both ends. Vary its placement
         // across the fringe so adjacent tufts do not form a glossy band.
-        const mark=lit?clip(1-abs((y-1.839+.007*sin(4.6*seed)+.158*x)/.019)):0;
+        const mark=lit?clip(1-abs((y-1.856+.009*sin(4.6*seed)+.108*x)/.022)):0;
         const zig=.043*sin(7.332*seed+1.46*j);
-        const cut=detail?.163*mark**1.35:0;
+        const cut=detail?.127*mark**1.35:0;
         const point=(i,l,h)=>{
           const q=max(.00009,d)*h,v=l*width;
           const px=x+v*X+q*U,py=y+v*S+q*Y,pz=z+v*T+q*Z;
@@ -155,9 +162,15 @@
         };
         point(0,-1,0);
         point(1,-1+pen,.16);
-        const sail=detail&&seed>=64&&seed<72;
-        const warm=sail?clip(1-abs((u-.55-.19*sin(3.82*seed))/.32)):0;
-        point(2,sail?-1+pen+.011+.235*warm*warm:-Math.min(.745,max(.432,fold)),.51);
+        const sail=detail&&flying;
+        // A strip of copper light turns over the upwind edge. Break its
+        // width and colour separately, like dry-brush marks against ink.
+        const crest=seed===64?.71:seed===65?.56:seed===68?.51:seed===96?.65:.52+.18*sin(3.82*seed);
+        const warm=sail?clip(1-abs(u-crest)/(.23+.09*abs(cos(seed)))):0;
+        const veil=seed===92?clip((u-.23)*5):0;
+        const texture=clip(.41+.32*sin(seed*.91+u*7.71)+.12*cos(u*4.6-seed*.49));
+        const lip=sail?(seed===65||seed===68||seed===96?.32:.148)*warm*warm:0;
+        point(2,sail?-1+pen+.013+lip:-Math.min(.745,max(.432,fold)),.51);
         point(3,-.21+ridge,.865);
         point(4,.096+ridge+cut*(zig-.87),1);
         point(5,.096+ridge+cut*(.95+zig)+.009,1);
@@ -171,8 +184,32 @@
           for(let v=0;v<facets.length;v++){
             const i=facets[v],f=facets[(v+1)%facets.length];
             let col=base;
+            if(detail&&g.wash){
+              // Bleed a little of the undercolour into either end of a
+              // stroke. Highlights have no rectangular caps in profile.
+              if(seed===92){
+                const tone=i===0||i===8?inner:i===9||i===11?'#614650':'#d29a79';
+                g.wash(prev[i],row[i],row[f],prev[f],brown,tone,lastVeil,veil);
+                continue;
+              }
+              if(i===1&&sail){
+                const tone=seed===64||seed===65||seed===96||seed===68?'#edaf89':seed%3===2?'#af7361':'#ad7765';
+                g.wash(prev[i],row[i],row[f],prev[f],shade,tone,lastWarm*2,warm*2,warm*1.25,lastWarm*1.25);
+                continue;
+              }
+              if((i===4||i===5)&&lit){
+                const strength=i===4?7.3:2.3;
+                g.wash(prev[i],row[i],row[f],prev[f],base,lit,lastCut*strength,cut*strength);
+                continue;
+              }
+              if((i===2||i===6)&&sail){
+                const deep=i===2?base:shade,bright=i===2?shade:base;
+                g.wash(prev[i],row[i],row[f],prev[f],deep,bright,lastFold*.66,texture*.66,.29,.29);
+                continue;
+              }
+            }
             if(i===0||i===8)col=ink;
-            else if(i===1&&warm>.1)col=seed%3===2?'#b57764':seed%3?'#d59976':'#966458';
+            else if(i===1&&warm>.1)col=seed%3===2?'#ba7e68':seed%3?'#de9f7d':'#97645b';
             else if(i===9||i===11)col=inner;
             else if(i===1||i===10||i===7&&seed%2)col=shade;
             else if(i===2&&seed===2)col=shade;
@@ -181,11 +218,18 @@
             g.face(prev[i],row[i],row[f],prev[f],col);
           }
         }
+        lastWarm=warm;lastCut=cut;lastVeil=veil;lastFold=texture;
         const save=prev;prev=row;row=save;A=P;P=B;
       }
     }
     // The thinner flyaways and fine framing lines use tapered geometry.
-    const line=(rows,c=ink,steps=4)=>sweep(g,4,rows,c,detail?steps:2);
+    // Keep the narrow nib continuous on small buffers. Only its diameter
+    // changes with sampling density, never the trajectory of the strand.
+    const nib=detail&&camera?.macro?Math.min(1.83,max(1,1680/max(camera.focal,1))):1;
+    const line=(rows,c=ink,steps=4)=>{
+      if(nib>1)for(const r of rows){r[3]*=nib;if(r[4]!=null)r[4]*=nib;}
+      sweep(g,4,rows,c,detail?steps:2);
+    };
     const fringe=(rows,main,deep,sheen,i)=>brush(rows,-1,main,deep,sheen,i,detail?5:2);
     snowLocks({t,m,stride,detail,brush,fringe,line,ink,inner,shadow,brown,chestnut,light,edge});
     clasp(g,detail);
@@ -195,28 +239,31 @@
   function clasp(g,detail){
     const at=(u,v,w)=>{
       const x=u+.11*v,y=v-.11*u;
-      return [-.1238-.00080*x-.000684*w,1.7715+.001*y,-.0795+.000642*x-.000728*w];
+      return [-.1212-.00095*x-.000684*w,1.7622+.001*y,-.0851+.000597*x-.000728*w];
     };
-    const spoke=[.018,.0158,.0187,.0166];
+    const spoke=[.021,.0169,.0207,.0175];
     const center=at(0,0,3.8),foot=at(0,0,-2.6);
     for(let i=0;i<4;i++){
       const a=.5*PI*i,b=sin(a),c=cos(a);
       const point=(x,y,h)=>at(x*c+y*b,y*c-x*b,h);
       const r=spoke[i]*1000;
-      const tip=point(0,r,.45),left=point(-2.53,2.53,1),right=point(2.53,2.53,1);
+      const tip=point(0,r,.45),left=point(-2.86,2.86,1),right=point(2.86,2.86,1);
       g.tri(center,tip,left,i===1||i===2?'#7e4c39':'#c89868');
       g.tri(center,right,tip,i===2||i===3?'#bf8957':'#efcea0');
       g.tri(foot,left,tip,'#674044');g.tri(foot,tip,right,'#724136');
       if(detail){
-        const v=point(0,r+.64,.55);
-        g.quad(left,tip,v,point(-3.96,3.59,.92),'#503038');
-        g.quad(tip,right,point(3.96,3.59,.92),v,'#482d3b');
-        g.tri(point(0,1.95,3.66),point(.51,3,3.35),point(0,r*.91,1.12),'#fff1b2');
+        const v=point(0,r+.94,.55);
+        g.quad(left,tip,v,point(-3.86,3.46,.94),'#503038');
+        g.quad(tip,right,point(3.86,3.46,.94),v,'#482d3b');
+        const hollow=point(0,4.1,3.65);
+        g.tri(hollow,point(-1.37,5.44,2.71),point(0,r*.76,1.73),'#765046');
+        g.tri(hollow,point(0,r*.78,1.73),point(1.08,5.35,2.89),i%2?'#b58b56':'#a2744c');
+        g.tri(point(-.18,2.1,3.83),point(.33,3,3.99),point(0,r*.93,1.1),'#ffe3aa');
       }
     }
     if(detail){
       const jewel=at(0,0,4.4);
-      g.ell(...jewel,.00161,.0018,.00161,'#fff4bd',8,5);
+      g.ell(...jewel,.00136,.0016,.0014,'#dbad67',8,5);
     }
   }
   // Skip the narrow light strokes on the underside and at distance.
@@ -465,9 +512,13 @@
         const x=p[0],z=p[2];
         p[0]=x*cos(a)-z*sin(a);p[2]=z*cos(a)+x*sin(a);
       });
-    shell(q.mat('paint'),42,[[1.486,.064,.069,'#d6a398'],[1.545,.052,.055,'#cf9b8e'],
-      [1.571,.049,.051,'#c89284'],[1.597,.046,.051,'#c89284'],
-      [1.611,.049,.056,'#c89284'],[1.65,.055,.06,'#c89284',.009]]);
+    shell(q.mat('paint'),42,[[1.486,.064,.069,'#d6a398'],[1.545,.048,.051,'#c8968b'],
+      [1.582,.045,.047,'#d3a598'],[1.616,.046,.052,'#a87b77'],
+      [1.65,.055,.06,'#a87b77',.009]],(p,u,v,i)=>{
+        // The chin casts a single diagonal shadow over the throat.
+        if(i===2)p[1]=Math.min(1.612,1.607-.038*u+.011*v);
+        if(i===2||i===3)p[0]+=.002*(1+max(0,-u));
+      });
     const waist=q.local(0,0,0,-facing);
     waist.box(0,1.14,-.119+lean*.77,.053,.034,.006,brass);
     waist.box(0,1.14,-.122+lean*.77,.041,.024,.005,cocoa);
@@ -498,23 +549,38 @@
       const hem=elbow[1]+.081+.79*max(0,wrist[1]-elbow[1]);
       const roll=pressure*max(0,hem-(1.193+lift-.034*max(0,-z)**3))
         +.054*(arms[0].contact+arms[1].contact)*max(0,-z)*(1-open);
-      const y=1.54-.347*u-u*u*(.143*back-.012*sin(4*a+1.7*t)-.067*m*back-lift)
+      const shoulderRise=(x>0?.038:.012)*Math.min(1,abs(x)*1.58);
+      const fall=Math.min(1,max(0,(u-.134)/.247));
+      const rest=(1-Math.min(1,m/.37))*(1-spread);
+      const rounding=max(0,x)**4*rest*sin(PI*Math.min(1,u/.575));
+      // Taper the shoulder only above the elbow and ease it away as
+      // the sleeves leave the resting position.
+      // Let the folded shoulder settle as the arm swings forward.
+      // Otherwise the rising sleeve can swallow the scarf's low edge.
+      const slope=(.003+.029*rest)*max(0,x)**1.07*(1-fall*fall*(3-2*fall))-.03*rounding;
+      const relief=Math.min(1,max(0,(u-.39)/.302));
+      const taper=rest*max(0,-x)**.88*(1-relief*relief*(3-2*relief));
+      const arch=sin(PI*Math.min(1,u*1.41))**2;
+      const y=1.54-.347*u+shoulderRise*arch+slope-u*u*(.143*back-.012*sin(4*a+1.7*t)-.067*m*back-lift)
         -.034*u*max(0,-z)**3+.012*u*u*stride*x+roll*u*(.81+.19*u);
       const v=Math.min(1.18,max(0,(shoulder[1]-y)/(shoulder[1]-elbow[1])));
       const joint=v>1?between(elbow,wrist,v-1):between(shoulder,elbow,v);
-      const shoulderCap=Math.min(1,max(0,(u-.056)/.246));
+      const shoulderCap=Math.min(1,max(0,(u-.045)/.25));
       const ease=1-(1-shoulderCap)**2.6;
       const reach=(abs(joint[0])+.079+.023*u)*ease;
       // The trailing elbow swings back into the wool. Carry the fold up
       // to the shoulder before it drapes down the back of the sleeve.
       const trail=pull*ease*Math.min(1,back*1.98)*open;
-      const half=Math.max(w+fold+.126*spread*u,reach+.012*sin(PI*u)*arm)+.024*trail;
-      return [x*half+.011*u*u*sin(t*1.8-2*u),
-        y,z*(r+fold+u*u*.086*m*back)+.008*u+.038*u*back+joint[2]*x*x+.082*trail];
+      const body=w+fold+.126*spread*u,radius=reach+.012*sin(PI*u)*arm;
+      const half=.5*(body+radius+Math.hypot(body-radius,.019))+.024*trail;
+      return [x*(half-(.04*taper+.023*rounding)*ease)+.011*u*u*sin(t*1.8-2*u),
+        y,z*(r+fold+u*u*.086*m*back-.042*taper*ease)+.008*u+.038*u*back+joint[2]*x*x+.082*trail
+          +.019*taper*ease*ease*max(0,-2*z)];
     };
     const count=detail?84:60,cloth=q.mat('paint');
     let prev;
-    const stages=[0,.054,.117,.186,.252,.318,.403,.487,.574,.662,.74,.82,.884,.913,.929,.941,.97,.982,1];
+    const stages=detail?[0,.054,.09,.117,.152,.186,.217,.252,.285,.318,.359,.403,.447,.487,.574,.662,.74,.82,.884,.913,.929,.941,.97,.982,1]:
+      [0,.054,.117,.186,.252,.318,.403,.487,.574,.662,.74,.82,.884,.913,.929,.941,.97,.982,1];
     const weave=[];
     for(const v of stages){
       const ribbon=[];
@@ -524,9 +590,10 @@
       if(prev)for(let i=0;i<count;i++){
         const edge=v===.929?'#bd9e83':v===.941?'#ffedc7':v===.982?'#f7e6c5':v===1?'#be997a':oats;
         const a=2*PI*i/count;
-        const shoulder=v<.885&&sin(a)<-.21&&a>4.39+.39*v;
-        const c=v<.186?'#b9a4a1':shoulder?'#e6cfc2':edge;
-        (shoulder?cloth:q).face(prev[i],row[i],row[i+1],prev[i+1],c);
+        const shoulder=v<.885&&sin(a)<-.146&&a>4.27+.32*v;
+        const shade=v<.74&&sin(a)>.08;
+        const c=v<.117?'#ae9594':shoulder?'#e9d7cd':shade?'#b6a4a1':edge;
+        (shoulder||shade?cloth:q).face(prev[i],row[i],row[i+1],prev[i+1],c);
       }
       prev=row;
     }
@@ -571,16 +638,24 @@
         }
         let seam;
         for(let i=0;i<=36;i++){
-          const u=i/36,a=side*(.48+1.63*u),p=sin(PI*u),v=.33+.058*u-.164*p;
-          const lo=stitch(a,v,.0021),hi=stitch(a,v+.0038*p,.0021);
-          if(seam)cloth.quad(seam[0],seam[1],hi,lo,'#654950');
-          seam=[lo,hi];
+          const u=i/36,p=sin(PI*u);
+          const a=side>0?.398+1.484*u:-.058-1.55*u;
+          const v=side>0?.257+.139*u-.175*p:.221+.118*u-.098*p;
+          const lo=stitch(a,v,.0021),hi=stitch(a,v+.0025*p,.0021);
+          const shadow=stitch(a,v-(side>0?.016:.038)*p**1.12,.00155);
+          if(seam){
+            cloth.quad(seam[2],seam[0],lo,shadow,side>0?'#b9a59e':'#ae9b99');
+            cloth.quad(seam[0],seam[1],hi,lo,'#5b494e');
+          }
+          seam=[lo,hi,shadow];
         }
-        pleat(1.073,1.76,.245,.636,.126,.124,'#89787f');
-        pleat(1.073,1.76,.245,.636,.126,.0072,'#644a51',.0036);
-        pleat(.95,.806,.266,.57,.02,.0072,'#674e55');
-        pleat(.61,.455,.21,.62,-.075,.147,'#a18a8b');
-        pleat(.61,.455,.21,.62,-.075,.006,'#6a5055',.0034);
+        pleat(.956,1.631,.172,.646,.062,.161,'#94858b');
+        pleat(.956,1.631,.172,.646,.062,.0046,'#644a51',.0036);
+        pleat(.852,.76,.307,.57,-.003,.0033,'#674e55');
+        if(side>0)pleat(.694,.627,.17,.42,-.032,.003,'#58464c');
+        else pleat(.37,.308,.245,.554,.045,.112,'#ab9996');
+        pleat(.586,.504,.309,.57,-.037,.072,'#958388');
+        pleat(.586,.504,.309,.57,-.037,.004,'#6a5055',.0034);
       }
       const edge=[];
       for(let j=3;j<=14;j++){
@@ -591,14 +666,15 @@
     }
     // The short folded end sits on the cape above its top button. Use
     // the moving cloth as the support so it follows both shoulders.
-    const ribs=[-.98,-.928,-.734,-.32,-.23,.04,.58,.89,.949,1];
-    const dyes=['#482737','#7e3441','#8c3742','#672e40','#4e2536','#562638','#692b39','#84333f','#492333'];
+    const ribs=[-.98,-.93,-.837,-.52,-.38,-.049,.19,.537,.928,1];
+    const dyes=['#45222f','#8b3c46','#602c39','#472432','#582936','#40212f','#592d3a','#522738','#42232f'];
     prev=null;
     for(let j=0;j<=14;j++){
       const u=j/14;
       const row=ribs.map(w=>{
-        const v=.175+(.435+.034*w)*u;
-        const a=w*(.272-.089*u)-.088*u+.028*sin(PI*u);
+        const v=.11+(.5+.034*w)*u;
+        const tuck=(1-abs(w))*.111*sin(1.27*PI*u);
+        const a=w*(.221-.072*u)+.222+.123*u+.043*sin(PI*u)+tuck;
         const h=.009+.009*max(0,sin(5.6*w+.84*u+.35))+.006*u*u;
         return point(a,v,h);
       });
@@ -624,118 +700,161 @@
   // A wool scarf wraps twice at the neck. The outside band crosses the
   // front obliquely and continues into one free, lightly fringed tail.
   function winterScarf(q,t,m,stride,detail,turn=0,soaring=false,facing=0){
-    // The upper loop slopes towards the clasp. The outer flap crosses
-    // it on the opposite bias. Their overlap gives a curved cast shadow.
+    // Four seams trace the broad wool shapes: the low point, a turned
+    // edge, the crossover and the inside roll touching the neck. Rows are
+    // at 22.5 degree intervals from the centre of the chest to the back.
+    // The two sides sag at different rates under their own weight.
+    const drape=[
+      [1.448,1.494,1.563,1.577],[1.475,1.505,1.554,1.59],
+      [1.504,1.522,1.548,1.605],[1.507,1.529,1.542,1.612],
+      [1.487,1.513,1.535,1.607],[1.484,1.511,1.536,1.598],
+      [1.471,1.495,1.53,1.593],[1.459,1.498,1.535,1.594],
+      [1.462,1.504,1.54,1.598],[1.47,1.509,1.543,1.606],
+      [1.475,1.514,1.55,1.612],[1.482,1.528,1.565,1.617],
+      [1.488,1.552,1.58,1.611],[1.49,1.54,1.581,1.605],
+      [1.488,1.539,1.57,1.602],[1.474,1.52,1.563,1.586]
+    ];
+    // Roll each edge back on itself. The dark side of the overhang and
+    // its narrow highlight remain visible from the opposite shoulder.
     const folds=[
-      [1.406,.107,.116,'#4e293a'],[1.424,.150,.159,'#582a3a'],
-      [1.439,.171,.174,'#612a38'],[1.462,.181,.177,'#6b2c3a'],
-      [1.487,.184,.18,'#712f3d'],[1.51,.177,.174,'#71303c'],
-      [1.527,.169,.169,'#71303c'],[1.543,.173,.171,'#74313d'],
-      [1.553,.165,.157,'#813642'],[1.541,.147,.146,'#592937'],
-      [1.556,.148,.142,'#592937'],[1.58,.145,.148,'#602a38'],
-      [1.601,.135,.137,'#702e3b'],[1.612,.121,.12,'#793440'],
-      [1.608,.107,.101,'#74313e'],[1.596,.087,.078,'#512336'],
-      [1.555,.046,.055,'#482539']];
-    function wrap(a,i,offset=0){
-      const x=sin(a),z=-cos(a),[y,w,r]=folds[i];
-      const f=max(0,-z),s=.5+.5*cos(a+.56),under=i>=9;
-      const fold=sin(a*3+.52+i*.07);
-      const k=offset+.0042*cos(5*a+.83+i*.31)+.003*sin(a*7-.19*i)+.004*fold;
-      // The thick inner loop yields below the chin, even as the upper
-      // body turns towards the camera, and rises again behind both ears.
-      const jaw=max(0,.57*x-.82*z);
-      const layer=under?.034*x*f+.004+.005*fold-.025*jaw**3:
-        (-.058*x-.001+.017*fold+.008*cos(4*a+i*.34))*f;
-      const knot=under?-.023*f**3+.017*x*x:-.008*f**3+.019*x*x;
-      return [x*(w+k)+.0068*sin(3*a+.24*i)+.005*s,
-        y+knot+layer+.005*sin(a*2-.47*i)+.0066*cos(.78*i+.8*x),
-        z*(r+k)+.004*cos(i*.83-a*2)];
+      [.136,.143,'#482630'],[.167,.179,'#44212f'],[.186,.19,'#5c2b39'],
+      [.194,.194,'#5b2b39'],[.196,.196,'#5b2a39'],[.195,.193,'#5c2938'],
+      [.187,.187,'#5c2938'],[.185,.183,'#512332'],[.188,.188,'#4a2331'],
+      [.19,.191,'#582938'],[.188,.189,'#592a3a'],[.182,.184,'#592a3a'],
+      [.177,.176,'#5e2a3a'],[.17,.168,'#572837'],[.16,.158,'#432432'],
+      [.148,.144,'#522533'],[.148,.148,'#5a2b39'],[.143,.142,'#5a2b39'],
+      [.131,.133,'#5b2b3a'],[.109,.111,'#592a39'],[.085,.088,'#47232f'],
+      [.043,.048,'#422330']];
+    const wool=q.mat('paint'),count=detail?104:52,cloth=[];
+    const profile=[drape[15],...drape,drape[0],drape[1]];
+    for(let j=0;j<count;j++){
+      const a=j*2*PI/count,x=sin(a),z=-cos(a);
+      const [hem,lip,rim,crown]=curve(profile,1+j*16/count);
+      // When the trailing sleeve lifts the back of the cape, only
+      // that quarter of the bottom roll comes up with the shoulder.
+      const raised=.027*max(0,-stride)*max(0,.64*x+.768*z)**8
+        +.02*max(0,stride)*max(0,-.708*x+.706*z)**8
+        +.013*m*m*(x*x+.52*max(0,z))+.004*max(0,-x)**4;
+      const tip=.006*max(0,.845*x-.533*z)**24-.005*sin(6*a)*max(0,-z)**16;
+      const h=hem+.021+.003*cos(4*a+.7)+raised+tip,l=max(h+.023,lip+.017);
+      const c=crown+.011*max(0,x)+.008*max(0,-x);
+      const r=Math.min(c-.01,max(l+.014,rim+.016+.005*sin(3*a-.94)));
+      const heights=[h+.009,h+.001,h,h+.008,h*.44+l*.56,l-.004,l,l+.001,
+        l+.003,l*.73+r*.27,l*.41+r*.59,l*.15+r*.85,r,r+.001,r-.006,
+        r-.002,r*.67+c*.33,r*.29+c*.71,c-.003,c,c-.013,1.552];
+      const shift=.041+.004*sin(2*a+.65)+.003*sin(5*a);
+      const row=[],outer=shift+.012*max(0,-x);
+      for(let i=0;i<folds.length;i++){
+        const [width,depth]=folds[i];
+        const wave=.0028*sin(a*5+.22*i)+.002*cos(3*a-.27*i)+.0011*cos(7*a+i*.24);
+        const inward=i<8?0:Math.min(1,max(0,(.189-width)/.084));
+        const bias=outer+(.01+.006*x-outer)*inward;
+        row.push([x*(width+wave)+bias,heights[i]+.0019*sin(3*a+.3*i),
+          z*(depth+wave)+.002*cos(2*a-.36*i)]);
+      }
+      cloth.push(row);
     }
-    const wool=q.mat('paint'),count=detail?100:44;
     let prev;
     for(let i=0;i<folds.length;i++){
-      const row=[];
-      for(let j=0;j<count;j++)row.push(q.p(...wrap(j*2*PI/count,i)));
+      const row=cloth.map(col=>q.p(...col[i]));
       if(prev)for(let j=0;j<count;j++){
         const k=(j+1)%count;
-        wool.face(prev[j],row[j],row[k],prev[k],folds[i][3]);
+        wool.face(prev[j],row[j],row[k],prev[k],folds[i][2]);
       }
       prev=row;
     }
-    // A tapering dart follows the cloth, growing wider on the slack
-    // side. The outline is made of wedges instead of dashed stitching.
-    function dart(row,a,b,width,color,drift=.13){
-      let last;
-      const n=detail?34:18;
-      for(let i=0;i<=n;i++){
-        const u=i/n,theta=a+u*(b-a),p=sin(PI*u);
-        const f=.52+.295*cos(4.42*u+row*.67)+drift*sin(6.71*u);
-        const A=wrap(theta,row,.00174),B=wrap(theta,row+1,.00174);
-        const lo=between(A,B,max(0,f-width*p*.5));
-        const hi=between(A,B,Math.min(1,f+width*p*.5));
-        if(last)wool.quad(last[0],last[1],hi,lo,color);
-        last=[lo,hi];
-      }
+    // The illustrated shadows lie on the actual triangles of the wrap.
+    // A fold can taper to an ink stroke, broaden, then end in a blunt tip.
+    function stitch(a,v,lift){
+      const f=(a/(2*PI)+1)%1*count,j=Math.floor(f),x=f-j;
+      const k=Math.floor(v),y=v-k,c=cloth[j],d=cloth[(j+1)%count];
+      const p=c[k],h=y>x?c[k+1]:d[k],b=d[k+1],s=Math.min(x,y),w=abs(y-x),u=1-s-w;
+      const up=Math.min(1,max(0,(v-11)*.68))-.63*Math.min(1,max(0,3-v));
+      return [p[0]*u+h[0]*w+b[0]*s+lift*sin(a),
+        p[1]*u+h[1]*w+b[1]*s+lift*up,
+        p[2]*u+h[2]*w+b[2]*s-lift*cos(a)];
     }
-    // An irregular folded edge crosses several rows. Subdivide the
-    // width so the coloured wedge stays on the curved wool in profile.
-    function tuck(a,b,r,s,depth,width,c,offset=.0016){
-      const n=detail?46:24;
-      let last;
+    function pleat(color,path,lift=.0015,width=4){
+      let prev;
+      const n=(path.length-1)*(detail?8:4);
+      if(!detail)width=Math.ceil(width*.62);
       for(let i=0;i<=n;i++){
-        const u=i/n,p=sin(PI*u),theta=a+u*(b-a),row=[];
-        const lo=r+(s-r)*u+depth*p,span=width*p**.68*(1.56-1.16*u);
-        for(let k=0;k<=4;k++){
-          const f=lo+span*k*.25,h=Math.floor(f);
-          row.push(between(wrap(theta,h,offset),wrap(theta,h+1,offset),f-h));
+        const [a,low,high]=curve(path,i*(path.length-1)/n),row=[];
+        for(let j=0;j<=width;j++){
+          row.push(stitch(a,low+(high-low)*j/width,lift));
+          if(prev&&j)wool.quad(prev[j-1],prev[j],row[j],row[j-1],color);
         }
-        if(last)for(let k=0;k<4;k++)wool.quad(last[k],last[k+1],row[k+1],row[k],c);
-        last=row;
+        prev=row;
       }
     }
-    tuck(-1.43,.9,2.45,4.78,-.45,1.81,'#542434');
-    tuck(-.99,.46,4.31,4.32,.74,1.01,'#913b44',.0042);
-    tuck(-1.33,1.34,5.2,7.3,-.4,1.01,'#582534',.0018);
-    tuck(-.67,.77,6.89,6.34,.64,.65,'#903c45',.0044);
-    dart(4,.72,1.55,.47,'#4c2231');
-    dart(6,.21,1.47,.24,'#522433');
-    dart(7,-1.22,.36,.26,'#ae4a4e');
-    dart(11,.28,1.57,.95,'#482133');
-    dart(12,-.89,.64,.22,'#8c4044');
+    // Sunlit fold on the right. Part of its edge disappears under the
+    // darker centre, then emerges again just above the hanging end.
+    pleat('#9d4b52',[[-1.94,10,10],[-1.7,7,13],[-1.16,7,13.04],[-.61,6.9,13],
+      [-.29,7,12.79],[-.23,7.15,11.82],[-.197,7.15,10.93],[-.063,7.29,9.5],
+      [.123,6.57,7.96],[.25,5.8,5.8]],.0019,8);
+    pleat('#97454e',[[-.63,12.46,12.46],[-.41,11.7,13.04],[-.21,11.59,13.01],
+      [-.04,12.01,12.84],[.164,12.59,12.59]],.0025,3);
+    pleat('#9f4c53',[[-1.56,4,4],[-1.28,2,7.55],[-.85,1.35,7.2],[-.63,1.4,7.42],
+      [-.46,2.31,7.39],[-.398,3.44,7.5],[-.348,4.75,7.41],[-.236,5.19,7.14],
+      [.033,4.77,6.86],[.264,3.73,3.73]],.0024,9);
+    pleat('#412430',[[-1.16,6.9,6.9],[-.8,5.57,8.1],[-.53,5.5,9.07],
+      [-.26,5.81,8.23],[-.08,6.3,7.7],[.18,6.73,6.73]],.0038,7);
+    pleat('#3d2331',[[.094,9.45,9.45],[.225,6.62,8.91],[.354,8.11,8.72],[.46,8.68,8.68]],.0026);
+    pleat('#422633',[[.16,5.3,5.3],[.42,7.71,8.01],[.63,9.7,9.88],[1.08,11.9,11.9]],.0026,1);
+    pleat('#4b2230',[[.78,11.43,11.43],[.95,11.6,12.1],[1.24,10.41,11.78],[1.66,9.1,9.1]]);
+    pleat('#432432',[[.18,15.5,15.5],[.37,15.96,16.84],[.57,16.8,17.12],
+      [.76,17.32,17.32]]);
+    pleat('#442031',[[.48,15.5,15.5],[.8,15.8,16.2],[1.11,16.42,16.78],[1.62,16.53,16.53]]);
+    pleat('#8d4249',[[-1.33,17.2,17.2],[-1.14,17,18.16],[-.9,17.22,18.43],
+      [-.63,17.66,18.5],[-.46,17.95,17.95]],.0019,4);
+    pleat('#93464b',[[.01,17.1,17.1],[.17,16.8,18.31],[.32,17.56,18.62],[.59,18.24,18.24]],.0022,4);
     if(detail){
-      dart(13,.13,1.53,.29,'#4c2434');
-      dart(3,.47,1.51,.24,'#472236');
-      dart(2,-1.68,.78,.17,'#482331');
+      pleat('#392432',[[-1.2,1.76,1.76],[-.54,1.89,2.08],[-.03,1.84,2.05],[.54,1.91,1.91]],.0014,1);
+      pleat('#392330',[[.16,12.7,12.7],[.51,12.21,12.45],[.96,12.41,12.61],[1.39,12.3,12.3]],.0017,1);
     }
     // Each cross-section rolls along the drifting spine, then turns
     // toward the viewer as it unfurls. The far end lags on gusts and turns.
-    const air=.59+.41*sin(t*1.66),reach=.455+.157*air-.217*m;
+    const air=.59+.41*sin(t*1.66),reach=.368+.108*air-.169*m;
     function at(v,w){
       const wave=2.056*t-6.86*v,fold=sin(wave+.4),twist=.69*sin(wave+1.61);
+      if(soaring){
+        // The tail clears the wing root and trails behind the upper spar.
+        const x=.109+v*(.219+.044*fold);
+        const y=1.535+.087*sin(PI*v)+v*(.057*fold-.055*v);
+        const z=.107+.863*v+.022*v*fold;
+        const width=.057+.009*v+.005*sin(v*6.28);
+        const k=Math.min(1,v*2.9),a=-facing*k*k*(3-2*k);
+        const dx=x-.108+w*(.018+.022*sin(wave+.6)+.011*v);
+        const dz=z-.092+.012*w*w+.008*sin(w*5.44+wave)+twist*w*width;
+        return [.108+cos(a)*dx-sin(a)*dz,y+w*width*(1-.42*twist*twist)+.006*w*w-.118*v*a,
+          .092+sin(a)*dx+cos(a)*dz];
+      }
+      // The knot sits forward of the loose hair on the outer shoulder.
+      // Keep the first fold low on the cape, then roll it up in the wind.
+      const rootX=.179,rootZ=-.047;
       const lift=.063*fold+.047*sin(t*1.22-3.9*v)-.031*stride;
-      // The tail clears the wing root and trails behind the upper spar.
-      const x=soaring?.109+v*(.219+.044*fold):
-        .108+v*reach-.036*sin(6.28*v)+.041*v*fold+.193*v*v*turn;
-      const y=soaring?1.535+.087*sin(PI*v)+v*(.057*fold-.055*v):
-        1.504-.221*v-.032*sin(6.97*v)-.147*v*v+v*(lift+.234*m);
-      const z=soaring?.107+.863*v+.022*v*fold:
-        .092+.394*v+.053*sin(5.6*v)+v*(.416*m+.049*sin(wave+1.18));
-      const width=.057+.009*v+.005*sin(v*6.28);
-      // Only the knot turns with her shoulders. The free end drifts in
-      // the same world-space breeze as the hair as she looks back.
-      const k=Math.min(1,v*2.9),a=-facing*k*k*(3-2*k);
-      const dx=x-.108+w*(.018+.022*sin(wave+.6)+.011*v);
-      const dz=z-.092+.012*w*w+.008*sin(w*5.44+wave)+twist*w*width;
-      return [.108+cos(a)*dx-sin(a)*dz,y+w*width*(1-.42*twist*twist)+.006*w*w-.118*v*a,
-        .092+sin(a)*dx+cos(a)*dz];
+      const k=Math.min(1,v*2.13),drag=k*k*(3-2*k),out=1-(1-k)**3;
+      const x=(.119+.018*m)*out+v*reach+.032*v*fold+.052*v*v*turn+.039*sin(.91*PI*v);
+      const y=1.533-.227*v-(.162-.114*m)*drag-.065*v*v+v*(lift+.121*m)+.038*m*v*sin(PI*1.22*v);
+      const z=v**1.85*(.265+.419*m)+v*(.022*sin(5.6*v)+.027*sin(wave+1.18));
+      const width=(.057+.009*v+.005*sin(v*6.28))*(.58+.42*drag)*(1-.145*v*v);
+      const a=-facing*drag,curl=Math.max(0,Math.min(1,(v-.058)/.423));
+      const roll=1.56*(1-curl)+(-.04+.48*twist)*curl;
+      const tx=reach+(.78+.13*m)*(1-k)**2, tz=.04+v*(.48+.88*m);
+      const side=w*width*sin(roll)/Math.hypot(tx,tz);
+      const dx=x-tz*side+.008*w*w*curl;
+      const dz=z+.006*w*w+.005*sin(w*5.44+wave)+tx*side;
+      return [rootX+cos(a)*dx-sin(a)*dz,y+w*width*cos(roll)+.006*w*w-.118*v*a,
+        rootZ+sin(a)*dx+cos(a)*dz];
     }
     const vs=[0,.037,.072,.111,.148,.184,.224,.265,.306,.348,.391,.434,.478,.52,.56,.604,.648,.693,.738,.781,.822,.851,.865,.885,.892,.94,.973,1];
     const ribs=[-1,-.93,-.72,-.45,-.21,.063,.31,.59,.84,.932,1];
     prev=null;
     for(const v of vs){
       const row=ribs.map(w=>at(v,w));
+      const shade=soaring?'#8f2736':v<.2?'#692839':v<.46?'#75293a':'#862c3c';
       if(prev)for(let j=0;j<ribs.length-1;j++){
-        const tint=v===.865||v===.892?'#db927b':j===0||j===ribs.length-2?'#742135':j===1?'#842431':'#8f2736';
+        const tint=v===.865||v===.892?'#db927b':j===0||j===ribs.length-2?'#742135':j===1?'#842431':shade;
         q.quad(prev[j],row[j],row[j+1],prev[j+1],tint);
       }
       prev=row;
@@ -827,7 +946,7 @@
       .036*glance-(acting?.headRoll||0)+.006*sin(1.37*t+.46)+.024*turn-.019*stride+.067*facing);
     if(pose?.camera)pose.camera.crown=h.p(0,1.765,.006);
     drawSnowFace(h,detail,acting);
-    hairdo(h,t,wind,.72*lag+.224*turn,detail);
+    hairdo(h,t,wind,.72*lag+.224*turn,detail,pose?.camera);
   }
 
   // The two ashwood spars support two rows of overlapping white feathers.

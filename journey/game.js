@@ -254,6 +254,13 @@
     strip.hide();body.classList.remove('portrait-mode');
     expression.set('auto');
     Object.assign(rig,previous);previous=null;delete rig.explorationYaw;delete rig.portraitTurn;
+    if(rig.lakeVisit){
+      const {x,z,yaw}=rig.lakeVisit;
+      delete rig.lakeVisit;
+      ctrl.place(x,z);p.yaw=yaw;
+      body.classList.remove('clean');
+      field.tick(0,gameTime);lastChart=-1;
+    }
     $('closeup').textContent='人物近景';
   }
   function portrait(){
@@ -264,10 +271,23 @@
     // At the east landing, compose the close shot across the lake. Rotate
     // the staged pose and the lens together without changing travel yaw.
     const across=p.grounded&&env.garden.distance(p.x,p.z)<1.42;
-    rig.portraitTurn=across?4.36-p.yaw:0;
-    rig.yaw=p.yaw+PI-.294;rig.tilt=across?-.047:.021;rig.distance=1.14;
+    rig.portraitTurn=across?3.855-p.yaw:0;
+    rig.yaw=p.yaw+PI-.082;rig.tilt=across?-.047:.021;rig.distance=1.14;
     body.classList.add('portrait-mode');strip.sync('auto');strip.show();
     $('closeup').textContent='恢复视角';
+  }
+  // A shared close-up can begin at the landing even on a returning
+  // player's device. Only the temporary visit is staged. The camera and
+  // saved journey resume together on the first exit or movement.
+  function lakePortrait(){
+    const origin={x:p.x,z:p.z,yaw:p.yaw};
+    const {x,z,yaw}=env.garden;
+    if(!ctrl.place(x,z)){portrait();return;}
+    p.yaw=yaw;
+    portrait();rig.lakeVisit=origin;
+    field.tick(0,gameTime);
+    expression.set('soft');expression.reset();strip.sync('soft');
+    body.classList.add('clean');
   }
   function profile(){
     dismiss();watchStar=false;
@@ -695,8 +715,8 @@
     if(previous){
       // Leave the breezy side of the silhouette in frame. Portrait
       // phones have less room for the trailing tresses, so centre the gaze.
-      next.yaw-=.096*(1-.94*narrow)*next.macro;
-      next.pitch-=(.059-.031*narrow)*next.macro;
+      next.yaw-=.091*(1-.94*narrow)*next.macro;
+      next.pitch-=(.047-.019*narrow)*next.macro;
       next.focal*=1+(.405-.296*narrow)*next.macro;
     }
     if(sideSaved)next.yaw+=.069*(1-.72*narrow);
@@ -768,8 +788,12 @@
   for(const event of ['pointermove','pointerdown','keydown','wheel','focusin'])addEventListener(event,wake,{passive:true});
   refresh();field.tick(0,0);
   // Open the same reversible camera as V without changing the saved pose.
-  const launch=new URLSearchParams(location.search).get('view')??document.documentElement.dataset.view;
-  if(launch==='portrait')portrait();
+  const query=new URLSearchParams(location.search);
+  const launch=query.get('view')??document.documentElement.dataset.view;
+  if(launch==='portrait'){
+    if((query.get('scene')??document.documentElement.dataset.scene)==='lake')lakePortrait();
+    else portrait();
+  }
   draw(performance.now());
   $('load').remove();body.dataset.ready='yes';requestAnimationFrame(tick);
 })();

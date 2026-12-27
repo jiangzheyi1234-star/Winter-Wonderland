@@ -6,17 +6,20 @@ global.window=global;
 require('../journey/locks.js');
 const {hypot,max,min,acos,PI,cos,sin}=Math;
 function guides(t,m,stride,detail){
-  const hair=[],other=[],outer=new Map(),tucked=[];
+  const hair=[],other=[],outer=new Map(),tucked=[],turns=new Map();
   function add(rows){other.push(rows)}
   function fringe(rows,main,deep,sheen,seed){
     add(rows);
     if(seed>=64&&seed<=71){
       assert.ok(!outer.has(seed),'duplicate outer lock '+seed);
       outer.set(seed,rows);
+    }else if(seed>=90&&seed<=101){
+      assert.ok(!turns.has(seed),'duplicate secondary curl '+seed);
+      turns.set(seed,rows);
     }else if(rows[0][0]<0&&rows.at(-1)[0]<0)tucked.push(rows);
   }
   snowLocks({t,m,stride,detail,brush:rows=>hair.push(rows),fringe,line:add});
-  return {hair,other,outer,tucked};
+  return {hair,other,outer,tucked,turns};
 }
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
 function bends(r,i){
@@ -94,6 +97,13 @@ for(const detail of [false,true]){
   const initial=guides(0,0,0,detail);
   const outer=outerMotion(initial,detail);
   const base=initial.hair;
+  const parentKnots={93:[64,8],94:[64,3],95:[65,3],96:[66,3],97:[68,2],98:[68,4]};
+  assert.equal(initial.turns.size,detail?12:3,'missing secondary curls');
+  function curlLengths(seed,r,pose){
+    const pin=parentKnots[seed],root=pin?pose.outer.get(pin[0])[pin[1]]:initial.turns.get(seed)[0];
+    return r.map((row,j)=>hypot(...sub(row,j?r[j-1]:root)));
+  }
+  const rests=new Map([...initial.turns].map(([seed,r])=>[seed,curlLengths(seed,r,initial)]));
   assert.equal(base.length,detail?26:22);
   const signature=g=>g.hair.concat(g.other).map(r=>r.length);
   const topology=signature(initial);
@@ -104,6 +114,15 @@ for(const detail of [false,true]){
     const x=guides(t,m,.72*m*cos(t*8.6),detail);
     assert.deepEqual(signature(x),topology);
     outer.sample(x,i,m);
+    assert.equal(x.turns.size,rests.size,'changing curl count');
+    for(const [seed,r] of x.turns){
+      const lengths=curlLengths(seed,r,x),rest=rests.get(seed);
+      assert.ok(rest&&rest.length===lengths.length,'curl topology '+seed);
+      assert.equal(r.at(-1)[3],0,'curl taper '+seed);
+      for(let j=0;j<lengths.length;j++){
+        assert.ok(Math.abs(lengths[j]-rest[j])<1e-6,'curl detached or stretched '+seed+'/'+j);
+      }
+    }
     for(const lines of [x.hair,x.other])for(const guide of lines){
       for(const row of guide)assert.ok(row.every(Number.isFinite)&&row[3]>=0);
     }

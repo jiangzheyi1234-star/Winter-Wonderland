@@ -28,8 +28,14 @@
   }
   const uv=Array.from({length:base.length/3},(_,i)=>{
     const x=base[3*i],y=base[3*i+1],z=base[3*i+2];
-    if(pinna[i])return sample(28+2.67*(abs(x)-82)+1.66*(z+62),9+(136-y)*2.01);
-    return sample(458-3.55*x,max(157,696-3.44*y));
+    if(pinna[i]){
+      const u=abs(x-4.95-.046*(y-126)),v=y+.046*x+1.32*Math.sign(x);
+      return sample(39+2.96*(u-82)+.79*(z+62),73+(102.4-v)*1.76);
+    }
+    // Bend the bottom of the chart underneath the jaw. In strict profile
+    // the cool pigment then follows the throat instead of the cheek.
+    const underside=unit((z+92)/39)*unit((82-y)/40);
+    return sample(458-(3.55+.72*underside)*x,max(157,696-3.44*y*(1-.79*underside)));
   });
   const world=uv.map(()=>[0,0,0]);
   const loc=i=>[current[3*i],current[3*i+1],current[3*i+2]];
@@ -51,11 +57,14 @@
     }
     const {joy,smile,sad,shy,surprise,focus,open,blinkL,blinkR}=p;
     const laughing=unit((joy-.18)*1.32);
+    // A squint and a widened eye pull against each other at the inner
+    // corner. External controls can drive both beyond the actor's range.
+    const eyeWeight=max(1,focus+surprise);
     add('EYE_Fun',.19+.7*smile+.04*joy+.18*shy,true);
-    add('EYE_Angry',.83*focus,true);
+    add('EYE_Angry',.83*focus/eyeWeight,true);
     add('EYE_Sorrow',.72*sad+.16*shy,true);
-    add('EYE_Surprised',.85*surprise,true);
-    add('EYE_Spread',.39*surprise,true);
+    add('EYE_Surprised',.85*surprise/eyeWeight,true);
+    add('EYE_Spread',.39*surprise/eyeWeight,true);
     add('EYE_Close_R',blinkL*(1-laughing));add('EYE_Joy_R',blinkL*laughing);
     add('EYE_Close_L',blinkR*(1-laughing));add('EYE_Joy_L',blinkR*laughing);
     // Separate the corners from the opening of the jaw. The round vowel
@@ -83,7 +92,10 @@
         current[i+1]+=cheek*(2.4*joy+.94*shy);
         current[i+2]-=cheek*joy*1.75;
         if(y<52)current[i+1]-=unit((52-y)/43)*(3.7*open+1.1*joy);
-        if(y<74&&a<35)current[i+1]+=unit(1-abs(y-50)/24)*x*(.027*shy+.016*joy-.007*smile);
+        if(y<74){
+          const lip=x-base[data.mouth[0][8]*3],falloff=unit((52-abs(lip))*.05);
+          current[i+1]+=unit(1-abs(y-50)/24)*lip*falloff*(.027*shy+.016*joy-.007*smile);
+        }
       }
     }
     return n;
@@ -99,7 +111,7 @@
     const a=points[max(0,j-1)],b=points[j],c=points[j+1],d=points[min(points.length-1,j+2)];
     return b.map((v,i)=>v+.5*t*(c[i]-a[i]+t*(2*a[i]-5*v+4*c[i]-d[i]+t*(3*(v-c[i])+d[i]-a[i]))));
   }
-  const chart=(s,x,y)=>sample((s>0?185:537)+(s>0?-1:1)*(x-51)*5,863-(y-127)*5);
+  const chart=(s,x,y)=>sample((s>0?185:537)-s*(x-52.55)*5,863-(y-127+.046*s*x)*5);
   const eyeUV=data.eyes.map(([up,down],i)=>up.map((v,k)=>[v,down[k]].map(index=>
       chart(i?-1:1,abs(base[index*3]),base[index*3+1]))));
   function paint(h,detail,p=idle){
@@ -135,6 +147,13 @@
     function brush(col,s,knots,steps=14){
       pen(col,steps,t=>bezier(knots,t),s);
     }
+    // The neck sits behind an open seam in the head mesh. Carry a
+    // tapered contour along that seam, visible only from the underside.
+    const jaw=data.jaw.map(loc);
+    pen(3,36,t=>{
+      const [x,y,z]=spline(jaw,t),k=sin(PI*t)**.71;
+      return [x+.49*(2*t-1),y-.32,z+.51,1.1*k,0,.04];
+    });
     function eye(index){
       const s=index?-1:1,[upper,lower]=data.eyes[index];
       const curve=id=>{const q=loc(id);q[0]*=s;return q};
@@ -166,25 +185,32 @@
       const edge=(points,t,dy,dz,w,l=0,r=.36)=>{
         const [x,y,z]=spline(points,t);return [x,y+dy,z-dz,w,l,r];
       };
-      pen(6,20,t=>edge(bottom,t,.19,1.13, (.2+.77*t)*sin(PI*t)**.6*degree),s);
-      pen(1,28,t=>edge(top,t,1.3,1.5,(.84+3.8*sin(PI*t*.82)**.82)*(.86+.14*degree)),s);
-      pen(0,32,t=>edge(top,t,.34,2.05,(.39+3.08*sin(PI*t*.79)**.68+.8*t)*(.71+.29*degree),-.16),s);
+      pen(6,20,t=>edge(bottom,t,.19,1.13,(.2+.71*t)*sin(PI*t)**.6*degree),s);
+      pen(1,28,t=>edge(top,t,1.33,1.5,(.84+3.85*sin(PI*t*.82)**.82)*(.82+.18*degree)),s);
+      pen(0,32,t=>edge(top,t,.54+.23*sin(PI*t*2.6),2.05,
+        (.31+3.3*sin(PI*t*.79)**.68+.76*t)*(.66+.34*degree),-.16),s);
       const [x,y,z]=top.at(-1),a=top[9],b=top[11];
-      brush(0,s,[[a[0],a[1]+.7,a[2]-2.24,2.43],[b[0]+1.3,b[1]+1,b[2]-3,5.65],
-        [x+1.17,y-.68,z-2.79,3.49],[x+7.35,y+1.48+degree*1.58,z+.64,0]],12);
+      brush(0,s,[[a[0],a[1]+.96,a[2]-2.24,2.43],[b[0]+2.31,b[1]+2,b[2]-3,5.91],
+        [x+2.72,y-1.16,z-2.79,3.46],[x+9.1+1.38*s,y-.86-.55*degree-1.07*s,z+.64,0]],12);
       for(let j=0;j<3;j++){
-        const q=top[8+j],dx=4.48+.81*j,dy=4.55+.73*j-.6*closed;
+        const q=top[8+j],dx=4.96+.81*j,dy=4.63+.27*j-.6*closed;
         brush(j===0?1:0,s,[[q[0],q[1]+.89,q[2]-1.83,.77],
-          [q[0]+1,q[1]+1.43,q[2]-3.17,1.96],
-          [q[0]+dx-.79,q[1]+dy-2,q[2]-2.13,1.02],
-          [q[0]+dx,q[1]+dy,q[2]-1.12,0]],8);
+          [q[0]+1,q[1]+1.43,q[2]-3.17,1.48],
+          [q[0]+dx-.79,q[1]+dy-2,q[2]-2.13,.73],
+          [q[0]+dx,q[1]+dy,q[2]-1.47,0]],8);
       }
       if(detail){
-        pen(6,16,t=>edge(top,.113+.615*t,5.36+1.54*sin(PI*t)-closed*1.3,3.64,.78*sin(PI*t)**.76),s);
-        pen(2,12,t=>edge(top,.679+.25*t,4.71,3.12,.69*sin(PI*t)),s);
-        pen(2,12,t=>edge(bottom,.68+.32*t,-.16,1.53,1.07*sin(PI*t*.91)*degree),s);
-        pen(8,11,t=>edge(bottom,.24+.32*t,.19,1.16,.68*sin(PI*t)*degree),s);
-        pen(6,11,t=>edge(bottom,.29+.37*t,-2.85,2.4,.65*sin(PI*t)*degree),s);
+        const [u,v,w]=top[1];
+        brush(2,s,[[u-5,v+1.9,w-3.75,0],[u-2.55,v+4.28,w-3.68,.91],
+          [u+.72,v+6.23,w-3.31,.59],[u+4.77,v+7.49,w-2.51,0]],9);
+        pen(2,19,t=>edge(top,.048+.746*t,4.18+3.74*sin(PI*t*.92)-closed*1.3,
+          3.66,1.06*sin(PI*t)**.76),s);
+        pen(6,14,t=>edge(top,.051+.42*t,4.4+2.74*t,3.12,.78*sin(PI*t)),s);
+        pen(1,12,t=>edge(top,.645+.324*t,4.07+.35*sin(PI*t),3.2,.74*sin(PI*t)),s);
+        pen(2,12,t=>edge(bottom,.288+.398*t,.12,1.53,.98*sin(PI*t)**.58*degree),s);
+        pen(2,9,t=>edge(bottom,.737+.248*t,-.28,1.53,.67*sin(PI*t*.94)*degree),s);
+        pen(8,11,t=>edge(bottom,.145+.16*t,.36,1.16,.6*sin(PI*t)*degree),s);
+        pen(6,11,t=>edge(bottom,.37+.306*t,-1.16,2.4,.47*sin(PI*t)*degree),s);
         for(let j=0;j<2;j++){
           const a=bottom[9+j],v=1.45+j;
           brush(2,s,[[a[0],a[1]-.18,a[2]-1.33,.64*degree],[a[0]+.39,a[1]-.7,a[2]-1.36,degree],
@@ -192,17 +218,17 @@
         }
       }
       // Brows stay on the forehead when an emotion lifts the inner corner.
-      const inner=152.6+sad*8+shy*3.75+surprise*7.2-focus*10.5+2*joy+s*(.58+shy*1.6);
-      const upperY=164.4+surprise*8.9+sad*1.6-focus*5+joy*1.8;
-      const outer=148.8-sad*5.5+surprise*5.1+focus*2.8;
-      const brow=[[18.1-2.41*focus,inner,-124.8,.16],[33.4,upperY-2.2,-124.,4.09],
-        [59.87,upperY,-109.,4.21],[81.2,outer,-86.7,.08]];
-      pen(3,22,t=>{
+      const inner=161.5+sad*7+shy*3.4+surprise*6.3-focus*12.6+2*joy+s*(-1.48+shy*1.4);
+      const upperY=166.0+surprise*8.9+sad*1.6-focus*5+joy*1.8-.49*s;
+      const outer=153.2-sad*5.5+surprise*5.1+focus*2.8-1.35*s;
+      const brow=[[19.18+4.34*s-2.41*focus,inner,-122,.12],[28.1+3.81*s,upperY+2,-121.5,5.48],
+        [61.56,upperY-2.39,-113,4.26],[89.8,outer,-83.2,.06]];
+      pen(3,26,t=>{
         let [x,y,z,w]=bezier(brow,t);
-        return [x,y,z-2.2,w*(1.16+.08*focus),-.19];
+        return [x,y,z-2.37,w*(1.18+.08*focus),-.19];
       },s);
-      if(detail)pen(2,13,t=>{
-        const [x,y,z]=bezier(brow,.056+.74*t);return [x,y-.68,z-2.78,sin(PI*t)*.75];
+      if(detail)pen(0,19,t=>{
+        const [x,y,z,w]=bezier(brow,.019+.928*t);return [x,y-.49*w,z-2.97,sin(PI*t)*.69];
       },s);
     }
     eye(0);eye(1);
@@ -229,8 +255,8 @@
     const a=up.map(loc),b=down.map(loc);
     for(const half of [0,1]){
       pen(4,15,t=>{
-        const u=half?.526+t*.474:t*.472,[x,y,z]=spline(a,u);
-        return [x,y+.085,z-1.04,.25+.71*sin(PI*t)**.65+.21*abs(2*u-1)];
+        const u=half?.548+t*.452:t*.446,[x,y,z]=spline(a,u);
+        return [x,y+.09,z-1.04,.08+.64*sin(PI*t)**.64+.24*abs(2*u-1)];
       });
     }
     pen(5,20,t=>{
@@ -239,11 +265,11 @@
     if(detail){
       pen(7,13,t=>{
         const [x,y,z]=spline(b,.291+.415*t);
-        return [x,y-2.57-.49*sin(PI*t),z-2.4,1.12*sin(PI*t)**.81];
+        return [x,y-1.46-.98*sin(PI*t),z-.83,2.05*sin(PI*t)**.81];
       });
       pen(8,9,t=>{
         const [x,y,z]=spline(b,.37+.194*t);
-        return [x,y-2.3,z-2.8,.78*sin(PI*t)];
+        return [x,y-2.19,z-1.2,.52*sin(PI*t)];
       });
     }
   }

@@ -127,8 +127,8 @@ async function exercise(browser,mobile){
     assert.ok(initial.distance<base.distance);
     assert.equal(await heading(),originalYaw,'portrait must preserve travel heading');
     const angle=initial.yaw-Math.PI-originalYaw;
-    assert.ok(angle<-.13&&angle>-.4,'frame the snowy ridge above the lake');
-    assert.ok(Math.abs(initial.portraitTurn+originalYaw-4.36)<1e-6,'compose the east bank portrait across the water');
+    assert.ok(Math.abs(angle+.082)<1e-6,'keep the face nearly frontal without losing the tucked ear');
+    assert.ok(Math.abs(initial.portraitTurn+originalYaw-3.855)<1e-6,'compose the east bank portrait across the water');
     if(!mobile){
       await step(1400);
       const wonder=await face();
@@ -219,11 +219,62 @@ async function exercise(browser,mobile){
   }finally{await context.close();}
 }
 
+// A postcard link is a visit, including for someone who left their save
+// at the village gate. Exercise the real five-second autosave and blur.
+async function lakeVisit(browser,mobile){
+  const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1366,height:768},
+    isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1,offline:start.startsWith('file:')});
+  const errors=[],key='aurora.pals.journey.1',journey={x:0,z:37,yaw:1.278,fruit:17,friends:[0,3]};
+  try{
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('console',m=>{if(/WebGL: INVALID_|GL_INVALID_|shader.*(?:error|fail)/i.test(m.text()))errors.push(m.text());});
+    await page.addInitScript(observe);
+    await page.addInitScript(({key,journey})=>localStorage.setItem(key,JSON.stringify(journey)),{key,journey});
+    const address=new URL(start);
+    address.searchParams.set('view','portrait');
+    address.searchParams.set('scene','lake');
+    await page.goto(address.href,{waitUntil:'load',timeout:90000});
+    await page.waitForFunction(()=>document.body.dataset.ready==='yes',null,{polling:100});
+    const current=()=>page.evaluate(key=>{
+      const {control:{p,rig},actor}=window.sceneTest;
+      return {x:p.x,z:p.z,yaw:p.yaw,orbit:rig.yaw,mood:actor.mode,saved:JSON.parse(localStorage.getItem(key)),
+        clean:document.body.classList.contains('clean'),close:document.body.classList.contains('portrait-mode')};
+    },key);
+    await page.evaluate(()=>sceneTest.step(950));
+    const initial=await current();
+    assert.equal(initial.mood,'soft');assert.ok(initial.clean&&initial.close);
+    assert.equal(initial.x,34);assert.equal(initial.z,-6);
+    if(report)await page.screenshot({path:join(report,mobile?'lake-phone.png':'lake-desktop.png')});
+    await page.evaluate(()=>{sceneTest.step(5200);window.dispatchEvent(new Event('blur'));});
+    assert.deepEqual((await current()).saved,journey,'preview must leave the stored journey intact');
+    if(mobile){
+      await page.touchscreen.tap(162,220);
+      await page.locator('#portraitBar .leave').tap();
+    }else{
+      await page.keyboard.press('p');
+      await page.keyboard.press('v');
+    }
+    await page.evaluate(()=>{sceneTest.step(500);window.dispatchEvent(new Event('blur'));});
+    const after=await current();
+    assert.ok(!after.clean&&!after.close);
+    for(const f of ['x','z','yaw']){
+      assert.equal(after[f],journey[f],f+' restored');
+      assert.equal(after.saved[f],journey[f],f+' saved on exit');
+    }
+    assert.equal(after.orbit,journey.yaw);
+    assert.equal(after.saved.fruit,journey.fruit);
+    assert.deepEqual(after.saved.friends,journey.friends);
+    assert.deepEqual(errors,[]);
+    console.log('Verified lake portrait, autosave and return on',mobile?'touch':'desktop');
+  }finally{await page.close();}
+}
 (async()=>{
   const browser=await chromium.launch({channel:process.env.WINTER_CHROME?'chrome':undefined,
     args:['--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
   try{
     await exercise(browser,false);
     await exercise(browser,true);
+    await lakeVisit(browser,false);
+    await lakeVisit(browser,true);
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

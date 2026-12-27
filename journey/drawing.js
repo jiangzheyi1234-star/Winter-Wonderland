@@ -66,6 +66,21 @@
     if(!yaw)table.set(n,pts);
     return pts;
   }
+  // A small artist-defined palette interpolates along a stroke. Ramps
+  // are shared across frames so animated linework allocates no colours.
+  const ramps=new Map();
+  function ramp(from,to){
+    let byEnd=ramps.get(from);
+    if(!byEnd)ramps.set(from,byEnd=new Map());
+    if(!byEnd.has(to)){
+      const a=color(from),b=color(to);
+      byEnd.set(to,Array.from({length:65},(_,i)=>[
+        a[0]+(b[0]-a[0])*i/64,a[1]+(b[1]-a[1])*i/64,a[2]+(b[2]-a[2])*i/64
+      ]));
+    }
+    return byEnd.get(to);
+  }
+  const stop=t=>Math.max(0,Math.min(64,Math.round(t*64)));
   class Mesh {
     constructor(sink,x=0,y=0,z=0,yaw=0,scale=1,kind=0){
       this.kind=kind;this.sink=sink;this.x=x;this.y=y;this.z=z;this.yaw=yaw;this.s=scale;
@@ -90,6 +105,13 @@
       }
       this.sink.add(a,b,c,rgb,rgb,rgb,tag,x,y,z);
       if(d)this.sink.add(a,c,d,rgb,rgb,rgb,tag,x,y,z);
+    }
+    // Two triangles, keeping colour joins continuous at shared knots.
+    wash(a,b,c,d,from,to,start,end,farEnd=end,farStart=start){
+      const map=ramp(from,to),A=map[stop(start)],B=map[stop(end)];
+      const C=map[stop(farEnd)],D=map[stop(farStart)];
+      this.sink.add(a,b,c,A,B,C,this.kind);
+      this.sink.add(a,c,d,A,C,D,this.kind);
     }
     tri(a,b,c,col){this.face(this.p(...a),this.p(...b),this.p(...c),null,col);}
     quad(a,b,c,d,col){this.face(this.p(...a),this.p(...b),this.p(...c),this.p(...d),col);}

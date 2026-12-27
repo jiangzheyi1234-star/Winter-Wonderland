@@ -1,12 +1,14 @@
-# 星铃物语 · 雪晴 | 回眸
+# 星铃物语 · 雪晴 | 湖风
 
-[开始旅程](./index.html)　·　[看她抬头望雪](./index.html?view=portrait)
+[在白桦湾看她浅笑](https://jiangzheyi1234-star.github.io/Winter-Wonderland/?view=portrait&scene=lake)　·　[开始旅程](https://jiangzheyi1234-star.github.io/Winter-Wonderland/)　·　[看她抬头望雪](https://jiangzheyi1234-star.github.io/Winter-Wonderland/?view=portrait)
 
 和雪铃狐从白桦湾出发，穿过冰湖上的晨光。向西北沿尖塔的倒影走，可以抵达星霜城。按 **G** 则能直接回到铃风镇。
 
 角色、建筑和近景均为实时三维模型。三张原创远山绘景由内置图像生成工具生成，原图、提示词及封装方法见 [绘景记录](studio/paintings/PROMPTS.md)。
 
 ## 看人物与动作
+
+白桦湾的直达链接打开时会隐藏操作栏。轻点画面或按 **P** 显示神态栏，选「自然」就能看见完整的表情变化。这个机位只用于本次近景，离开后会回到你原来的地点和朝向。
 
 - **V** 贴近旅人。等一会儿，看她抬眼望雪、闭眼笑、垂眸，再看向你。拖到侧面能看到风拂起鬓发和长发。再按 V、Esc 或移动可回到探索视角。
 - 近景中按 **1–7** 或点屏幕下方的图标选择神态。1 自然，2 浅笑，3 欢喜，4 惊叹，5 害羞，6 低落，7 专注。选「自然」恢复自动表演。系统开启「减少动态效果」时，可以手动切换。
@@ -15,7 +17,7 @@
 
 ## 游玩
 
-在支持 WebGL 2 的 Chrome 或 Edge 中打开 `星铃物语-回眸.html`，即可从人物近景开始离线游玩。按 V 或移动返回探索。如果拿到的是源码，按下方方法生成单文件，或直接打开源码中的 `index.html`，保持它与 `journey` 文件夹相邻。首次进入从白桦湾开始，已有存档则恢复上次位置。
+在支持 WebGL 2 的 Chrome 或 Edge 中打开 `星铃物语-湖风.html`，即可从人物近景开始离线游玩。按 V 或移动返回探索。如果拿到的是源码，按下方方法生成单文件，或直接打开源码中的 `index.html`，保持它与 `journey` 文件夹相邻。首次进入从白桦湾开始，已有存档则恢复上次位置。
 
 | 操作 | 键盘与鼠标 |
 | --- | --- |
@@ -45,12 +47,13 @@
 
 ```sh
 python export-offline.py
-python export-offline.py --portrait 星铃物语-回眸.html
+python export-offline.py --portrait Portrait.html
+python export-offline.py --lake 星铃物语-湖风.html
 python install-castle.py
 python -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
-前两个命令分别导出探索视角和近景开场的单文件。第三个命令生成 `dist/`，包含带内容版本号的资源和旧书签的跳转页面。最后一个命令启动本地预览，可打开 [探索视角](http://127.0.0.1:8000/) 或 [人物近景](http://127.0.0.1:8000/?view=portrait)。本地构建不会发布到网络。仓库内保留了原有 GitHub Pages 工作流。
+前三个命令分别导出探索视角、当前地点近景和白桦湾浅笑近景的单文件。第四个命令生成 `dist/`，包含带内容版本号的资源和旧书签的跳转页面。最后一个命令启动本地预览，可打开 [探索视角](http://127.0.0.1:8000/)、[人物近景](http://127.0.0.1:8000/?view=portrait) 或 [湖岸浅笑](http://127.0.0.1:8000/?view=portrait&scene=lake)。本地构建不会发布到网络。仓库内保留了原有 GitHub Pages 工作流。
 
 ## 回归检查
 

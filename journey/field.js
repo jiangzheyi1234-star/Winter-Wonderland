@@ -51,6 +51,7 @@ window.createField=function(env,ctrl,notify) {
   const remaining=(list,i,limit)=>min(limit,max(0,((Number(list?.[i])||0)-Date.now())/1000));
   const expiry=a=>a.sleep>0?Math.round(Date.now()+1000*a.sleep):0;
   function save(){
+    if(ctrl.rig.lakeVisit)return;
     try{localStorage.setItem(key,JSON.stringify({ally:state.ally,fruit:state.fruit,friends:[...friends],bells:[...bells],
       presents:[...presents],starlit:state.starlit,picked:fruit.map(expiry),resting:wildlife.map(expiry),
       x:skyway.saved?.x??p.x,z:skyway.saved?.z??p.z,yaw:skyway.saved?.yaw??ctrl.rig.explorationYaw??ctrl.rig.yaw}));}
@@ -256,6 +257,7 @@ window.createField=function(env,ctrl,notify) {
     trails.tick(p,dt);
     wings.tick(p,dt,t);
     follow(dt);
+    if(ctrl.rig.lakeVisit){state.near=null;return;}
     for(const a of wildlife){
       if(a.sleep>0){a.sleep-=dt;continue;}
       if(dist(a)<36&&unlocked(a.id))walk(a,dt);

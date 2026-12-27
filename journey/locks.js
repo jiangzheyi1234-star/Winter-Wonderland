@@ -34,10 +34,24 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
   ];
   const tones=[deep,deep,brown,chestnut,mahogany,brown,chestnut,brown,chestnut,brown,brown,mahogany,chestnut,brown];
   const strand=(r,k=1)=>[-r[0]*.001,1.588+r[1]*.001,-r[2]*.001,r[3]*k*.001,(r[4]??r[3])*k*.001];
+  // The top of the part lifts gently, the middle fringe stays light and
+  // the short strands end just below the brows. Keep the root shapes
+  // wide only where they actually need to cover the back of the skull.
+  const cap=([x,y,z,w,d])=>{
+    const a=min(1,max(0,(y-192)/115)),b=a*a*(3-2*a);
+    return [x-(x<0?11:2)*b,y+21*b,z,w,d];
+  };
   for(let i=0;i<layers.length;i++){
-    const roots=layers[i],amp=i<2||i>9?.13:i===2?.67:i===6?.84:.75;
+    const roots=layers[i].map(cap),amp=i<2||i>9?.13:i===2?.67:i===6?.84:.75;
     for(let j=2;j<roots.length;j++){
       const f=(j-1)/4,a=f*f*amp;
+      if(i>=4&&i<=9){
+        const tilt=[-3,0,1,-7,-7,2][i-4];
+        roots[j][0]+=tilt*f;
+        roots[j][1]-=[12,15,11,16,9,14][i-4]*f;
+        roots[j][3]*=[.73,.75,.78,.42,.64,.73][i-4];
+        roots[j][4]*=.72;
+      }
       roots[j][0]-=a*(gust+3.1*wind(f*.52,.38*i)+1.79*sin(2.43*t-i));
       roots[j][1]+=a*(4*air+1.96*wind(f,.23*i)+2.1*m);
       roots[j][2]+=a*(1.6+3.3*air+1.46*sin(1.74*t+.89*i-f));
@@ -52,11 +66,11 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
         y+(j===4?4.7*cos(.7*i):0),z+1.3+(j===2?4:0),[.085,.59,.51,.41,.038][j]]);
     }),i===4?low:inner,6);
   }
-  const sketch=(col,pts,n=6)=>{if(detail)line(pts.map(r=>strand(r)),col,n)};
+  const sketch=(col,pts,n=6)=>{if(detail)line(pts.map(r=>strand(cap(r))),col,n)};
   // Soft flyaways over the part and loose contours, in front of the fringe.
   // Broad curves roll from the part over the loose side. Keeping the
   // start of each strand under the preceding fold avoids little flat caps.
-  const sweepLeft=(pts,main,under,j)=>fringe(pts.map(r=>strand(r)),main,under,null,80+j);
+  const sweepLeft=(pts,main,under,j)=>fringe(pts.map(r=>strand(cap(r))),main,under,null,80+j);
   sweepLeft([[23,272,92,3,2],[7,289,107,17,7],[-33,270,138,27,8],[-70,225,133,26,6],
     [-105-gust*.3,179,108,22,6],[-124-gust*.8,138,85,16,4.6],[-134-gust,85,64,7,2],
     [-170-gust*2,44+8*air,29,0,0]],brown,deep,0);
@@ -108,13 +122,20 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
     const f=(47*wind(.78,.14*s)+26*stride+21*m)*free;
     const c=31*breeze+f;
     function drapeSide(points,tone,hi,id){
-      fringe(points.map(([x,y,z,w,d])=>strand([x*s,y,z,w,d])),tone,low,hi,id);
+      fringe(points.map(([x,y,z,w,d])=>strand(cap([x*s,y,z,w,d]))),tone,low,hi,id);
     }
     // Roots and nape sit behind the ear. Only the free side touches the face.
-    drapeSide([[20,310,5,12,6],[86,282,17,49,12],[120,229,20,43,11],[136,169,9,32,10],
+    if(s>0){
+      drapeSide([[20,310,5,12,6],[84,278,21,42,11],[117,226,29,33,10],[136,177,13,23,8],
+        [137,134,-36,17,7],[124-b*.15,94,-74,12,5],[103-b*.18,41,-87,11,4],[78-c*.3,-21,-138,0,0]],brown,null,3);
+      drapeSide([[52,279,68,5,3],[97,247,67,30,10],[126,212,49,22,8],[146,165,22,12,5],
+        [154-a*.51,133,4,7,3],[144-b*.19,104,-12,4,1.5],[122-b*.23,77,-28,0,0]],chestnut,null,32);
+    }else{
+      drapeSide([[20,310,5,12,6],[86,282,17,49,12],[120,229,20,43,11],[136,169,9,32,10],
       [141,113,-28,29,9],[143-s*.32*b,56,-60,31,10],[150-s*b,5,-95,22,6],[149-s*c,-62,-150,0,0]],brown,light,2+s);
-    drapeSide([[52,279,68,5,3],[99,249,67,32,10],[127,214,55,29,9],[142,156,18,15,5],
+      drapeSide([[52,279,68,5,3],[99,249,67,32,10],[127,214,55,29,9],[142,156,18,15,5],
       [145-s*a,113,-13,12,4],[151-s*.41*b,68,-59,7,2.4],[155-s*b,35,-102,0,0]],chestnut,null,31+s);
+    }
     if(s<0){
       drapeSide([[2,299,55,12,6],[72,269,91,43,11],[107,226,84,39,12],[122,176,74,30,9],
         [124+.5*a,124,64,24,8],[133+b*.63,64,60,21,7],[157+b*1.26,25,29,17,6],
@@ -124,13 +145,18 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
       drapeSide([[87,202,95,5,2.5],[101,159,86,9,3],[98+.29*a,132,79,6.4,2.7],[101+.27*a,100,88,4.5,2],
         [118+b*.29,70,106,4,1.64],[127+c*.32,48+7*air,128,2.3,1],[113+c*.39,21+12*air,144,0,0]],chestnut,null,40);
       // A single lock arcs over the scarf. Nothing swings through the eye.
-      drapeSide([[122,170,48,3,1],[133+a*.55,89,45,11,4],[149+b,39,75,9,3],
-        [171+c*.75,-11+12*air,123-35*m,6,2.5],[168+f*.56,-69+15*air,160-29*m,3,1.2],
-        [123+c*.49,-100+13*air,185-20*m,0,0]],brown,light,42);
+      drapeSide([[123,182,65,2,1],[136+a*.4,99,68,7,3],[151+b*.4,53,92,5,2.5],
+        [147+c*.36,19+4*air,132-43*m,4,2.2],[129+f*.39,-8+7*air,154-51*m,2.5,1.2],
+        [108+f*.31,-20+7*air,169-59*m,1.15,.72],[94+c*.41,-19+7*air,174-65*m,0,0]],brown,light,42);
+      sketch(low,[[-121,146,82,.1],[-143-a*.48,93,113,.48],[-151-b*.24,40,119-44*m,.66],
+        [-147-c*.27,8+2*air,142-48*m,.58],[-125-f*.44,-12+air*4,162-61*m,.47],[-107-f*.37,-18+air*5,167-65*m,.36],
+        [-93-f*.36,-33+7*air,170-69*m,.23],[-96-c*.3,-39+7*air,170-73*m,.04]]);
+      sketch('#805252',[[-135,129,73,.06],[-139-a*.31,85,105,.65],[-134-b*.25,40,120-45*m,.83],
+        [-116-c*.34,4,140-58*m,.66],[-98-c*.4,-15+6*air,165-60*m,.49],[-75-c*.5,-28+8*air,172-68*m,.08]]);
       sketch(ink,[[-84,193,112,.05],[-94,150,105,.53],[-88-a*.21,124,105,.53],
         [-76-b*.28,100,115,.46],[-54-.19*b,94+3*air,127,.05]]);
       sketch(inner,[[-105,168,90,.06],[-99-a*.18,125,107,.7],[-90-b*.21,91,121,.7],
-        [-69-c*.2,65,139,.57],[-63-c*.28,43,145,.43],[-73-c*.33,30+5*air,151,.04]]);
+        [-69-c*.2,65,118,.52],[-64-c*.28,43,111,.42],[-73-c*.33,30+5*air,102,.04]]);
       sketch(low,[[-101,145,106,.08],[-87-a*.25,117,114,.62],[-71-b*.24,107,121,.36],
         [-58-b*.26,111+air,135,.05]]);
       sketch(inner,[[-106,145,91,.07],[-102-a*.49,102,96,.59],[-120-.38*b,66,120,.62],
@@ -138,20 +164,24 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
       sketch(deep,[[-102,202,90,.05],[-142-.4*b,134,74,.52],[-153-b,75,39,.54],
         [-142-c*.97,28,-24,.37],[-172-c,-8+f*.54,-69,.03]]);
     }else{
-      drapeSide([[65,231,120,2,1],[93,187,98,7.5,3],[104,154,76,6,2.6],
-        [105-a*.49,132,62,3.4,1.4],[99-b*.35,101,78,1.67,.84],[86-b*.44,88+3*air,86,0,0]],brown,null,43);
-      drapeSide([[93,198,94,1,1],[108,167,74,5,1.5],[109,133,52,3.3,1.6],
-        [116+a*.24,93,48,2.1,.91],[134+b*.47,60,49,1.2,.67],[124+f*.52,33+3*air,63,0,0]],mahogany,null,44);
-      sketch(inner,[[111,159,71,.06],[109,128,75,.66],[101-b*.39,94,92,.69],
-        [86-c*.28,65+5*air,109,.51],[87-c*.29,46+4*air,107,.06]]);
-      sketch(deep,[[99,168,98,.05],[112,131,76,.57],[107-b*.35,105,83,.54],
-        [94-c*.3,84+3*air,104,.42],[91-c*.33,63+6*air,107,.04]]);
+      // This side is caught by the pin. Two finer pieces come loose
+      // in front of the ear; the lower one trails down along the cheek.
+      drapeSide([[65,231,120,2,1],[88,186,106,6.2,2.5],[95,155,92,4.35,2.2],
+        [93-a*.44,129,85,2.8,1.42],[85-b*.28,102,97,1.2,.74],[75-b*.31,83+2*air,105,0,0]],brown,null,43);
+      drapeSide([[93,198,94,1,1],[102,170,81,3.9,1.5],[100,140,70,2.72,1.5],
+        [94-a*.24,113,75,1.67,.85],[85-b*.21,87,89,1.17,.61],
+        [72-c*.18,62,102,.64,.39],[65+f*.17,45+2*air,110,0,0]],mahogany,null,44);
+      sketch(inner,[[92,163,96,.06],[91,129,94,.57],[82-b*.26,96,105,.56],
+        [68-c*.28,68+3*air,109,.48],[60-c*.26,46+4*air,105,.38],[62-c*.2,37+2*air,102,.054]]);
+      sketch(deep,[[91,169,99,.05],[96,132,90,.52],[89-b*.25,104,95,.45],
+        [78-c*.3,85+3*air,102,.35],[65-c*.33,80+3*air,112,.04]]);
       sketch(low,[[128,190,48,.1],[151+a*.23,159,34,.72],[155+b*.29,123,27,.59],
         [139+c*.27,91,31,.64],[128+c*.29,62,39,.51],[134+c*.22,46+4*air,48,.21]]);
       sketch(low,[[121,215,74,.03],[145+b*.21,165,47,.64],[132+a*.31,122,15,.49],
         [128+b*.53,82,18,.31],[149+f*.47,58+2*air,12,.09]]);
-      sketch(brown,[[125,128,-6,.08],[124-b*.42,82,29,.48],[141+c*.42,52,21,.73],
-        [147+f*.7,22+air*11,-9,.38],[135+f*.64,-3+8*air,-33,.07]]);
+      sketch(brown,[[120,116,-13,.09],[115-b*.32,94,-31,.37],[127+c*.32,66,-29,.62],
+        [142+c*.31,43,-30,.67],[144+f*.37,22+air*3,-26,.61],[134+f*.46,9+air*4,-24,.52],
+        [113+f*.45,-3+5*air,-23,.08]]);
     }
   }
   // A denser inner fall stays close to the neck. The outer layer has more
@@ -215,76 +245,218 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
     }
     settle(guide,4,lengths,.273-.129*velocity);
   }
-  // Shorter locks peel off the mass in the crosswind. Each inter-knot
-  // distance is built from its rest length, including the upturned ends.
-  // The free fall returns behind the shoulders when running.
+  // Eight individually sculpted locks, measured in the same head space
+  // as the fringe. The small inverted arcs at their ends leave room for
+  // bits of sky between the larger masses, even when viewed in profile.
   const loose=[
-    // temple height, length, breadth, wave phase, side curl, depth
-    [1.812,.442,.012,1.6,.143,-.075],
-    [1.762,.544,.027,.43,.093,-.035],
-    [1.764,.655,.037,2.52,-.087,-.008],
-    [1.752,.608,.014,3.83,.11,-.057],
-    [1.733,.56,.035,4.39,-.201,.005],
-    [1.754,.629,.044,5.44,-.383,.032],
-    [1.713,.621,.026,6.11,-.22,.021],
-    [1.689,.564,.015,.39,.12,-.016]
+    [[-70.6,246.7,53,7],[-108.7,209,54,14],[-150.2,176.7,45,17.1],[-197.4,155.4,21,11.6],
+     [-248,141.5,-2,6.1],[-289.5,135.7,-23,4.8],[-330.3,147.6,-37,3.3],[-372.9,160.5,-51,2.4],
+     [-415.4,167.1,-62,5.2],[-451.7,158.4,-66,8.7],[-491.6,141.8,-72,8.8],[-529,118.5,-99,4.8],
+     [-555.4,97.6,-124,1.7],[-565.2,83.9,-137,0]],
+    [[-82.8,215.4,38,17],[-130,170.4,24,27],[-180,129.2,6,36.2],[-229.9,100.9,-17,34.5],
+     [-297.2,78.5,-44,25.7],[-365,59.9,-65,21.8],[-441.7,66.6,-79,14.7],[-519.9,71.3,-95,11.4],
+     [-583.9,66.9,-92,8.9],[-628.6,54.4,-90,9.8],[-660.2,32.5,-94,7.7],[-681.7,9.2,-118,3.9],
+     [-684.9,-9.8,-145,1.2],[-680.6,-13.1,-157,0]],
+    [[-88.5,225.9,22,7],[-131.9,174.4,15,25],[-180.1,132.2,-5,39.3],[-241.8,91.9,-28,42.7],
+     [-308.9,61.7,-56,37.1],[-373.1,52.9,-76,24],[-446.1,39.6,-87,25.3],[-499.7,17.9,-91,20.1],
+     [-543.6,-8.6,-94,13.8],[-590.4,-45.6,-100,14.9],[-618.1,-101.7,-127,9.6],[-624.8,-141.2,-152,3.2],
+     [-624.2,-168.5,-172,0]],
+    [[-82.3,208.7,6,8],[-142.3,173.6,-2,17],[-220.3,144.1,-27,14.1],[-289,125,-47,8.1],
+     [-352.3,97.6,-64,7.2],[-403.4,63.4,-78,10.3],[-439.1,29.8,-85,11.3],[-481.7,-8.8,-123,6.3],
+     [-509,-49.4,-143,0]],
+    [[-94.6,213.9,-23,10],[-148.9,160.7,-38,34.1],[-196.3,104.5,-67,48.5],[-250,43.9,-93,48.1],
+     [-331.8,-12.9,-122,41.5],[-402.9,-38.1,-140,32.6],[-470,-67.6,-149,30.7],[-537.8,-103.2,-150,29.7],
+     [-580.6,-151.9,-147,19.2],[-608.8,-204.4,-158,11.8],[-620.6,-256.1,-170,0]],
+    [[-109.6,246.1,-52,20],[-142,164.7,-75,28.1],[-184.4,94.3,-113,39.5],[-230.4,37.8,-154,48.2],
+     [-291.4,-38.5,-193,53.1],[-359.4,-97.7,-221,47.3],[-427.6,-140.9,-223,38],[-486.7,-178.5,-214,31.8],
+     [-527.2,-240,-226,23.6],[-525.7,-304.4,-228,0]],
+    [[-75.1,247.6,-6,8],[-140.5,196.5,-16,24],[-193.3,153.3,-30,24.1],[-253.3,121.4,-61,21.3],
+     [-330.5,87,-85,25.6],[-403.5,63.9,-102,23.7],[-452.4,56.5,-109,15.6],[-508.9,26.3,-116,10.4],
+     [-541.9,-18.2,-116,6.7],[-542.8,-67.7,-98,3.3],[-526,-87.5,-90,1.8],[-513,-85.3,-89,0]],
+    [[-121.7,161,50,3],[-157.9,131.4,45,12],[-199.4,101.7,27,17.1],[-268.3,78.5,11,17.2],
+     [-342.3,73.3,-1,13.3],[-416.5,70.9,-13,7.4],[-477.8,55.9,-23,9.5],[-522.3,40.5,-23,9.3],
+     [-558.4,12.6,-23,9],[-580.7,-15.8,-39,6.3],[-600.8,-37.6,-74,3.4],[-603.9,-60,-100,0]]
   ];
+  const falls=[];
+  const colorsWind=[mahogany,brown,'#453440',low,cool,'#3a2b39','#503b44','#574048'];
   for(let j=0;j<loose.length;j++){
     if(!detail&&(j===0||j===3||j===7))continue;
-    const [y,len,width,phase,curl,depth]=loose[j];
-    const x=j===0?.073:j===1?.107:.127;
-    const r=[[x-.047,y+.053,depth-.009,width*.48,width*.15],
-      [x,y,depth,width*.87,width*.26]];
-    let prev=r[1];
-    const knots=14;
-    for(let i=1;i<=knots;i++){
-      const q=i/knots,u=(i-.5)/knots,lag=.27*phase-3.9*u;
-      const wave=wind(u*.94,.096*phase);
-      const breathe=.12*sin(1.09*t+phase*.3-1.6*u)+.096*wave;
-      const roll=sin(6.4*u+phase-.76*t)*.265+cos(11.2*u+phase-.95*t)*(.113+.436*u);
-      const drift=.61+.14*velocity-.27*wave+.074*cos(t*.9-.34*j)+.086*stride;
-      const lift=1.22+curl-.33*u-.63*max(0,1-u*3.22);
-      // Some ends loop under the neighbouring tress while others turn
-      // upwards. Retain each segment's length through the whole curl.
-      const end=max(0,(u-.68)/.32),curlBack=end*end*(2-end)*(1-velocity*.75);
-      const tip=[-1.47,-1.42,-.61,-1.93,.89,-.86,.72,-1.23][j]*curlBack;
-      const ripple=sin(15*u-.83*t+phase)*(.22+.1*(j%2))*u*(1-.78*velocity);
-      const theta=clampAngle(lift+breathe+roll+.109*cos(1.88*t+lag)+.06*velocity+tip+ripple,-.96,2.34);
-      const side=1.47-.061*u+.119*wave-velocity*(1.42-.19*u)-.129*drift;
-      const dx=sin(theta)*sin(side),dy=-cos(theta),dz=sin(theta)*cos(side);
-      const amount=len/knots;
-      const w=width*(1+.31*sin(q*PI*2+phase))*(1-.16*q)*(1-q**3.4);
-      const row=[prev[0]+amount*dx,prev[1]+amount*dy,
-        prev[2]+amount*dz,w,w*(.22+.09*sin(q*6.4+.3*j))];
-      r.push(row);prev=row;
+    const base=loose[j],n=base.length-1,phase=j*1.331;
+    const r=[strand(base[0],1)];
+    r[0][4]*=.34;
+    // Rotate rest tangents, never translate knots independently. The
+    // planes turn into the slipstream when walking, with a staggered
+    // response along each arc. Normalisation is implicit in the two
+    // rotations so even the hairpin bends retain their full rest length.
+    for(let i=1;i<=n;i++){
+      const [x,y,z,w]=base[i],a=base[i-1],p=r[i-1],u=(i-.5)/n;
+      const dx=(a[0]-x)*.001,dy=(y-a[1])*.001,dz=(a[2]-z)*.001;
+      const bend=(.32+.68*sin(u*1.56))*(.144*sin(1.61*t-2.46*u)
+        +.103*sin(2.22*t-4.15*u+phase)+.058*cos(3.51*t-7.4*u+.62*phase)-.105);
+      const tilt=(bend-(j===1?.024:j===2?.046:j===6?.023:0))*(1-.51*velocity)+velocity*(.103-.23*u)+.046*stride;
+      const twist=velocity*(.89-.4*max(0,1-3*u))+
+        sin(1.58*t+phase-4.2*u)*(.05+.04*u)+.025*sin(3.46*t-6.7*u);
+      const side=dx*cos(tilt)-dy*sin(tilt);
+      r.push([p[0]+side*cos(twist)-dz*sin(twist),p[1]+dy*cos(tilt)+dx*sin(tilt),
+        p[2]+side*sin(twist)+dz*cos(twist),w*.001,w*(.00024+.000044*cos(phase+6*u))]);
     }
-    // A little of the sky colour lifts the underside between the waves.
-    fringe(r,[brown,chestnut,mahogany,cool,shadow,cool,low,mahogany][j],j%3===1?deep:inner,null,64+j);
-    if(detail){
-      const filament=r.map(([x,y,z,w],i)=>{
-        const u=i/(r.length-1),d=u*sin(5.1*u+phase-.82*t);
-        const spread=(.78+.28*sin(3.34*u+phase))*w+.007*u+.024*d;
-        return [x+.78*spread+.016*u*u,y+spread+.017*u*u,z-w*.26-.004,
-          (.00048+.00017*(j%2))*(.07+sin(PI*u)**.55)];
+    falls[j]=r;
+    fringe(r,colorsWind[j],j===0||j===1||j===6?deep:inner,null,64+j);
+    if(!detail)continue;
+    const filament=r.map(([x,y,z,w],i)=>{
+      const u=i/n,s=sin(PI*u),d=.005+.012*sin(phase+5.2*u-.78*t);
+      return [x+(.028*u*u+.36*w)*cross,y+.64*w+s*d+.024*u*u,
+        z-.0034-.28*w+.026*velocity*u,(.00039+.000092*(j%3))*(.06+s**.55)];
+    });
+    if(j!==3&&j!==6)line(filament,j===0||j===7?'#b97f67':j%2?inner:low,5);
+    if(j===1||j===6){
+      const arc=r.map(([x,y,z,w],i)=>{
+        const u=i/n,p=sin(PI*u),k=(1-.75*velocity);
+        const lift=p*(.017+.027*sin(phase+4.77*u-.9*t))*k;
+        const reach=.018*u**3+.022*p*sin(5.11*u+phase*.53-.87*t);
+        return [x+reach*k+.48*w,y+.72*w+lift-.028*u**4,z-.45*w-.008*p,
+          .00004+.00056*p**.52];
       });
-      line(filament,j%2?inner:low,4);
-      if(j===0||j===3||j===6||j===7){
-        // Fine strands separate at the crest and converge back towards
-        // the next low point. They share the same wind and roots.
-        const arc=r.slice(1).map(([x,y,z,w],i)=>{
-          const u=i/knots,p=sin(PI*u),k=(1-.75*velocity);
-          const lift=p*(.023+.04*sin(phase+6.37*u-.9*t))*k;
-          const reach=.064*u**3+.041*p*sin(7.98*u+phase*.53-.87*t);
-          return [x+reach*k+.53*w,y+.7*w+lift-.026*u**4,z-.41*w-.007*p,
-            .000045+.00057*p**.52];
-        });
-        line(arc,j===0?'#a56c5c':deep,5);
-      }
+      line(arc,j===1?'#885e59':deep,5);
     }
   }
-  function clampAngle(v,a,b){return max(a,min(b,v));}
+  // Secondary turns. Each separation grows from a specific knot in a
+  // parent tress, staying attached to it as it changes direction. At the
+  // temples they grow from the scalp instead, with a much smaller sway.
+  const turns=[
+    [[9.4,269.1,109,1],[-17.3,279.9,127,14],[-52.2,257.6,142,25],[-89.5,239.1,134,23.1],
+     [-131.6,212.8,108,21.1],[-170.9,174.8,94,17.1],[-190,142.9,70,7.9],[-184.2,116.7,33,0]],
+    [[12.6,301.3,96,4],[-16.1,313.3,104,9],[-56.5,299.1,108,14],[-104.4,267.6,115,15],
+     [-137.5,232.4,112,12],[-175.9,203.7,90,8.5],[-223.9,174.9,56,5.6],[-257.4,147,14,1.6],
+     [-270.3,122.3,-17,0]],
+    [[-88.7,246.3,101,0.1],[-124.2,218.7,115,1.6],[-158.7,200.4,121,2.7],[-211,185.6,99,2.2],
+     [-254.5,165.3,78,1.7],[-281.7,154.7,45,0.9],[-297.1,141.4,13,0]],
+    [[-413.2,167.5,-62,1],[-436.2,162.8,-68,6.9],[-470.1,148.5,-78,9.9],[-484.2,127.1,-87,7],
+     [-488.4,111.8,-95,3.8],[-488,99.8,-114,0]],
+    [[-221.5,147.5,-33,1],[-269.5,136.6,-41,7],[-310.1,130.5,-66,8],[-347.6,118.4,-80,8.4],
+     [-371.6,100.7,-78,8.8],[-390.9,73.5,-76,4.3],[-400.1,54.9,-88,0]],
+    [[-200.8,83.3,35,2],[-281.4,65.9,33,7.7],[-364.9,62.4,27,8.5],[-438.5,55.5,9,8.1],
+     [-516.6,31.3,-9,7.1],[-563.3,5.9,-20,5.4],[-580.5,-16.5,-40,3.2],[-585.7,-33.9,-68,0]],
+    [[-247,70.7,13,2],[-337.6,41.7,-1,15.3],[-463.6,13.6,-34,30],[-549.4,-20.4,-63,24.2],
+     [-605.5,-65.6,-79,14.8],[-638.5,-121.8,-108,5],[-658.7,-162.7,-153,0]],
+    [[-215.2,102.9,-68,4.1],[-282.8,32.7,-80,19.6],[-361.2,-1.4,-100,23.8],[-437.5,-20.5,-115,13.5],
+     [-476.6,-53.5,-124,10.4],[-489.9,-84.1,-144,7],[-517.2,-108.6,-185,0]],
+    [[-314.4,-10.5,-115,2.1],[-384.1,-53.2,-134,26],[-412.5,-95.4,-123,27.2],[-457.9,-145.7,-116,18.9],
+     [-455.8,-194.9,-106,11.6],[-427.6,-224.1,-111,3.2],[-403.5,-238.9,-127,0]],
+    [[95.7,225.4,110,1],[117.4,206.5,99,8.1],[132.8,184,80,6.9],[149.6,166.7,53,3.6],
+     [150.4,152.5,44,1.8],[144.3,141.1,42,0]],
+    [[138.8,162.9,22,0.5],[140.8,146,19,4],[139.4,127.3,4,5],[131.4,111,0,4],
+     [116.1,103.3,-13,1.6],[115.2,100.7,-24,0]],
+    [[116.9,111.7,-47,1],[118.7,78.2,-39,5.5],[118.3,46.9,-31,6.5],[109.6,21.7,-33,3.9],
+     [91.7,-2,-21,1.2],[73.7,-14.2,-11,0]]
+  ];
+  const join=[null,null,null,[0,8],[0,3],[1,3],[2,3],[4,2],[4,4],null,null,null];
+  const tone=[brown,'#544049','#c99073',brown,low,mahogany,'#4d3943',inner,low,chestnut,brown,mahogany];
+  for(let j=0;j<turns.length;j++){
+    if(!detail&&j!==0&&j!==1&&j!==6)continue;
+    const [parent,k]=join[j]||[],rows=turns[j],anchor=falls[parent]?.[k];
+    const r=[],n=rows.length-1,phase=j*.92;
+    const upper=j<3,lower=j>8;
+    const twist=velocity*(upper?.61:lower?.23:.89);
+    const first=rows[0];
+    let start;
+    if(anchor){
+      const src=loose[parent][k];
+      const dx=src[0]-first[0],dz=src[2]-first[2];
+      start=[anchor[0]+(dx*cos(twist)-dz*sin(twist))*.001,
+        anchor[1]+(first[1]-src[1])*.001,anchor[2]+(dx*sin(twist)+dz*cos(twist))*.001];
+    }else start=[-first[0]*.001,1.588+first[1]*.001,-first[2]*.001];
+    r.push([...start,first[3]*.001,first[3]*.00024]);
+    for(let i=1;i<=n;i++){
+      const u=(i-.5)/n,p=r[i-1],a=rows[i-1],b=rows[i];
+      const dx=(a[0]-b[0])*.001,dy=(b[1]-a[1])*.001,dz=(a[2]-b[2])*.001;
+      const sway=(upper?.113:lower?.169:.154)*wind(u+.2,phase)*u;
+      const curve=twist*(upper?u**1.7:1)+.052*sin(1.61*t-4.2*u+phase)*u;
+      const x=dx*cos(sway)-dy*sin(sway);
+      r.push([p[0]+x*cos(curve)-dz*sin(curve),p[1]+dx*sin(sway)+dy*cos(sway),
+        p[2]+dz*cos(curve)+x*sin(curve),b[3]*.001,b[3]*(upper?.00024:.00031)]);
+    }
+    fringe(r,tone[j],j===2?'#bf7969':inner,j===1||j===3||j===9?edge:null,90+j);
+    if(detail&&(j===0||j===1||j===4||j===6||j===8||j===11)){
+      const accent=r.map(([x,y,z,w],i)=>{
+        const u=i/n,p=sin(PI*u),a=phase-4.5*u+1.43*t;
+        return [x+(.38+.78*p)*w+.012*p*sin(a),y+w*.42+.011*p*cos(a),z-.38*w-.004*p,
+          .000047+.00054*p];
+      });
+      line(accent,j===1?'#d89c75':j===6?'#b17661':inner,6);
+    }
+  }
+  // Broken lines in the light. Each one has its own nib pressure
+  // and is carried by a root or by the parent curl as it turns.
+  if(detail){
+    const strokes=[
+      [[12.6,286.4,115,.1],[23.8,300.6,112,1.6],[22.3,324.2,102,1.55],[1.2,341.6,87,1.2],
+       [-38.8,337,90,.78],[-76.6,315.3,97,.7],[-103.6,289.6,109,.45],[-123.9,270.2,114,.03]],
+      [[-21,334.3,68,.1],[-52,323.3,84,.65],[-95.3,285.2,112,.85],[-147.8,266.1,92,.69],
+       [-189.9,240.6,84,.52],[-225.9,209.6,78,.37],[-236.4,178.7,73,.25],[-229.2,154.9,70,.06]],
+      [[-113.3,234,128,.1],[-161.7,196.7,125,1.13],[-212.9,185,97,.67],[-259.1,183,69,.4],
+       [-295.7,187.8,37,.45],[-338.9,188.6,5,.72],[-370,179.6,-18,.79],[-394.9,163.1,-41,.17]],
+      [[-122.6,181,115,.11],[-150.5,126.1,113,.55],[-207.7,102,72,.76],[-294.2,80.1,59,.67],
+       [-372.4,80.6,23,.51],[-439,89.9,-7,.73],[-509.2,78.7,-41,.63],[-567.5,47.4,-73,.06]],
+      [[-147.1,121.6,69,.07],[-201,87.8,53,.58],[-277,66.4,41,.85],[-371.9,60.8,21,1.03],
+       [-458.9,33.3,0,1],[-518.6,-5.7,-19,.71],[-530.3,-42.4,-24,.47],[-529.2,-61.7,-30,.05]],
+      [[-343.8,69.2,-32,.1],[-412.9,70.5,-43,.88],[-484.8,76.8,-55,.92],[-563.1,93.5,-70,1.03],
+       [-613.7,91.6,-87,.82],[-647.9,75.1,-90,.84],[-674.2,54.6,-105,.58],[-677.5,36.3,-108,.07]],
+      [[-267.5,26.6,-32,.08],[-310.6,-8.5,-17,.57],[-353.5,-10,-12,.76],[-422.5,14.5,-19,.75],
+       [-460.6,17.4,-28,.84],[-489.2,-6.7,-30,.58],[-505.1,-51.6,-50,.56],[-498.3,-79.9,-64,.46],
+       [-477.2,-92.3,-76,.08]],
+      [[-326.6,-25.8,-72,.1],[-380.5,-51.9,-64,.8],[-424.4,-95.6,-61,.73],[-496.7,-116.9,-88,.52],
+       [-551.3,-132.6,-103,.61],[-609.5,-165.5,-126,.5],[-649.7,-217.9,-137,.36],[-667.2,-265.9,-158,.06]],
+      [[-351.9,70.7,-28,.1],[-430.2,79,-55,1.1],[-530.3,96.5,-73,.81],[-590.6,94.3,-82,.77],
+       [-645.1,70.5,-91,1.09],[-680.2,35.3,-103,.83],[-694.5,6.4,-114,.08]],
+      [[-86.4,167.3,106,.27],[-111.2,117.7,127,.78],[-129.6,80.1,126,.66],[-131,24.1,176,.52],
+       [-118.8,-4.3,188,.62],[-107.3,-19.5,189,.59],[-107.2,-33.2,179,.46],[-116.2,-41,163,.35],
+       [-135.6,-44.5,151,.07]],
+      [[-104.5,146.9,97,.11],[-131.8,105.7,132,.61],[-176.1,76.2,106,.47],[-207.7,31.3,93,.51],
+       [-217.7,-10.3,72,.35],[-209.3,-29.2,59,.03]]
+    ];
+    const hooks=[null,null,null,null,null,[1,5],[2,4],[4,4],[1,5],null,null];
+    const tint=[inner,'#935e52','#da9871','#9e6555','#946252',inner,'#785052',
+      '#584050','#d28e6c','#69404a','#694653'];
+    for(let j=0;j<strokes.length;j++){
+      const rows=strokes[j],n=rows.length-1;
+      const [parent,k]=hooks[j]||[],start=falls[parent]?.[k];
+      const carry=velocity*(j===0?0:j===9?.41:j<3?.55:.89);
+      const guide=[];
+      for(let i=0;i<=n;i++){
+        const [x,y,z,width]=rows[i],u=i/n;
+        const node=strand([x,y,z,width]);
+        const a=i?rows[i-1]:start?loose[parent][k]:null;
+        if(a){
+          const p=i?guide[i-1]:start,lag=j===0?.009:j===1?.051:.127;
+          const dx=(a[0]-x)*.001,dy=(y-a[1])*.001,dz=(a[2]-z)*.001;
+          const tilt=lag*(.37+.63*u)*wind(.92*u,.347*j);
+          const side=dx*cos(tilt)-dy*sin(tilt);
+          const phi=carry*(start?1:min(1,u*1.51))+.36*tilt;
+          node[0]=p[0]+side*cos(phi)-dz*sin(phi);
+          node[1]=p[1]+dx*sin(tilt)+dy*cos(tilt);
+          node[2]=p[2]+side*sin(phi)+dz*cos(phi);
+        }
+        guide.push(node);
+      }
+      line(guide,tint[j],7);
+    }
+  }
   // A fixed ring count is used in each layer, including near the scalp.
   // This makes the animated geometry suitable for morph targets.
+  function dressCrown(r,u){
+    // Pin the swept side behind the ear, then turn it towards the nape.
+    // The back starts on the skull; the part lies above it.
+    const tucked=max(0,-u);
+    for(let i=0;i<=4;i++){
+      r[i][1]+=[.018,.017,.011,.005,0][i];
+      r[i][0]+=[.005,.005,.002,.009,.026][i]*tucked;
+      r[i][3]*=1-tucked*[0,0,.05,.11,.18][i];
+    }
+    r[5][0]+=.034*tucked;
+    r[6][0]+=.028*tucked;
+    r[7][0]+=.016*tucked;
+  }
   const lengths=[1.102,1.047,.958,.989,1.015,.987,1.053,1.112,1.09];
   for(let j=-4;j<=4;j++){
     const u=j/4,v=u*u,ang=u*1.491,end=lengths[j+4];
@@ -297,6 +469,7 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
       [.191*u+.008,end+.149,.314-.048*v,.036,.014],
       [.172*u+.017*cos(j*3.3),end+.074,.335-.026*v,.02,.008],
       [.182*u-.027*sin(j*3.17+.4),end,.348-.021*v,0,0]];
+    dressCrown(under,u);
     drape(under,u,.46*j,.65+.12*u);
     brush(under,1,j%2?shadow:low,inner,null,j+6,2);
   }
@@ -316,6 +489,7 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
       [.238*u-.035+offset,end+.127,.391-.026*v,.022,.009],
       [.234*u-.008+offset,end+.058,.4-.021*v,.01,.004],
       [.249*u+.019+offset,end,.392-.022*v,0,0]];
+    dressCrown(outer,u);
     drape(outer,u,j,.95+.38*v+.13*sin(j*1.28));
     brush(outer,1,colors[j+4],j%2?low:inner,light,j+12,detail?3:2);
     if(detail){
@@ -376,6 +550,14 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
         const a=(i-2)/5,reach=a*a*(3.-2.*a);
         locks[i][0]+=reach*cross*(.11*catchWind+.027*sin(seed-.91*t));
         locks[i][1]+=cross*(.18*catchWind*reach-.028*a*cos(.96*t-2.45*a+seed));
+      }
+      if(!near){
+        for(let i=1;i<locks.length;i++){
+          const a=min(1,(i-1)*.61);
+          locks[i][0]+=.013+.056*a;
+          locks[i][3]*=.7;
+          locks[i][4]*=.71;
+        }
       }
       const length=near?.517+.214*k:.416+.262*k;
       settle(locks,2,[.19,.223,.221,.197,.169].map(w=>w*length),.102);

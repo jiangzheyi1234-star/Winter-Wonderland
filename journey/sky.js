@@ -103,6 +103,7 @@
     }
     sp=sin(cam.pitch);cp=cos(cam.pitch);yaw=cam.yaw;focus=f;
     const center=(yaw%tau)*scale,step=w/W/f;
+    const ridges=1+.19*(cam.macro||0);
     for(let j=0;j<H;++j){
       const dy=(.5*H-j-.5)*h/H/f;
       const vertical=sp+dy*cp,forward=cp-dy*sp;
@@ -113,7 +114,7 @@
         const x=(W*.5-i-.5)*step;
         let az=x<=z?azimuth[(8192*x/z)|0]:N*.25-azimuth[(8192*z/x)|0];
         if(forward<0)az=N*.5-az;
-        const q=height[min(16384,vertical*norm[j*stride+i])|0],row=floor(q);
+        const q=height[min(16384,vertical*ridges*norm[j*stride+i])|0],row=floor(q);
         const fy=((q-row)*256)|0;
         pixels[k+i]=sample(row*N,center-az,fy);
         pixels[k+W-1-i]=sample(row*N,center+az,fy);
@@ -124,8 +125,8 @@
     // edge of the painted clouds and let it fade down to the tree line.
     if(cam.macro>0){
       const mist=ctx.createLinearGradient(0,0,0,buffer.height*.46);
-      mist.addColorStop(0,'#859fd7');mist.addColorStop(.52,'#a7b6e0a6');mist.addColorStop(1,'#b2bfea00');
-      ctx.save();ctx.globalAlpha=.58*cam.macro;ctx.fillStyle=mist;
+      mist.addColorStop(0,'#859fd7');mist.addColorStop(.48,'#b0bde995');mist.addColorStop(1,'#b2bfea00');
+      ctx.save();ctx.globalAlpha=.79*cam.macro;ctx.fillStyle=mist;
       ctx.fillRect(0,0,buffer.width,buffer.height);ctx.restore();
     }
     const out=canvas.getContext('2d');

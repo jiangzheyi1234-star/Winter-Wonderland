@@ -240,6 +240,12 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         vec3 eyeInk=mix(skin,vec3(dot(skin,vec3(.24,.52,.24))),.128);
         c=mix(skin*tint+vec3(.089,.064,.034)*flank,eyeInk*vec3(.875,.89,.917),min(1.,painted));
         c+=.005;
+        // UV-gated contour on the tapered cheek and the curved pinna.
+        // Do not outline the painted sclera, eyelashes or lip geometry.
+        float jawInk=smoothstep(.76,.96,edge)*smoothstep(.32,.53,color.y);
+        float earInk=smoothstep(.58,.94,edge)*(1.-smoothstep(.104,.137,color.x));
+        float rimInk=max(jawInk,earInk*.79)*(1.-min(1.,painted));
+        c=mix(c,vec3(.255,.161,.19),.83*rimInk);
       }else if(m==15){
         c=mountains(c,n,d,nl);
       }else if(m==11){
@@ -289,6 +295,20 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
           float amber=smoothstep(.052,.144,height)*smoothstep(.086,.14,length(a-v*dot(a,v)));
           c+=dark*vec3(.066,.034,.017)*amber*(.28+.72*enameled);
           c+=dark*vec3(.013,.013,.011)*sunset*root*high;
+          // Diffuse sky and warm transmission through the outer layers.
+          // Keep very dark ink cooler than the face of a wisp.
+          float dye=smoothstep(.123,.263,c.r)*(1.-smoothstep(.37,.6,c.r));
+          c+=dye*vec3(.032,.029,-.006);
+          c+=dye*skyFill*vec3(.4,.09,-.24);
+          // Break the broad, flat planes of the wool with fibres under
+          // the dye. Use coordinates local to the moving figure.
+          float wool=max(smoothstep(.109,.195,color.r-color.g)*(1.-smoothstep(.31,.46,color.g)),
+                         smoothstep(.628,.728,color.g));
+          if(wool>.03&&height<-.054&&d<3.){
+            vec2 card=vec2(.87*a.x+.55*a.z,a.y-.23*a.z)*vec2(791.,892.);
+            float lint=noiseAt(card)*.43+noiseAt(card.yx*1.84)*.36+noiseAt(card*.297)*.21;
+            c+=vec3(.054,.046,.044)*(lint-.5)*min(1.,wool)*(1.-smoothstep(1.6,3.,d));
+          }
         }
         if(!actors&&abs(pos.x)<37.&&pos.z< -44.){
           float high=smoothstep(6.,21.,pos.y+.18*pos.x);
@@ -517,6 +537,8 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     uniform sampler2D scene;
     uniform sampler2D depth;
     uniform sampler2D glow;
+    uniform sampler2D land;
+    uniform sampler2D landDepth;
     in vec2 uv;
     uniform highp sampler2DShadow silhouettes;
     uniform mat3 orientation;
@@ -567,6 +589,14 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         result+=vec3(.996,.658,.371)*glitter*(1.-result*.735);
         result*=vec3(.949,.955,.995);
         result+=vec3(.041,.037,.029)*spark;
+        // Broken peach reflections stretch across the brushed ice.
+        float facing=dot(normalize(ray.xz),vec2(.504,-.864));
+        float drift=dot(pos.xz,vec2(.53,-.848));
+        float flecks=.5+.25*sin(10.1*drift+1.32*ripple)+.15*sin(22.6*drift-.52*pos.x+1.46*ripple)
+          +.1*sin(57.*drift+1.13*pos.x);
+        float glint=smoothstep(.66,.948,flecks)*smoothstep(.838,.993,facing);
+        result=mix(result,vec3(.58,.624,.789),macro*.21);
+        result+=macro*vec3(.189,.115,.063)*glint*(1.-.54*result);
       }
       return result;
     }
@@ -699,22 +729,22 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       vec4 aa=mix(along,(u+v+a+b)*.25,.245);
       c=mix(c,aa,.63*smoothstep(.085,.38,span));
       float d=z(uv);
-      // A depth-weighted iris filter lets bright windows bloom behind
-      // the portrait without borrowing colour from its silhouette.
+      // Only the landscape is filtered into a mip chain. Sampling its
+      // original layer through the gaps in the curls keeps fine strands
+      // from bleeding into the mountains, even against a bright snowbank.
       if(macro>.01&&d>1.72){
-        float coc=macro*smoothstep(1.72,5.,d);
-        vec4 outOfFocus=c*1.2;
-        float weight=1.2;
-        vec2 aperture=vec2(.113,.225);
-        for(int j=0;j<17;++j){
-          vec2 pin=uv+aperture*sqrt(float(j)+.75)*coc*vec2(pixel.x/pixel.y,1.)*.0084;
-          vec4 sampleColor=texture(scene,pin);
-          float gain=smoothstep(1.51,2.8,z(pin))*(.86+1.72*pow(max(0.,luma(sampleColor)),4.));
-          outOfFocus+=sampleColor*gain;
-          weight+=gain;
-          aperture=mat2(-.73737,.67549,-.67549,-.73737)*aperture;
+        float coc=macro*smoothstep(1.72,6.8,d);
+        float back=texture(landDepth,uv).r;
+        float onSet=1.-step(.000001,abs(back-texture(depth,uv).r));
+        float radius=coc*.00255;
+        float level=max(.0,log2(max(.9,1.84*radius/pixel.y)));
+        vec2 aperture=vec2(.9749,.2225)*radius;
+        vec4 wash=textureLod(land,uv,level)*1.62;
+        for(int j=0;j<7;++j){
+          wash+=textureLod(land,uv+aperture*vec2(pixel.x/pixel.y,1.),level);
+          aperture=mat2(.62349,.78183,-.78183,.62349)*aperture;
         }
-        c=mix(c,outOfFocus/weight,min(1.,coc*2.));
+        c=mix(c,wash/8.62,onSet*min(1.,coc*2.));
       }
       // The lens is focused at the traveler's head. A second, narrow
       // ring of taps softens fine subpixel filigree far behind the figure.
@@ -747,6 +777,16 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         // The close shot has its own painted shadow under the jaw. Keep
         // the large outdoor occlusion kernel off these small contours.
         float portrait=macro*smoothstep(1.32,1.55,rel.y)*(1.-smoothstep(.35,.66,length(rel.xz)));
+        if(portrait>.1&&c.r>.51&&c.r-c.b>.066){
+          // A short contact shadow follows the actual moving fringe.
+          // Reject distant water, the cheek's own slope and high collars.
+          vec2 k=.5/(slope.xy*d);
+          vec4 occ=d-vec4(z(uv+k*vec2(-.003,.004)),z(uv+k*vec2(-.006,.008)),
+                          z(uv+k*vec2(.002,.006)),z(uv+k*vec2(-.004,.013)));
+          vec4 hit=smoothstep(vec4(.014),vec4(.032),occ)*(1.-smoothstep(vec4(.072),vec4(.121),occ));
+          float mask=dot(hit,vec4(.36,.26,.19,.19))*smoothstep(1.596,1.683,rel.y);
+          c.rgb*=1.-vec3(.124,.165,.133)*mask*portrait;
+        }
         ao*=1.-.83*portrait;
         shadow*=1.-.78*portrait;
         c.rgb*=1.-vec3(.326,.232,.111)*shadow;
@@ -762,7 +802,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
           float line=.34*smoothstep(gap*.48,gap,edge)+.66*smoothstep(gap,gap*2.8,edge);
           float stroke=line*(1.-smoothstep(2.,8.,dot(rel.xz,rel.xz)))*smoothstep(.05,.33,rel.y);
           vec3 ink=vec3(.112,.086,.118)+.178*c.rgb;
-          c.rgb=mix(c.rgb,ink,(.454+.212*macro)*stroke);
+          c.rgb=mix(c.rgb,ink,(.454+.281*macro)*stroke);
         }
       }
       if(lens.x>0.&&lens.z>.01&&abs(eye.x)<15.){
@@ -793,15 +833,15 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     }`);
   const targets=[];
   let lastCam,lastSample=-1,scenery,frame,light,reflection;
-  function makeTarget(width,height,withDepth){
+  function makeTarget(width,height,withDepth,pyramid=false){
     const target=gl.TEXTURE_2D;
     const fbo=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);
     function attach(depth){
       const tex=gl.createTexture();
       gl.bindTexture(target,tex);
-      const levels=withDepth?1:1+Math.floor(Math.log2(Math.max(width,height)));
+      const levels=depth||(withDepth&&!pyramid)?1:1+Math.floor(Math.log2(Math.max(width,height)));
       gl.texStorage2D(target,levels,depth?gl.DEPTH_COMPONENT24:gl.RGBA8,width,height);
-      gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,depth?gl.NEAREST:withDepth?gl.LINEAR:gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,depth?gl.NEAREST:levels===1?gl.LINEAR:gl.LINEAR_MIPMAP_LINEAR);
       gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,depth?gl.NEAREST:gl.LINEAR);
       gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
       gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
@@ -821,7 +861,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     }
     gl.activeTexture(gl.TEXTURE2);
     reflection=makeTarget(Math.max(1,w>>1),Math.max(1,h>>1),true);
-    scenery=makeTarget(w,h,true);frame=makeTarget(w,h,true);
+    scenery=makeTarget(w,h,true,true);frame=makeTarget(w,h,true);
     light=makeTarget(Math.max(1,w>>2),Math.max(1,h>>2),false);
     lastCam=null;
   }
@@ -859,6 +899,14 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     gl.uniform1i(gl.getUniformLocation(grade,'glow'),4);
     gl.uniform1i(gl.getUniformLocation(grade,'silhouettes'),5);
     const cam=activeCam,p=cam.focus;
+    gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_2D,scenery.color);
+    if(cam.macro>.01&&!scenery.filtered){
+      gl.generateMipmap(gl.TEXTURE_2D);
+      scenery.filtered=true;
+    }
+    gl.uniform1i(gl.getUniformLocation(grade,'land'),9);
+    gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_2D,scenery.depth);
+    gl.uniform1i(gl.getUniformLocation(grade,'landDepth'),10);
     gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,reflection.color);
     gl.uniform1i(gl.getUniformLocation(grade,'reflection'),7);
     gl.uniform3f(gl.getUniformLocation(grade,'eye'),cam.x,cam.y,cam.z);
@@ -912,7 +960,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         for(const chunk of chunks)if(chunk.fir)submit(chunk);
         gl.uniform4f(firSight,0,0,0,0);
       }
-      lastCam=cam;lastSample=cam.time;
+      lastCam=cam;lastSample=cam.time;scenery.filtered=false;
     }
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER,scenery.fbo);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,frame.fbo);

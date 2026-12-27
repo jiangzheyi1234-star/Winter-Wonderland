@@ -68,7 +68,58 @@ def sculpt(v):
     lobe=(1-smoothstep(76,95,Y[ear]))
     X[ear]*=1-.105*lobe*root
     Y[ear]+=lobe*(9.8*root-3.5)
+    # Leave a narrow, taller rim alongside the temple. The lobe tucks
+    # into the cheek while the upper helix stands free of the hairline.
+    side=np.sign(X[ear])
+    rim=(1.-root)*np.exp(-((Y[ear]-124.)/12.)**2)
+    X[ear]+=4.95+side*(3.5*rim-.25)
+    Y[ear]=102.4+1.19*(Y[ear]-105.)-1.32*side
+    Z[ear]-=2.45*rim
+    # Curl the exposed ear back across the top and roll the lobe in.
+    curl=.27*(109.-Y[ear])*smoothstep(67,89,Y[ear])
+    X[ear]+=(1.-root)*np.where(side<0,curl,-2.45)
+    Y[ear]-=np.where(side<0,1.6*smoothstep(120,135,Y[ear]),0.)
     return np.stack((X,Y,Z),axis=-1)
+
+def jaw_and_tilt(v):
+    """Fit the cheek and chin together in the rest and expressive shapes."""
+    x,y,z=np.moveaxis(v,-1,0)
+    # Widen the mandibular angle but keep the bridge and lips delicate.
+    # A small offset at the corner of the mouth follows the raised cheek.
+    front=smoothstep(-17,-65,z)
+    weight=front*(1.-smoothstep(91,106,y))
+    jaw=.104*np.exp(-((y-35)/29)**2)*smoothstep(17,38,abs(x))
+    jaw+=.058*np.exp(-((y-9)/18)**2)*smoothstep(6,21,abs(x))
+    plane=(1.-smoothstep(52,101,y))*weight
+    muzzle=(3.8+2.72*np.exp(-((y-49)/24)**2))*(1.-.8*smoothstep(28,67,abs(x)))
+    cheek=2.93*np.exp(-((y-72)/25)**2)*smoothstep(38,76,abs(x))
+    X=x*(1.+jaw*weight)-muzzle*plane+cheek*weight
+    X-=2.18*np.exp(-((x+29)/22)**2)*(1.-smoothstep(11,48,y))*weight
+    Y=y-.44*plane-1.79*smoothstep(9,28,abs(x))*(1.-smoothstep(14,38,y))*weight
+    # Blend the two slopes into a short round chin, with the lowest
+    # point just off centre. Keep the underside continuous in profile.
+    Y-=(.24+1.64*np.exp(-((x+11.)/12.)**2))*(1.-smoothstep(2,19,y))*weight
+    # Relax the outer corners with an affine transform across the whole
+    # socket, including the tiny loops immediately beside the tear duct.
+    side=np.sign(x)
+    eyes=front*smoothstep(2,22,abs(x))*(1.-smoothstep(80,98,abs(x)))
+    eyes*=1.-smoothstep(22,38,abs(y-126))
+    X+=side*(1.35+.009*(abs(x)-25.6))*eyes
+    Y+=(2.33-.081*(abs(x)-25.6)+.025*(1.+side)*(y-117))*eyes
+    Y+=(1.+side)*(.69+.016*(abs(x)-51.))*eyes
+    lips=weight*(1.-smoothstep(22,37,abs(y-49)))*(1.-smoothstep(22,49,abs(x)))
+    X+=x*.059*lips
+    Y-=.4*lips
+    # A slight cant around the bridge carries both ears, lids and mouth.
+    # Ease back into the skull cap so its attachment remains unchanged.
+    tilt=.046*(1-smoothstep(163,243,Y))
+    c,s=np.cos(tilt),np.sin(tilt)
+    # Round the transition from the underside of the chin to the neck.
+    hinge=(1.-smoothstep(28,59,abs(x)))*(1.-smoothstep(22,48,y))*smoothstep(-80,-55,z)
+    Y+=1.82*hinge
+    Y-=4.4*smoothstep(2,22,abs(x))*(1.-smoothstep(48,72,abs(x)))*smoothstep(-65,-47,z)*(1.-smoothstep(50,78,y))
+    Z=z+(1.3+3.2*smoothstep(-58,-47,z))*hinge
+    return np.stack((X*c+(Y-126)*s,126+(Y-126)*c-X*s,Z),axis=-1)
 
 # Identify the inner corner, then order the half rims from tear duct to canthus.
 UP=[1659,1669,1670,1672,1675,1678,1681,1684,1687,1690,1693,1696,1702]
@@ -127,6 +178,18 @@ def subdivide(data,tri,protected):
     border=set()
     for (a,b),e in edges.items():
         if len(e)==1:border.update((a,b))
+    # The two sides of the ear share positions but not IDs. Walk the
+    # joined boundary in position space so a rounded helix has no slit.
+    canonical={}
+    ids={i:canonical.setdefault(tuple(data[i,0].round(3)),i) for i in sorted(border)}
+    path=defaultdict(set)
+    for (a,b),e in edges.items():
+        if len(e)==1 and a not in protected and b not in protected:
+            path[ids[a]].add(ids[b]);path[ids[b]].add(ids[a])
+    for i,j in ids.items():
+        if len(path[j])==2:
+            a,b=path[j]
+            refined[i]=.76*data[i]+.12*(data[a]+data[b])
     for i,ns in adj.items():
         if i in border or i in protected:continue
         beta=.245 if len(ns)>3 else .19
@@ -137,6 +200,13 @@ def subdivide(data,tri,protected):
         m=(data[i]+data[j])*.5
         if len(ns)==2 and i not in protected and j not in protected:
             m=.75*m+.125*(data[ns[0]]+data[ns[1]])
+        if len(ns)==1 and i not in protected and j not in protected:
+            a,b=ids[i],ids[j]
+            m=(refined[i]+refined[j])*.5
+            if len(path[a])==len(path[b])==2:
+                before,=path[a]-{b}
+                after,=path[b]-{a}
+                m=1.125*m-.0625*(refined[before]+refined[after])
         ix[edge]=len(refined)+len(extra)
         extra.append(m)
     out=[]
@@ -172,7 +242,7 @@ def reduce_lid_folds(faces, low, high, names):
         ref=np.cross(b-a,c-a)
         size=np.linalg.norm(ref,axis=1)
         ref/=size[:,None]
-        target=.18*size
+        target=.225*size
         index=np.arange(len(tri))
         # The smile relaxes as the eyelids close, as in face.js.
         start=rest[tri][None]+(1-t)*faces[tri,1+names.index('EYE_Fun')]*.8
@@ -223,6 +293,16 @@ def pack():
     lip=set(LIP_UP+LIP_DOWN)
     liprim={i:[p[i,0]*1.06,49.3+(p[i,1]-49.65)*1.05,-128.4+.014*p[i,0]**2] for i in lip}
     p+=spread(p,liprim,adj,.86)
+    # Recede the philtrum and blend the upper plane into the vermilion.
+    # This is part of the rest shape, so vowels preserve their depth.
+    x,y,z=p.T
+    profile=np.interp(y,[30,40,46,49,54,61,68,74,82],
+                         [122,125,126.5,126,126.5,126,127,130,138])
+    z+=.83*np.maximum(0.,-z-profile)*smoothstep(30,42,y)*(1.-smoothstep(74,84,y))
+    # Around a turned head the visible lip crosses the muzzle before
+    # meeting the cheek. Preserve a curved, legible fold in profile.
+    mouth=smoothstep(-84,-113,z)*np.exp(-((y-49)/17.)**2-(x/51.)**4)
+    z+=mouth*(6.1*smoothstep(1,28,abs(x))-2.65*np.exp(-(x/11.)**2))
     stages=[p];keynames=[]
     for k in [12,14,15,16,18,19,20,21,22,28,29,30,31,32,33,37,38,39,40,41]:
         q=shapes[k]*[1.02,.96,1.]
@@ -242,9 +322,21 @@ def pack():
         stages.append(q)
         keynames.append(names[k].replace("Eye_","EYE_"))
     uvdata=np.stack(stages,axis=1)[used]
+    # Form the complete poses before fitting. Applying a warp only to
+    # the neutral mesh would leave the two eyelids apart on a blink.
+    uvdata[:,1:]+=uvdata[:,:1]
+    uvdata=jaw_and_tilt(uvdata)
+    uvdata[:,1:]-=uvdata[:,:1]
     mapping=lambda row:[int(ids[i]) for i in row]
     eyes=[[mapping(UP),mapping(DOWN)],[mapping([inverse[i] for i in UP]),mapping([inverse[i] for i in DOWN])]]
     low=ids[tri]
+    boundary=defaultdict(int)
+    for a,b,c in low:
+        for i,j in ((a,b),(b,c),(c,a)):
+            boundary[min(i,j),max(i,j)]+=1
+    border={int(i) for edge,n in boundary.items() if n==1 for i in edge}
+    jaw=sorted((i for i in border if used[i]<1812 and uvdata[i,0,1]<70 and uvdata[i,0,2]>-80),
+               key=lambda i:uvdata[i,0,0])
     hi,high=subdivide(uvdata,low,{int(ids[i]) for i in lip|set(rims)})
     reduce_lid_folds(hi,low,high,keynames)
     def encode(v,dt):
@@ -260,7 +352,7 @@ def pack():
         assert abs(d).max()<32767 and len(hi)<32767
         delta[key]=encode(np.column_stack((selected,d[selected])),"<i2")
     data=dict(points=absolute(hi[:,0]),low=len(uvdata),detail=encode(high,"<u2"),tri=encode(low,"<u2"),
-              curves=delta,eyes=eyes,mouth=[mapping(LIP_UP),mapping(LIP_DOWN)])
+              curves=delta,eyes=eyes,mouth=[mapping(LIP_UP),mapping(LIP_DOWN)],jaw=jaw)
     js=("// Sculpted from pixiv's CC0 VRoid Studio beta Base_Female. See THIRD_PARTY_NOTICES.md.\n"
         "// Generated by studio/rig/sculpt.py. Local millimetres, +Y up, -Z forward.\n"
         "window.snowFaceData="+json.dumps(data,separators=(",",":"))+";\n")
