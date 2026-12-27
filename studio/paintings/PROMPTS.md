@@ -1,6 +1,6 @@
 # 雪晴 · 远景绘制记录
 
-三张原创远景由内置图像生成工具生成。游戏用 `journey/sky.js` 将它们按方位投影，覆盖谷底三维地形以外的视野。文件依次为 north.png、east.png 和 west.png。运行 `python studio/pack_sky.py` 将原图封装为 `journey/horizon.js`，供离线版和网页版共用。未使用外部影视素材。
+三张原创远景由内置图像生成工具生成。游戏用 `journey/sky.js` 将它们按方位投影，覆盖谷底三维地形以外的视野。文件依次为 north.png、east.png 和 west.png。运行 `python studio/pack_sky.py` 将原图封装为 `journey/horizon.js`，供离线版和 Blender 使用。运行 `python studio/pack_sky.py --web` 将同尺寸 WebP 写入 `studio/paintings/web/`。Pages 构建会复制这些文件并预加载。未使用外部影视素材。
 
 ## north.png
 

@@ -55,6 +55,8 @@ python -m http.server 8000 --bind 127.0.0.1 --directory dist
 
 前三个命令分别导出探索视角、当前地点近景和白桦湾浅笑近景的单文件。第四个命令生成 `dist/`，包含带内容版本号的资源和旧书签的跳转页面。最后一个命令启动本地预览，可打开 [探索视角](http://127.0.0.1:8000/)、[人物近景](http://127.0.0.1:8000/?view=portrait) 或 [湖岸浅笑](http://127.0.0.1:8000/?view=portrait&scene=lake)。本地构建不会发布到网络。仓库内保留了原有 GitHub Pages 工作流。
 
+Pages 版用三张保留原分辨率的 WebP 预加载雪山远景。每张图独立缓存，单张中断时仅重试该图一次。离线单文件和 Blender 继续使用原始 PNG。修改远景后，先运行 `python studio/pack_sky.py`，再用支持 libwebp 的 FFmpeg 执行 `python studio/pack_sky.py --web`。仓库已有打包好的文件，常规构建不依赖 FFmpeg。
+
 ## 回归检查
 
 Node.js 22 或以上可运行下列检查。表情和头发测试检查视线、眨眼、发束长度、弯曲角度与风中运动。场景测试覆盖地形和互动，步态测试覆盖受力脚、急转、刹停、斜坡和跳跃，服装测试检查袖子与披肩、巾尾与发束的相交以及围巾和领口的连接，冰阶测试包含中途多次停走。
@@ -77,6 +79,7 @@ npm install --no-save --no-package-lock playwright@1.58.2
 $env:WINTER_BASE_URL = 'http://127.0.0.1:8000/'
 $env:WINTER_CHROME = '1'
 node test/portrait.cjs
+node test/sky.cjs
 node verify-winter-scene.cjs
 ```
 

@@ -14,10 +14,24 @@
   // Three paintings meet on the dome of the sky. A few degrees of
   // overlap hide the joins. The terrain and all trees within the valley
   // are still 3D, so they travel in front of the peaks as the viewer moves.
-  window.alpineReady=Promise.all((window.sunrisePlates||[]).map(url=>{
-    const image=new Image();image.src=url;
-    return image.decode().then(()=>image);
-  })).then(plates=>{
+  async function loadPlate(url){
+    async function read(src){
+      const image=new Image();
+      image.src=src;
+      await image.decode();
+      return image;
+    }
+    try{return await read(url);}
+    catch(error){
+      // If a connection closes halfway through a download, keep the two
+      // decoded neighbours and retry only this plate. Offline never fetches.
+      if(!/^https?:/.test(url))throw error;
+      const second=new URL(url);
+      second.searchParams.set('retry','1');
+      return read(second.href);
+    }
+  }
+  window.alpineReady=Promise.all((window.sunrisePlates||[]).map(loadPlate)).then(plates=>{
     if(plates.length!==3)throw Error('Expected three mountain plates');
     const cv=document.createElement('canvas');
     const W=cv.width=N,H=cv.height=rows+2;
