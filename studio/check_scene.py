@@ -110,7 +110,9 @@ def verify_face_mesh():
     assert (laugh[:2]<.05*glance[:2]).all() and (open_eyes[:2]>.42*glance[:2]).all()
     assert laugh[2]>glance[2]*2
     print('Verified both eyelids and mouth opening on the keyed 3D mesh.')
-verify_face_mesh()
+    return [np.unique(idx.reshape((-1,3))[mask]) for mask in masks[:2]]
+eyes=verify_face_mesh()
+focus_errors=[]
 span=tile-2*gutter-1
 scale=nodes.nodes['Portrait Size'].inputs[1].default_value
 assert max(abs(scale[i]-span/im.size[i]) for i in (0,1))<1.e-6
@@ -125,6 +127,23 @@ for f in range(1,265):
     assert abs(shift[0]*im.size[0]-(col*tile+gutter+.5))<.001,f
     assert abs((1.-shift[1])*im.size[1]-((row+1)*tile-gutter-.5))<.001,f
     if f==1:origin=hero.location.copy()
+    if 55<=f<=97:
+        # Project both corneas from the interpolated mesh into camera space.
+        # Depth of field is measured along -Z, not distance to the origin.
+        head=actor.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        points_now=np.empty(3*len(head.data.vertices),dtype='f4')
+        head.data.vertices.foreach_get('co',points_now)
+        centers=np.stack([points_now.reshape((-1,3))[eye].mean(axis=0) for eye in eyes])
+        axis=np.array(cam.matrix_world.inverted() @ head.matrix_world)[2]
+        depth=-(centers @ axis[:3]+axis[3])
+        error=np.abs(depth-cam.data.dof.focus_distance)
+        assert error.max()<.018 and abs(depth.mean()-cam.data.dof.focus_distance)<.009,(f,depth)
+        focus_errors.append(float(error.max()))
+    if f==97:
+        still=next(o for o in sc.objects if o.type=='CAMERA' and o.name.startswith('04 '))
+        assert (cam.location-still.location).length<1.e-5
+        assert abs(cam.data.lens-still.data.lens)<1.e-4
+        assert abs(cam.data.dof.focus_distance-still.data.dof.focus_distance)<1.e-5
     d=hero.location-fox.location
     assert d.length>.8 and d.length<2.35
     if previous:
@@ -142,6 +161,8 @@ for f in range(1,265):
             assert max(sample.dimensions)<3.1,(f,ob.name,sample.dimensions)
             weight=sum(k.value for k in ob.data.shape_keys.key_blocks[1:])
             assert -.001<=weight<=1.001
+assert len(focus_errors)==43
+print('Maximum focus error over both eyes: %.1f mm' % (1000*max(focus_errors)))
 assert 4.4<speed<4.65
 assert 13<(hero.location-origin).length<15
 print('Verified 264 frames,',len(sc.objects),'objects,',sc['Game triangles'],'imported triangles, peak speed',speed)

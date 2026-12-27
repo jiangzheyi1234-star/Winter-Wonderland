@@ -43,27 +43,11 @@ console.log('Environment',count,'triangles');
 // First shot on fours, portrait and tracking on twos with additional
 // keys during fast blinks. The solver runs five ticks per film frame.
 const poses=[],g=artist(),fox=artist();
-// The coat, cape, scarf and flyaways share palette entries. Identify the
-// cape by the traveller's own stitch colours instead of material numbers
-// or fixed vertex counts. The face chart separates the scarf from the hair.
-function layers(hero,time){
- const {sleeve,cape}=require('../journey/traveler.js');
- const sample=artist(),cloth=sample.mat('fabric');
- const arms=[-1,1].map(s=>sleeve(cloth,s,0,0,time,false,0,0));
- sample.reset();
- cape(cloth,time,0,0,0,false,true,arms);
- const {data}=sample.build(),end=hero.data.length/18;
- const face=[];
- for(let t=0;t<end;t++)if(hero.surface[t*12+3]===16)face.push(t);
- if(!face.length||face.at(-1)-face[0]+1!==face.length)throw Error('Expected one continuous face chart');
- search:for(let start=18;start+data.length<face[0]*18;start+=18){
-   for(let j=3;j<data.length;j+=6)for(let k=0;k<3;k++)
-     if(hero.data[start+j+k]!==data[j+k])continue search;
-   return {coat:0,cape:start/18,scarf:(start+data.length)/18,face:face[0],hair:face.at(-1)+1,end};
- }
- throw Error('Cannot locate the embroidered cape in the traveller mesh');
-}
-let tick=0;
+// Capture each boundary as the model emits it. The scarf includes the
+// collar and the loose tail, which share a single shape-key animation.
+const sections={};
+g.onSection((name,start)=>{if(name!=='tail')sections[name]=start;});
+let tick=0,layout;
 function take(frame){
  while(tick<Math.round((frame-1)*hz/fps)){
    const at=tick*fps/hz+1;
@@ -80,8 +64,13 @@ function take(frame){
     {lean:p.lean,bank:p.bank,land:p.land,steps:p.steps,grounded:p.grounded,detail:true,acting,camera});
  drawSpirit(fox.local(b.x,b.y+.024,b.z,b.angle,.69),0,time,b.move,true,b);
  const hero=g.build();
- if(!i)fs.writeFileSync(path.join(out,'frame.json'),
-   JSON.stringify({...src,sections:layers(hero,time),crown:camera.crown}));
+ sections.end=hero.data.length/18;
+ if(!i){
+   layout=JSON.stringify(sections);
+   const cuts=Object.values(sections);
+   if(cuts.length!==6||cuts.some((n,j)=>!Number.isInteger(n)||j>0&&n<=cuts[j-1]))throw Error('Missing traveller section');
+   fs.writeFileSync(path.join(out,'frame.json'),JSON.stringify({...src,sections,crown:camera.crown}));
+ }else if(JSON.stringify(sections)!==layout)throw Error('Traveller sections changed at frame '+frame);
  write('hero'+i,hero);write('fox'+i,fox.build());
  poses.push({frame,hero:[p.x,p.y,p.z],fox:[b.x,b.y,b.z],speed:p.speed});
 }

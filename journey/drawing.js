@@ -3,7 +3,7 @@
   'use strict';
   const {sin,cos,PI,abs,hypot,min,max}=Math, raw=new Map();
   const color=c=>{
-    if(raw.has(c))return raw.get(c);
+    const cached=raw.get(c);if(cached)return cached;
     const rgb=parseInt(c.slice(1),16), v=[rgb>>16,(rgb>>8)&255,rgb&255,c[0]==='!'];
     raw.set(c,v);return v;
   };
@@ -26,7 +26,14 @@
     bins.fill(0);
     for(let i=0,j=0,k=0;i<n;i++,j+=6,k+=4){
       const kind=s[k+3];
-      if(kind>=13&&kind!==16||kind===11){owners[i]=0xffffffff;continue;}
+      // emit() assigns a single material to all three corners. Record
+      // the end of a flat run as a complemented index for the second pass.
+      if(kind>=13&&kind!==16||kind===11){
+        const start=i;
+        do{i+=3;j+=18;k+=12;}while(i<n&&s[k+3]===kind);
+        owners[start]=~i;
+        i--;j-=6;k-=4;continue;
+      }
       const x=d[j],y=d[j+1],z=d[j+2],nx=s[k],ny=s[k+1],nz=s[k+2];
       const h=(Math.imul(x*5000+16777216.5,73856093)^Math.imul(y*5000+16777216.5,19349663)^
         Math.imul(z*5000+16777216.5,83492791))&65535;
@@ -50,7 +57,7 @@
       owners[i]=r;
     }
     for(let i=0;i<n;i++){
-      if(owners[i]===0xffffffff)continue;
+      if((owners[i]|0)<0){i=~owners[i]-1;continue;}
       const r=owners[i];
       if(r===i){
         packedSurface[i]=packed(sums[i*3],sums[i*3+1],sums[i*3+2],s[i*4+3]);
@@ -251,6 +258,9 @@
     }
     const g=new Mesh(sink);
     g.lights=lights;
+    // Let offline exporters collect named triangle ranges from this stream.
+    // Normal rendering allocates no section records.
+    if(live)g.onSection=visit=>{sink.section=name=>visit(name,live.count/18);};
     g.reset=()=>{live.count=0;lights.length=0;};
     g.build=()=>staticMesh?[...chunks.values()].map(p=>({
       x:(p.minX+p.maxX)/2,y:(p.minY+p.maxY)/2,z:(p.minZ+p.maxZ)/2,

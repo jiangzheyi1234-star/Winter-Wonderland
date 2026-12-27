@@ -8,18 +8,27 @@ from pathlib import Path
 import json, os
 import bpy
 from mathutils import Vector
+from bpy_extras.object_utils import world_to_camera_view
 import numpy as np
 
 job=Path(__file__).resolve().parents[1]/'build'/'avatar'
 take=json.loads((job/'take.json').read_text(encoding='utf-8'))
 poses,winds,cut=take['poses'],take['winds'],take['sections']
+lake=take['lake']
+orbit=np.pi+lake['orbit']
+d=lake['distance']
+eye=np.array([-np.sin(orbit)*d*np.cos(lake['tilt']),
+    lake['pivot']+d*np.sin(lake['tilt'])-lake['lift'],np.cos(orbit)*d*np.cos(lake['tilt'])])
+yaw=orbit+lake['pan']
+aim=eye+np.array([np.sin(yaw)*np.cos(lake['pitch']),np.sin(lake['pitch']),
+                  -np.cos(yaw)*np.cos(lake['pitch'])])
 assert len({p['pose']['portrait'] for p in poses})==1,'Facial poses must share one shoulder angle'
 assert len({p['pose']['breath'] for p in poses})==1,'Facial poses must share one breathing phase'
 file=job/'Traveler.blend'
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.preferences.filepaths.save_version=0
 sc=bpy.context.scene
-sc.name='雪晴  |  旅人'
+sc.name='湖风  |  旅人'
 sc.render.engine='CYCLES'
 sc.cycles.samples=24
 sc.cycles.max_bounces=1
@@ -107,6 +116,13 @@ for wind in winds:
     a[hair]=rigid(a,section('face'))(a[hair])
     a[scarf]=rigid(a,slice(scarf.start,scarf.start+960))(a[scarf])
 
+# Both tips blow towards the left of the image and float up together.
+for part_name in ('hair','scarf'):
+    high=samples['gust'][section(part_name)]
+    low=samples['lull'][section(part_name)]
+    assert high[:,0].max()>low[:,0].max()>0.,part_name+' wind direction'
+    assert high[:,1].min()>low[:,1].min(),part_name+' wind lift'
+
 # Reference key, rim and sky fill from the game shader, in its sRGB
 # working space. Store the wash as editable paint on corners. This
 # preserves dark linework when changing camera or opening on a laptop.
@@ -117,6 +133,36 @@ def smooth(a,b,x):
 def mix(a,b,f):return a+(np.asarray(b)-a)*f
 def length(a):return np.linalg.norm(a,axis=1,keepdims=True)
 def dot(a,b):return np.sum(a*b,axis=1,keepdims=True)
+def lakeside(xyz):
+    # The editable figure faces -Y. Rotate only the lighting calculation
+    # back to the orientation at the lake for the sunset and snow bounce.
+    c,s=np.cos(lake['turn']),np.sin(lake['turn'])
+    return xyz@np.array([[c,0,s],[0,1,0],[-s,0,c]])
+
+def pigment(c,a,view):
+    # Painted hair, scarf rolls and the mantle panels share material 14
+    # in render.js, including across the boundaries of editable objects.
+    c=c*[.977,.967,.957]+.012
+    height=a[:,1:2]
+    root=1.-smooth(.126,.226,length(a))
+    sun=smooth(-.075,.089,dot(a,[.428,.714,-.843]))
+    shine=smooth(.175,.39,c[:,:1])
+    high=smooth(-.029,.137,height)
+    off=smooth(.055,.141,dot(a,[.74,.79,-.44]))
+    radius=length(a-view*dot(a,view))
+    contour=smooth(.087,.149,radius)*root
+    band=1.-smooth(.005,.026,np.abs(height-.056-.12*a[:,:1]+.019*np.sin(17*a[:,2:])))
+    dark=1.-smooth(.42,.59,c[:,:1])
+    sky=(1.-sun)*(.3+.7*high)*[.008,.011,.031]
+    c+=dark*(sky*.73+off*shine*[.023,.019,.019])
+    c+=dark*band*shine*root*(.36+.64*sun)*[.017,.011,.016]
+    c+=dark*contour*sun*(.55+.45*high)*(.61+.39*shine)*[.121,.067,.034]
+    amber=smooth(.052,.144,height)*smooth(.086,.14,radius)
+    c+=dark*amber*(.28+.72*shine)*[.066,.034,.017]
+    c+=dark*sun*root*high*[.013,.013,.011]
+    dye=smooth(.123,.263,c[:,:1])*(1.-smooth(.37,.6,c[:,:1]))
+    return c+dye*([.032,.029,-.006]+sky*[.4,.09,-.24])
+
 def shade(part):
     s=section(part)
     p=basis[s]
@@ -124,8 +170,10 @@ def shade(part):
     tag=m[s,None]
     n=surface[s,:3].astype('f4')/127.
     n/=np.maximum(length(n),1.e-5)
-    view=np.array([-.285,1.675,-1.223])-p
+    view=eye-p
     view/=length(view)
+    view=lakeside(view)
+    n=lakeside(n)
     n*=np.where(dot(n,view)<0.,-1.,1.)
     edge=1.-unit(dot(n,view))
     rim=edge**3
@@ -136,65 +184,36 @@ def shade(part):
         chin=smooth(.599,.695,v+.16*temple)
         turn=smooth(.267,.392,temple)
         wrap=smooth(-.48,.58,dot(n,[-.5,.57,-.645]))
-        tint=mix([.816,.806,.847],[.888,.865,.869],.33+.65*wrap)
+        tint=mix([.853,.852,.897],[.908,.923,.929],.33+.65*wrap)
         tint*=mix(1.,[.913,.836,.865],np.minimum(.8,chin*.61+.31*turn))
         flank=smooth(.58,.89,edge)*smooth(-.14,.5,nl)*smooth(.12,.28,temple)
         tint+=flank*[.098,.073,.044]
-        tint=np.where((u>.92)|(v>.69),[.858,.867,.894],tint*[.969,.946,.953])
-        return unit(tint+.005)
+        tint=np.where((u>.92)|(v>.69),[.875,.89,.917],tint)
+        return unit((tint+.005)*[.996,.968,.966])
+    a=lakeside(p-np.array(take['crown']))
+    painted=pigment(c,a,view)
     if part=='hair':
-        a=p-np.array(take['crown'])
-        height=a[:,1:2]
-        root=1.-smooth(.126,.226,length(a))
-        sun=smooth(-.075,.089,dot(a,[.428,.714,-.843]))
-        shine=smooth(.175,.39,c[:,:1])
-        high=smooth(-.029,.137,height)
-        off=smooth(.055,.141,dot(a,[.74,.79,-.44]))
-        contour=smooth(.087,.149,length(a-view*dot(a,view)))*root
-        band=1.-smooth(.005,.026,np.abs(height-.056-.12*a[:,:1]+.019*np.sin(17*a[:,2:])))
-        # Leave the warm metal and flyaway accents distinct from the
-        # aubergine underpainting. The hair rim follows the outer mass.
-        dark=1.-smooth(.42,.59,c[:,:1])
-        c=c*[.955,.933,.905]+.014
-        c+=dark*((1.-sun)*(.3+.7*high)*[.012,.014,.032]+off*shine*[.024,.019,.019])
-        c+=dark*band*shine*root*(.36+.64*sun)*[.017,.011,.016]
-        c+=dark*contour*sun*(.55+.45*high)*(.61+.39*shine)*[.112,.059,.031]
-        c+=dark*sun*root*high*[.024,.019,.016]
-        return unit(c*mix(1.,[.918,.947,.963],dark*shine))
-    if part=='scarf':
-        # The collar has its own painted folds and only a thin warm
-        # plane facing the light from screen right.
-        side=smooth(.064,.156,-p[:,:1]+.08*p[:,2:3])
-        turn=smooth(-.54,.07,-n[:,:1]+.06*n[:,1:2])
-        sun=side*(.32+.68*turn)
-        wine=c*[.811,.914,.94]+[.012,.018,.007]
-        wine+=sun*[.225,.104,.075]
-        return unit(mix(wine,c*.915,smooth(.49,.76,c[:,:1])))
+        # The web lens grades the dark locks separately from the warm
+        # pin. Bake a gentle equivalent so the pin keeps its gold.
+        return unit(painted*mix([.914,.913,.99],1.,smooth(.42,.64,painted[:,:1])))
     top=unit(n[:,1:2]*.5+.5)
     gray=dot(c,[.25,.64,.11])
     key=.64*smooth(-.086,.034,nl+.034*(top-.6))+.36*np.maximum(0.,nl)
-    # The studio's blue sky reflects into the light-coloured wool.
-    # Fade the value across the shoulder rather than overexposing it.
-    if part=='cape':
-        band=smooth(-.27,.26,nl+.034*(top-.6))
-        key=.54*band+.46*np.maximum(0.,nl)
-        side=smooth(-.048,.104,-p[:,:1])
-        light=mix([.767,.733,.714],[1.13,1.055,1.032],.16*key+.82*side)
-        light*=1.-.054*smooth(1.286,1.49,p[:,1:2])
-    else:
-        light=mix((.885+.115*top)*[.819,.847,.932],[1.145,.973,.792],.86*key+.115*top)
+    light=mix((.885+.115*top)*[.819,.847,.932],[1.145,.973,.792],.86*key+.115*top)
+    source=c.copy()
     red=(tag==1)&(c[:,:1]>1.74*c[:,2:])&(c[:,1:2]<.51*c[:,:1])
     c=np.where(red,mix(gray,c,.90)*[.965,.984,1.035],c)
     c=c*light+(1.-gray)*[.021,.027,.039]
     c+=rim*smooth(-.54,.39,nl)*[.065,.036,.014]
-    # Carry one smooth reflected tone across the neck rings. Only the
-    # skin below the jaw receives this scarf bounce, never the face UV.
-    shadow=smooth(1.542,1.616,p[:,1:2]-.21*p[:,:1])
-    neck=mix([.806,.592,.548],[.591,.377,.394],shadow)
-    if part=='coat':
-        throat=((tag==2)|(tag==14))&(p[:,1:2]>1.47)&(np.abs(p[:,:1])<.08)
-        c=np.where(throat,neck,c)
-    return unit(np.where(tag==1,c*[.962,.969,1.023],c))
+    c*=np.array([.962,.969,1.023])
+    ivory=(source[:,:1]>.66)&(source[:,1:2]>.56)&(source[:,2:]>.52)&(length(a)<1.08)
+    fold=smooth(-.17,.035,nl-.19*n[:,1:2]+.012)
+    cloud=mix([.715,.673,.742],[.959,.864,.811],fold*.87+.08*top)
+    c=np.where(ivory,mix(c,source*cloud,.87),c)
+    result=np.where(tag==14,painted,c)
+    if part=='scarf':result*=[.976,.93,1.019]
+    if part=='cape':result*=[.972,.967,.983]
+    return unit(result)
 
 # Native non-scripted drivers bind expressions to pigment and hair.
 def link_value(target,prop,key):
@@ -217,8 +236,8 @@ def material(name,keys=None):
     tree=mat.node_tree
     tree.nodes.clear()
     connect=tree.links.new
-    out=node(tree,'OutputMaterial',850,100)
-    light=node(tree,'Emission',615,100)
+    out=node(tree,'OutputMaterial',1230,100)
+    light=node(tree,'Emission',997,100)
     connect(light.outputs[0],out.inputs[0])
     attr=node(tree,'VertexColor',40,-175)
     attr.layer_name='Paint'
@@ -257,7 +276,42 @@ def material(name,keys=None):
         wash.inputs[0].default_value=1.
         connect(muted.outputs[0],wash.inputs[1])
         connect(result,wash.inputs[2])
-        result=wash.outputs[0]
+        # Grazing rays catch a fine dark line on the jaw. The interpolated
+        # mask is zero on the moving eye and lip islands and every pen nib.
+        edge=node(tree,'LayerWeight',-672,-572,'掠光  |  Facing')
+        fade=node(tree,'MapRange',-450,-560,'线宽  |  Edge width')
+        fade.interpolation_type='SMOOTHSTEP'
+        fade.inputs['From Min'].default_value=.723
+        fade.inputs['From Max'].default_value=.945
+        connect(edge.outputs['Facing'],fade.inputs['Value'])
+        mask=node(tree,'Attribute',-459,-334,'下颌与耳廓  |  Contour')
+        mask.attribute_name='Contour'
+        amount=node(tree,'Math',-210,-363)
+        amount.operation='MULTIPLY'
+        connect(fade.outputs[0],amount.inputs[0])
+        connect(mask.outputs['Fac'],amount.inputs[1])
+        line=node(tree,'MixRGB',655,109,'勾线  |  Ink')
+        connect(amount.outputs[0],line.inputs[0])
+        connect(wash.outputs[0],line.inputs[1])
+        line.inputs[2].default_value=(.051,.02,.027,1.)
+        result=line.outputs[0]
+    if name in (names['scarf'],names['cape']):
+        # Object coordinates keep the fine wool fixed as the camera turns.
+        coords=node(tree,'TexCoord',-477,329)
+        wool=node(tree,'TexNoise',-268,330,'羊毛  |  Wool')
+        wool.inputs['Scale'].default_value=589.
+        wool.inputs['Detail'].default_value=2.35
+        connect(coords.outputs['Object'],wool.inputs['Vector'])
+        dye=node(tree,'MapRange',0,352,'染色  |  Dye')
+        dye.inputs['To Min'].default_value=.75
+        dye.inputs['To Max'].default_value=1.25
+        connect(wool.outputs['Fac'],dye.inputs['Value'])
+        grain=node(tree,'MixRGB',371,155,'织色  |  Woven colour')
+        grain.blend_type='MULTIPLY'
+        grain.inputs[0].default_value=1. if name==names['scarf'] else .48
+        connect(result,grain.inputs[1])
+        connect(dye.outputs[0],grain.inputs[2])
+        result=grain.outputs[0]
     connect(result,light.inputs[0])
     return mat
 
@@ -297,10 +351,19 @@ def part(id,pivot,controls=(),linked=None):
     a.data.foreach_set('color_srgb',rgba.ravel())
     mesh.color_attributes.active_color=a
     if id=='face':
-        uv=mesh.uv_layers.new(name='Portrait')
+        mesh.uv_layers.new(name='Portrait')
         values=color[s][corners,:2].copy()
+        u,v=values.T
+        # Keep the crease of a smile free of the silhouette stroke when
+        # the camera moves to a steep three-quarter angle.
+        side=np.maximum(smooth(.092,.172,np.abs(u-.447)),smooth(.59,.65,v))
+        contour=np.maximum(smooth(.32,.53,v)*side,.72*(1.-smooth(.13,.16,v)))
+        contour*=.91*((u<.92)&(v<.69))
+        layer=mesh.attributes.new('Contour','FLOAT','CORNER')
+        layer.data.foreach_set('value',contour.astype('f4'))
+        mesh.polygons.foreach_set('use_smooth',np.ones(len(mesh.polygons),dtype=bool))
         values[:,1]=1.-values[:,1]
-        uv.data.foreach_set('uv',values.ravel())
+        mesh.uv_layers['Portrait'].data.foreach_set('uv',values.ravel())
     ob=obj(cast,names[id],mesh)
     ob.location=anchor
     keys={}
@@ -329,9 +392,9 @@ sc['来源']='VRoid Project / pixiv Inc., CC0 Base_Female. Custom resculpt, clot
 sc['License URL']='https://vroid.pixiv.help/hc/en-us/articles/4402614652569'
 sc['Render']='Cycles · web pigment · 24 fps'
 sc['Source triangles']=cut['end']
-sc['Avatar version']=1
+sc['Avatar version']=2
 note=bpy.data.texts.new('00   人物编辑说明.txt')
-note.write("""雪晴   ·   旅人
+note.write("""湖风   ·   旅人
 
 选中「01 表情」，在右侧物体数据属性的形态键中调整数值。
 把一个表情调到 1，观察眼神、眉梢、嘴角和面颊。归零后回到自然。
@@ -341,7 +404,7 @@ note.write("""雪晴   ·   旅人
 从「05 冬装与身体」移动整个人物。转动「01 表情」会一起转动头发。
 
 按 F12 渲染。选中摄影机，按 Ctrl 加小键盘 0 切换机位。
-05 号为横幅特写，切换后在输出属性把分辨率改为 1920 × 1080。
+05 号为湖畔横幅特写。切换后将分辨率设为 1920 × 1080，把浅笑设为 1，可还原游戏机位。
 其余摄影机使用默认的 1440 × 1600。
 材质预览或渲染模式可以查看眼睛、口腔和线稿。每种神态使用一张内嵌贴图。
 面部材质中的贴图节点可分别换画。其余物体可在顶点绘制模式修改 Paint 颜色。
@@ -428,11 +491,13 @@ def camera(label,place,aim,lens):
     return ob
 shotnames=['01   近景  |  Portrait','02   全身  |  Standing','03   侧颜  |  Profile',
            '04   长发  |  Reverse','05   回望  |  Cinema']
-sc.camera=camera(shotnames[0],(.285,-1.223,1.675),(-.033,0.,1.626),46.)
+def xyz_frame(xyz):
+    return (-xyz[0],xyz[2],xyz[1])
+sc.camera=camera(shotnames[0],xyz_frame(eye),(-.058,0.,1.643),43.)
 camera(shotnames[1],(.59,-4.6,1.46),(-.145,.022,.933),50.)
-camera(shotnames[2],(-.91,-.97,1.714),(-.016,.012,1.596),41.)
+camera(shotnames[2],(.88,-.97,1.714),(-.014,.012,1.624),41.)
 camera(shotnames[3],(1.42,3.34,1.66),(-.08,.10,1.29),55.)
-camera(shotnames[4],(.215,-1.29,1.65),(-.099,-.045,1.636),60.)
+camera(shotnames[4],xyz_frame(eye),xyz_frame(aim),24.*lake['focal'])
 head.select_set(True)
 head.active_shape_key_index=1
 bpy.context.view_layer.objects.active=head
@@ -457,6 +522,28 @@ assert len([o for o in sc.objects if o.type=='CAMERA'])==len(shotnames)
 images=[i for i in bpy.data.images if i.source=='FILE']
 assert len(images)==len(poses)
 assert all(i.packed_file and tuple(i.size)==(1024,1024) for i in images)
+def verify_lens():
+    # The fifth camera must reproduce the game projection, including
+    # the horizontal pan that leaves space for the windward silhouette.
+    saved=sc.render.resolution_x,sc.render.resolution_y
+    w,h=1672,941
+    sc.render.resolution_x,sc.render.resolution_y=w,h
+    cam=sc.objects[shotnames[4]]
+    error=0.
+    for part_name in ('hair','scarf','face'):
+        for point in samples['soft'][section(part_name)][::1497]:
+            x,y,z=point-eye
+            across=x*np.cos(yaw)+z*np.sin(yaw)
+            along=x*np.sin(yaw)-z*np.cos(yaw)
+            up=y*np.cos(lake['pitch'])-along*np.sin(lake['pitch'])
+            depth=y*np.sin(lake['pitch'])+along*np.cos(lake['pitch'])
+            actual=world_to_camera_view(sc,cam,Vector(xyz_frame(point)))
+            target=np.array([across,up])*lake['focal']*h/depth
+            error=max(error,float(np.abs((np.array(actual[:2])-.5)*[w,h]-target).max()))
+    sc.render.resolution_x,sc.render.resolution_y=saved
+    assert error<.01,('Camera projection drift in pixels',error)
+    print('Lake lens matches the game within %.5f px.'%error)
+verify_lens()
 parts={id:sc.objects[name] for id,name in names.items()}
 head,hair=parts['face'],parts['hair']
 def select_pose(mood='natural',gust=None):
@@ -465,7 +552,7 @@ def select_pose(mood='natural',gust=None):
             obj.data.shape_keys.key_blocks[labels[item['id']]].value=float(item['id']==id)
     bpy.context.view_layer.update()
 
-def verify_geometry(id,key):
+def verify_geometry(id,key,extra=None):
     ob=parts[id]
     ev=ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
     index=np.empty(len(ob.data.vertices),dtype='i4')
@@ -473,7 +560,9 @@ def verify_geometry(id,key):
     buf=np.empty(3*len(index),dtype='f4')
     ev.data.vertices.foreach_get('co',buf)
     points=buf.reshape(-1,3)+np.array(ev.matrix_world.translation)
-    ref=convert(samples.get(key,basis)[index])
+    ref=samples.get(key,basis)[index]
+    if extra:ref=ref+(samples[extra][index]-basis[index])
+    ref=convert(ref)
     err=float(np.abs(points-ref).max())
     assert err<2.e-6,(id,key,err)
 for item in poses:
@@ -490,6 +579,14 @@ for item in winds:
     verify_geometry('hair',key)
     verify_geometry('scarf',key)
     verify_geometry('face','natural')
+    select_pose('shy',key)
+    verify_geometry('hair','shy',key)
+    verify_geometry('scarf',key)
+    verify_geometry('face','shy')
+select_pose('left')
+head.data.shape_keys.key_blocks[labels['right']].value=1.
+bpy.context.view_layer.update()
+verify_geometry('face','left','right')
 select_pose()
 for id in names:verify_geometry(id,'natural')
 print('Reopened file matches every source pose. Verified',len(images),'packed textures.',flush=True)

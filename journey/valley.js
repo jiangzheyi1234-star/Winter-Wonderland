@@ -360,6 +360,56 @@ window.buildValley=function() {
       const a=i*2.4,r=1.023+.033*rand(),x=2+56*r*cos(a);
       bank(x,-18+16*r*sin(a)-2*sin(.12*x),.68+.83*rand(),false);
     }
+    // Clumps of young willows grow where the eastern shore flattens.
+    // The angle, spread and height differ among the lee pockets.
+    const willow=small.mat('wood');
+    for(const [a,span,count,crest] of [[-.958,.022,6,1.29],[-.887,.017,4,1.68],
+      [-.843,.041,11,1.49],[-.776,.024,6,1.36],[-.613,.04,7,1.06],[-.521,.037,5,1.46],
+      [-.476,.022,6,1.06],[-.426,.013,7,1.68],[-.359,.007,2,.71],[-.261,.058,14,1.83],[-.148,.032,5,1.37]]){
+      for(let j=0;j<count;j++){
+        const t=a+span*(2*rand()-1),r=1.008+.033*rand();
+        const x=2+56*r*cos(t),z=-18+16*r*sin(t)-2*sin(.12*x),y=terrain(x,z);
+        if(y<-.16||road(x,z)||blocked(x,z,.13))continue;
+        const size=crest*(.52+.93*rand()),sway=.021+.195*rand();
+        const bush=willow.local(x,y-.04,z,rand()*6.28,size);
+        bush.beam([0,0,0],[sway,1.14,0],.029,.007,'#635974',3,false);
+        for(let k=0;k<8;k++){
+          const v=.14+.104*k,reach=.061+.122*rand(),angle=2.4*k;
+          const qx=sway*v+reach*cos(angle),qz=reach*sin(angle);
+          const b=[sway*v,1.14*v,0],end=[qx,1.14*v+.16+.21*rand(),qz];
+          bush.beam(b,end,.016,.004,'#625475',3,false);
+          if(k===2||k===5){
+            const tip=[qx+.09*cos(angle+1.),end[1]+.127,qz+.11*sin(angle+1.)];
+            bush.beam(end,tip,.012,.002,'#706075',3,false);
+            bush.ell(...end,.067,.034,.043,k===2?'#d4cbd0':'#ecd9cc',4,2,angle);
+          }
+        }
+      }
+    }
+    // Soft, overlapping lips of powder around the willow roots.
+    for(const [a,w] of [[-.869,.67],[-.803,.47],[-.75,.84],[-.469,.61],[-.429,.34],
+      [-.357,.71],[-.34,.49],[-.298,.31],[-.262,.85],[-.237,.41]]){
+      const x=2+56*cos(a),z=-18+16*sin(a)-2*sin(.12*x);
+      frost.ell(x,terrain(x,z)-.112,z,w,.14+.12*w,.52*w,'#efebef',8,4,.47);
+    }
+    // Powder caught in the reed stubs on the sheltered side of the ice.
+    // Only a few centimetres of the low drifts rise above the ice plane.
+    const crust=small.mat('paint');
+    for(const [x,z,w,d] of [[39.74,-10.24,1.43,.53],[39.43,-10.58,.75,.37],
+      [40.84,-10.39,1.02,.31],[39.97,-10.75,.34,.17],[40.31,-10.85,.12,.08]]){
+      crust.ell(x,-.412,z,w,.063,d,'#e6d6dc',13,5,.13);
+    }
+    for(const [x,z,k] of [[39.6,-10.53,1],[39.26,-10.42,.63],[39.95,-10.35,.57]]){
+      const tuft=willow.local(x,-.391,z,rand()*4,k);
+      for(let i=0;i<8;i++){
+        const p=2.39*i,h=.113+.153*rand(),r=.066+.142*rand();
+        const tip=[cos(p)*r,h,sin(p)*r];
+        const joint=[tip[0]*.34,.58*h,tip[2]*.48];
+        tuft.beam([0,0,0],joint,.011,.007,'#94757a',3,false);
+        tuft.beam(joint,tip,.007,.003,'#ae8886',3,false);
+        if(i%3===0)tuft.ell(...tip,.036,.019,.028,'#f4ded5',5,2,p);
+      }
+    }
   }
   winterBanks();
   winterFestival(g,small,env,lanterns);

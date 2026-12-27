@@ -3,6 +3,7 @@ Run after shore.py, stage.cjs and paint.cjs. This does not require a GUI.
 """
 from pathlib import Path
 from mathutils import Vector,Matrix
+from bpy_extras.anim_utils import action_get_channelbag_for_slot
 import bpy, numpy as np, json, math, os, gc
 from math import sin,cos,pi,tau
 root=Path(__file__).resolve().parent
@@ -116,7 +117,7 @@ def tint(name,power=.18,rough=.89,tex=False,diffuse=1.):
         bounce=t.nodes.new('ShaderNodeMixRGB');bounce.location=(-114,0)
         bounce.name='Scarf bounce';bounce.label='雪地反光与围巾暖色'
         bounce.blend_type='MULTIPLY';bounce.inputs[0].default_value=1.
-        bounce.inputs[2].default_value=(.986,.713,.698,1.)
+        bounce.inputs[2].default_value=(.956,.747,.743,1.)
         t.links.new(tint_color,bounce.inputs[1])
         tint_color=bounce.outputs[0]
     t.links.new(tint_color,bs.inputs['Emission Color'])
@@ -367,7 +368,12 @@ def actors():
     mesh_part('01   雪狐  |  White fox',animal,data,np.ones_like(m,dtype=bool),fox,frames)
 actors()
 def linear(obj):
-    for fc in obj.animation_data.action.fcurves:
+    # Camera transforms and optical data may share an Action. In Blender
+    # 4.5 the legacy fcurves accessor exposes only its first slot.
+    animation=obj.animation_data
+    channels=action_get_channelbag_for_slot(animation.action,animation.action_slot)
+    assert channels and len(channels.fcurves),obj.name
+    for fc in channels.fcurves:
         for k in fc.keyframe_points:k.interpolation='LINEAR'
 for handle,keys in positions.items():
     for s,x in zip(takes,keys):
@@ -436,8 +442,18 @@ def look(ob,frame,origin,target,angle,focus=8.,stop=9.):
 cam=sc.camera
 look(cam,1,(0,-8.234,2.468),(0,20,4.134),1.138)
 look(cam,54,(.23,-7.54,2.265),(-.26,20,3.92),1.108)
-look(cam,55,(-.417,1.393,1.675),(.089,.036,1.622),.448,1.329,4.8)
-look(cam,97,(-.19,1.283,1.65),(.097,.046,1.633),.414,1.188,5.3)
+# The head stays in the right third, leaving negative space for the breeze.
+# End the dolly at the same bearing, height and focal ratio as the lake view.
+def lake_closeup(distance,orbit,pan,pitch):
+    a=math.pi+orbit
+    origin=V((-sin(a)*distance*cos(.047),-cos(a)*distance*cos(.047),1.692-distance*sin(.047)))
+    direction=V((sin(a+pan)*cos(pitch),cos(a+pan)*cos(pitch),sin(pitch)))
+    return origin,origin+direction
+wide_place,wide_aim=lake_closeup(1.244,-.188,-.081,.006)
+close_place,close_aim=lake_closeup(1.14,-.082,-.091,.018)
+close_lens=2*math.atan(math.tan(math.radians(29))/(1.74*1.405))
+look(cam,55,wide_place,wide_aim,.458,1.154,5.2)
+look(cam,97,close_place,close_aim,close_lens,1.043,5.65)
 angle=-2.47;shift=.096
 for i,sample in enumerate(takes):
     if sample['frame']<98:continue
@@ -447,9 +463,9 @@ for i,sample in enumerate(takes):
     target=eye+V((sin(angle+shift)*d,cos(angle+shift)*d,-d*.049))
     look(cam,sample['frame'],eye,target,.761,d,4.62)
 linear(cam);linear(cam.data)
-closeup=lens('04   微风 • Portrait',(-.215,1.29,1.65),(.099,.045,1.636),.414)
+closeup=lens('04   微风 • Portrait',close_place,close_aim,close_lens)
 closeup.data.dof.use_dof=True
-closeup.data.dof.focus_distance=1.202;closeup.data.dof.aperture_fstop=5.2
+closeup.data.dof.focus_distance=1.043;closeup.data.dof.aperture_fstop=5.65
 medium=lens('05   冰上 • Side view',(3.6,-.25,1.26),(-.66,.295,1.034),.709)
 lake=lens('06   清晨 • Horizon',(-1.5,-3.1,.83),(-14.,68.,12.),.86)
 sc.camera=cam

@@ -45,6 +45,15 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     void main(){}`);
   // Mirrored frustum, rendered at reduced resolution. The camera can see
   // objects above its usual field of view, including the vaulted ceiling.
+  // Gently compress the distant shore in close lakeside portraits. Apply
+  // the same depth-dependent projection to the scene and its mirror.
+  const basinProjection=`
+    uniform float basin;
+    vec2 basinLens(float d){
+      float nearShore=smoothstep(5.,21.,d)*(1.-smoothstep(37.,84.,d));
+      float f=basin*nearShore;
+      return vec2(1.-.61*f,(.633+.002*d)*f);
+    }`;
   const mirror=shaderProgram(`#version 300 es
     layout(location=0) in vec3 position;
     layout(location=1) in vec3 tint;
@@ -53,6 +62,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     uniform vec4 projection;
     uniform vec3 eye;
     uniform float level;
+    ${basinProjection}
     out vec3 light;
     out float height;
     void main(){
@@ -61,6 +71,10 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       v.y-=2.*height;
       if(level>0.)height-=.126;
       vec3 p=view*v;
+      if(basin>0.){
+        vec2 k=basinLens(p.z);
+        p.y=p.y*k.x+k.y;
+      }
       gl_Position=vec4(p.xy*projection.xy,p.z*projection.z+projection.w,p.z);
       float key=abs(dot(surface.xyz/127.,vec3(.43,.72,-.54)));
       vec3 base=surface.w==16.?vec3(1.,.81,.74):tint/255.;
@@ -87,9 +101,14 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     out vec3 color;
     out vec3 pos;
     out vec3 normal;
+    ${basinProjection}
     flat out int material;
     void main(){
       vec3 p=view*(position-eye);
+      if(basin>0.){
+        vec2 k=basinLens(p.z);
+        p.y=p.y*k.x+k.y;
+      }
       gl_Position=vec4(p.xy*projection.xy,p.z*projection.z+projection.w,p.z);
       color=tint/255.;pos=position;normal=surface.xyz/127.;
       material=int(surface.w);
@@ -107,6 +126,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     uniform vec4 firSight;
     uniform sampler2DShadow atlas;
     uniform sampler2D grain;
+    uniform float basin;
     uniform sampler2D facePaint;
     out vec4 result;
     ${lightProjection}
@@ -195,6 +215,23 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       float polished=.071*(ice-.45)+.09*(broad-.5);
       r+=polished+vec3(.24,.173,.123)*deposit;
       r*=mix(vec3(.728,.842,.971),vec3(1.),lit*.83+.136);
+      if(basin>0.){
+        // Wind has swept the loose snow into narrow, broken rafts.
+        vec2 s=vec2(dot(xy,vec2(.857,.515)),dot(xy,vec2(.515,-.857)));
+        float cloud=noiseAt(s*vec2(.77,.92));
+        float sheet=noiseAt(s*vec2(.92,5.1)+cloud*.84);
+        float stripe=noiseAt(s*vec2(4.89,15.44)+sheet*.74);
+        float snow=smoothstep(.636,.797,.426*sheet+.409*stripe+.165*cloud);
+        vec3 pool=vec3(.443,.489,.686)+.107*(cloud-.48)+.11*(sheet-.52);
+        pool+=vec3(.302,.275,.204)*snow+.034*(stripe-.5);
+        float side=dot(normalize(v.xz),vec2(.641,.768));
+        float gleam=1./(1.+86.*side*side);
+        float band=smoothstep(13.6,16.05,d)*(1.-smoothstep(16.8,18.47,d));
+        float sun=noiseAt(s*vec2(8.21,10.2)+cloud*.77);
+        float flare=smoothstep(.394,.738,.55*sun+.24*stripe+.21*sheet);
+        pool+=vec3(.526,.303,.15)*gleam*(.166+.834*band)*(.337+1.33*flare);
+        r=mix(r,pool,.92*basin);
+      }
       return r;
     }
     void main(){
@@ -389,8 +426,16 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         float golden=pow(max(0.,dot(-v,sunDir)),6.);
         vec3 haze=mix(vec3(.624,.738,.907),vec3(.995,.746,.628),golden*.72);
         c=mix(c,haze,min(.93,air+.131*floorFog));
+        if(basin>0.&&m!=11&&d>14.){
+          float fog=smoothstep(14.,32.,d)*(1.-smoothstep(66.,122.,d));
+          float shelf=1.-smoothstep(.38,4.6,pos.y);
+          vec3 veil=mix(vec3(.633,.661,.813),vec3(.812,.732,.848),shelf*.59);
+          c=mix(c,veil,basin*fog*(.43+.11*shelf));
+        }
       }
-      result=vec4(c,1.);
+      // Preserve the exact ice boundary in the opaque colour attachment.
+      // The bank and the snow clumps can be within centimetres of the lake.
+      result=vec4(c,basin>0.&&m==11?254./255.:1.);
     }`);
   gl.useProgram(program);
   gl.clearColor(0,0,0,0);
@@ -551,6 +596,15 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     uniform sampler2D reflection;
     uniform sampler2D paintedSky;
     uniform bool hasSky;
+    ${basinProjection}
+    vec3 viewRay(float d){
+      vec3 local=vec3(uv*2.-1.,1.)*slope;
+      if(basin>0.&&d>5.&&d<84.){
+        vec2 lens=basinLens(d);
+        local.y=(local.y-lens.y/d)/lens.x;
+      }
+      return local;
+    }
     vec3 skyAt(vec3 ray){
       vec2 q=vec2(atan(ray.x,-ray.z)*.159154943,1.-asin(clamp(-ray.y,0.,1.))/.82);
       return texture(paintedSky,q).rgb;
@@ -561,7 +615,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       vec3 pos=eye+ray*d;
       bool lake=lens.x<0.;
       if(lake){
-        if(abs(pos.y-lens.x)>.016)return c;
+        if(basin<=0.&&abs(pos.y-lens.x)>.016)return c;
       }else{
         if(pos.z> -46.95||pos.z< -86.||abs(pos.x)>30.45||pos.y<.045||pos.y>.229)return c;
         if(abs(pos.x)<3.11&&length(pos.xz+vec2(0.,65.8))>4.12&&pos.z> -81.)return c;
@@ -581,6 +635,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       vec3 silver=ghost*vec3(.845,.901,.933)+vec3(.101,.076,.052);
       vec3 result=mix(c,silver,strength*lens.z*(1.-smoothstep(26.,49.,d)));
       if(lake){
+        if(basin>=1.)return mix(c,silver,.16);
         float spark=smoothstep(1.,1.61,ripple+.43*sin(147.*pos.z+.71*pos.x));
         float strip=atan(ray.x,-ray.z)-.411;
         float width=.046+.085*(1.-sheen);
@@ -597,13 +652,13 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         float glint=smoothstep(.66,.948,flecks)*smoothstep(.838,.993,facing);
         result=mix(result,vec3(.58,.624,.789),macro*.21);
         result+=macro*vec3(.189,.115,.063)*glint*(1.-.54*result);
+        if(basin>0.)result=mix(result,mix(c,silver,.16),basin);
       }
       return result;
     }
     // Reconstruct the world position from the final depth after moving
     // actors have been composited over the cached opaque scenery.
-    float shadowAt(float d){
-      vec3 rel=(vec3(uv*2.-1.,1.)*slope*d)*orientation+fromCenter;
+    float shadowAt(vec3 rel){
       vec2 plane=rel.xz+vec2(-1.132,2.602)*rel.y;
       float fade=1.-smoothstep(8.,9.9,max(abs(plane.x),abs(plane.y)));
       vec3 st=vec3(.5+plane/20.,.5-(rel.y+.046)/64.);
@@ -716,6 +771,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     void main(){
       vec2 pixel=1./vec2(textureSize(scene,0));
       vec4 c=texture(scene,uv);
+      bool ice=c.a>.99&&c.a<.999;
       // Search across high-contrast edges, retaining filigree and curls.
       vec2 x=vec2(pixel.x,0.),y=vec2(0.,pixel.y);
       vec4 a=texture(scene,uv-x),b=texture(scene,uv+x);
@@ -736,7 +792,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         float coc=macro*smoothstep(1.72,6.8,d);
         float back=texture(landDepth,uv).r;
         float onSet=1.-step(.000001,abs(back-texture(depth,uv).r));
-        float radius=coc*.00255;
+        float radius=coc*.00255*(1.-.216*basin*(1.-smoothstep(10.,14.,d)));
         float level=max(.0,log2(max(.9,1.84*radius/pixel.y)));
         vec2 aperture=vec2(.9749,.2225)*radius;
         vec4 wash=textureLod(land,uv,level)*1.62;
@@ -760,20 +816,23 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         }
         c=mix(c,blurred/8.63,min(1.,blur*1.55));
       }
-      if(lens.z>0.&&d<49.&&c.a>.75){
-        vec3 ray=(vec3(uv*2.-1.,1.)*slope)*orientation;
-        c.rgb=frostGlass(c.rgb,ray,d,pixel);
+      vec3 sight=viewRay(d);
+      if(basin>0.&&ice)c.a=1.;
+      if(lens.z>0.&&d<49.&&c.a>.75&&(basin<=0.||lens.x>0.||ice)){
+        c.rgb=frostGlass(c.rgb,sight*orientation,d,pixel);
       }
       if(d<43.&&c.a>.48){
-        vec3 rel=(vec3(uv*2.-1.,1.)*slope*d)*orientation+fromCenter;
+        vec3 rel=(sight*d)*orientation+fromCenter;
         float cover=footprint(rel,.451);
         if(dot(rel,rel)<25.){
           cover+=.85*footprint(rel-deerFoot,.519);
           cover+=.56*footprint(rel-spriteFoot,.38);
           cover+=.92*footprint(rel-allyFoot,.37);
         }
-        float shadow=shadowAt(d);
-        float ao=occlusion(d,pixel);
+        float shadow=shadowAt(rel);
+        // The compressed ice is planar in the scene. A horizon estimate
+        // on the lens projection alone would shade its triangle borders.
+        float ao=ice&&basin>=1.?0.:occlusion(d,pixel)*(ice?1.-basin:1.);
         // The close shot has its own painted shadow under the jaw. Keep
         // the large outdoor occlusion kernel off these small contours.
         float portrait=macro*smoothstep(1.32,1.55,rel.y)*(1.-smoothstep(.35,.66,length(rel.xz)));
@@ -811,8 +870,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         c.rgb+=.45*tint*(1.-c.rgb*.69)*lens.z*(1.-smoothstep(8.,15.,abs(eye.x)));
       }
       if(c.a>.68&&d<619.){
-        vec3 ray=(vec3(uv*2.-1.,1.)*slope)*orientation;
-        c.rgb=mix(c.rgb,winterLight(c.rgb,ray,d),smoothstep(.68,.96,c.a));
+        c.rgb=mix(c.rgb,winterLight(c.rgb,sight*orientation,d),smoothstep(.68,.96,c.a));
       }
       vec3 over=textureLod(glow,uv,1.7).rgb*.078+textureLod(glow,uv,3.7).rgb*.165;
       c.rgb+=over*(1.-c.rgb*.91);
@@ -865,6 +923,10 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     light=makeTarget(Math.max(1,w>>2),Math.max(1,h>>2),false);
     lastCam=null;
   }
+  const basinScene=gl.getUniformLocation(program,'basin');
+  const basinMirror=gl.getUniformLocation(mirror,'basin');
+  const basinFinish=gl.getUniformLocation(grade,'basin');
+  let basin=0;
   let activeCam;
   let skyTexture;
   function finish(){
@@ -913,6 +975,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     const cast=cam.spell;
     gl.uniform4f(gl.getUniformLocation(grade,'spell'),cast?.x||0,cast?.y||0,cast?.z||0,cast?.age||0);
     gl.uniform1f(gl.getUniformLocation(grade,'macro'),cam.macro||0);
+    gl.uniform1f(basinFinish,basin);
     gl.uniform3f(gl.getUniformLocation(grade,'lens'),cam.mirrorLevel||0,cam.calm?0:cam.time||0,cam.mirrorWeight||0);
     gl.uniform3f(gl.getUniformLocation(grade,'fromCenter'),cam.x-p.x,cam.y-p.y,cam.z-p.z);
     for(let i=0;i<3;i++){
@@ -943,13 +1006,19 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
     rotation[0]=c; rotation[1]=-s*p; rotation[2]=s*q;
     rotation[3]=0; rotation[4]=q;    rotation[5]=p;
     rotation[6]=s; rotation[7]=c*p;  rotation[8]=-c*q;
+    const terrace=cam.macro?Math.hypot(cam.x-34,cam.z+6):10;
+    const across=s*.515+c*.857;
+    const weight=Math.max(0,Math.min(1,(across-.774)*5.35,(7.-terrace)*.29,1.8-5.*Math.abs(p)));
+    const previousBasin=basin;
+    basin=(cam.macro||0)*weight*weight*(3-2*weight);
+    gl.uniform1f(basinScene,basin);
     gl.uniform3f(eye,cam.x,cam.y,cam.z);
     const origin=cam.crown;
     if(origin)gl.uniform3fv(crown,origin);else gl.uniform3f(crown,0,1000,0);
     gl.uniformMatrix3fv(view,false,rotation);
     gl.uniform4f(projection,2*cam.focal/w,2*cam.focal/h,
       (far+near)/(far-near),-2*near*far/(far-near));
-    const changed=!lastCam || ['x','y','z','pitch','yaw','focal'].some(k=>cam[k]!==lastCam[k]);
+    const changed=!lastCam||previousBasin!==basin|| ['x','y','z','pitch','yaw','focal'].some(k=>cam[k]!==lastCam[k]);
     const water=cam.z<5&&cam.z>-47&&Math.abs(cam.x)<62;
     if(changed||cam.time-lastSample>(water?.105:1.3)){
       gl.bindFramebuffer(gl.FRAMEBUFFER,scenery.fbo);
@@ -981,6 +1050,7 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         gl.bindFramebuffer(gl.FRAMEBUFFER,reflection.fbo);
         gl.viewport(0,0,reflection.width,reflection.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
         gl.useProgram(mirror);
+        gl.uniform1f(basinMirror,basin);
         gl.uniformMatrix3fv(gl.getUniformLocation(mirror,'view'),false,rotation);
         gl.uniform3f(gl.getUniformLocation(mirror,'eye'),cam.x,cam.y,cam.z);
         gl.uniform1f(gl.getUniformLocation(mirror,'level'),cam.mirrorLevel);

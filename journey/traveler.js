@@ -83,9 +83,9 @@
       const B=j===n?P:steps===1?rows[j+1]:curve(rows,(j+1)/steps);
       const [x,y,z,r,d=r]=P;
       let X=B[0]-A[0],Y=B[1]-A[1],Z=B[2]-A[2];
-      const inv=1/(Math.hypot(X,Y,Z)||1);X*=inv;Y*=inv;Z*=inv;
+      const inv=1/(Math.sqrt(X*X+Y*Y+Z*Z)||1);X*=inv;Y*=inv;Z*=inv;
       let U=axis===2?-Y:axis===1?Z:0,V=axis===2?X:axis===1?0:-Z,W=axis===2?0:axis===1?-X:Y;
-      let f=Math.hypot(U,V,W);
+      let f=Math.sqrt(U*U+V*V+W*W);
       if(f<.0001){U=Y;V=-X;W=0;f=Math.hypot(U,V)||1;}
       U/=f;V/=f;W/=f;
       const R=V*Z-W*Y,S=W*X-U*Z,T=U*Y-V*X;
@@ -106,8 +106,8 @@
   // with the fringe and continue around it in profile.
   function hairdo(h,t,m,stride,detail,camera){
     const g=material(h,'paint');
-    const ink='#2c2231',inner='#352838',shadow='#403043',brown='#4e3947',
-      chestnut='#573f4a',light='#704f54',edge='#986b64';
+    const ink='#2c2231',inner='#362a39',shadow='#413345',brown='#4f3c49',
+      chestnut='#59414d',light='#725256',edge='#986b64';
     // The dark hairline recedes behind the ears. Only the space between
     // the exposed locks is filled here.
     shell(g,detail?42:24,[
@@ -123,7 +123,7 @@
     function brush(rows,side,base,shade,lit,seed,steps=3){
       if(!detail)steps=2;
       const count=(rows.length-1)*steps;
-      const facets=detail&&(lit||seed>=64&&seed<=71||seed>=90)?fullContour:plainContour;
+      const facets=detail&&(lit||seed===82||seed>=64&&seed<=71||seed>=90)?fullContour:plainContour;
       const src=hairSections[0],dest=hairSections[1];
       let prev=src,row=dest,A=rows[0],P=A;
       let lastWarm=0,lastCut=0,lastVeil=0,lastFold=0;
@@ -131,7 +131,7 @@
         const B=j===count?P:curve(rows,(j+1)/steps);
         const [x,y,z,w,d]=P;
         let dx=B[0]-A[0],dy=B[1]-A[1],dz=B[2]-A[2];
-        const len=Math.hypot(dx,dy,dz)||1;dx/=len;dy/=len;dz/=len;
+        const len=Math.sqrt(dx*dx+dy*dy+dz*dz)||1;dx/=len;dy/=len;dz/=len;
         const f=clip((y-1.546)*4.23),k=f*f*(3-2*f);
         const split=seed>=90&&seed<=101;
         const flying=seed>=64&&seed<72||split;
@@ -140,7 +140,7 @@
         const ny=flying?.114*cos(.137*j+seed):(y-1.765)*k+.084*m*(1-k);
         const nz=flying?-cos(bank):(z-.006)*k+.16*side*(1-k);
         let X=ny*dz-nz*dy,S=nz*dx-nx*dz,T=nx*dy-ny*dx;
-        const b=Math.hypot(X,S,T)||1;X/=b;S/=b;T/=b;
+        const b=Math.sqrt(X*X+S*S+T*T)||1;X/=b;S/=b;T/=b;
         const U=dy*T-dz*S,Y=dz*X-dx*T,Z=dx*S-dy*X;
         const u=j/count,p=sin(PI*u),width=max(.000065,w);
         const pen=Math.min(.24,(detail?.00062:.00112)*(.66+.48*p)/width);
@@ -165,12 +165,19 @@
         const sail=detail&&flying;
         // A strip of copper light turns over the upwind edge. Break its
         // width and colour separately, like dry-brush marks against ink.
-        const crest=seed===64?.71:seed===65?.56:seed===68?.51:seed===96?.65:.52+.18*sin(3.82*seed);
+        const crest=seed===64?.68:seed===65?.53:seed===68?.51:seed===96?.58:seed===95?.29:.52+.18*sin(3.82*seed);
         const warm=sail?clip(1-abs(u-crest)/(.23+.09*abs(cos(seed)))):0;
         const veil=seed===92?clip((u-.23)*5):0;
         const texture=clip(.41+.32*sin(seed*.91+u*7.71)+.12*cos(u*4.6-seed*.49));
-        const lip=sail?(seed===65||seed===68||seed===96?.32:.148)*warm*warm:0;
-        point(2,sail?-1+pen+.013+lip:-Math.min(.745,max(.432,fold)),.51);
+        const copper=seed===64||seed===65||seed===96||seed===68||seed===95;
+        const lip=sail?(copper?.32:.148)*warm*warm:0;
+        // Compress the copper edge to the shadow side of the temple.
+        // The crown lifts opposite the wind, away from this underfold.
+        const crownLight=detail&&seed===82;
+        const edgeRun=clip(1-abs(u-.41)/.37);
+        const parting=.035*cos(11*u+seed)+.058*sin(28*u);
+        const border=crownLight?-.94+edgeRun*(.66+parting):sail?-1+pen+.013+lip:-Math.min(.745,max(.432,fold));
+        point(2,border,.51);
         point(3,-.21+ridge,.865);
         point(4,.096+ridge+cut*(zig-.87),1);
         point(5,.096+ridge+cut*(.95+zig)+.009,1);
@@ -192,14 +199,28 @@
                 g.wash(prev[i],row[i],row[f],prev[f],brown,tone,lastVeil,veil);
                 continue;
               }
+              if(crownLight&&(i===1||i===2||i===3||i===6||i===7)){
+                const gain=i===1?.53:i===2?.77:i===3?.71:i===6?.71:.78;
+                const end=i===1?.56:i===2?.76:i===3?.72:i===6?.75:.83;
+                const factor=v=>clip(1-abs(v-.415)/.362)*(.94+.08*sin(16*v));
+                const a=factor((j-1)/count),b=factor(u);
+                g.wash(prev[i],row[i],row[f],prev[f],i===1?shade:base,'#ac7269',gain*a,gain*b,end*b,end*a);
+                continue;
+              }
               if(i===1&&sail){
-                const tone=seed===64||seed===65||seed===96||seed===68?'#edaf89':seed%3===2?'#af7361':'#ad7765';
-                g.wash(prev[i],row[i],row[f],prev[f],shade,tone,lastWarm*2,warm*2,warm*1.25,lastWarm*1.25);
+                const tone=copper?'#ebb08e':seed%3===2?'#af7361':'#ad7765';
+                g.wash(prev[i],row[i],row[f],prev[f],shade,tone,lastWarm*1.72,warm*1.72,warm*1.31,lastWarm*1.31);
                 continue;
               }
               if((i===4||i===5)&&lit){
                 const strength=i===4?7.3:2.3;
                 g.wash(prev[i],row[i],row[f],prev[f],base,lit,lastCut*strength,cut*strength);
+                continue;
+              }
+              if((i===2||i===3)&&sail&&copper){
+                const gain=seed===95?.67:seed===65?.41:.22;
+                const a=i===2?gain:.21*gain,b=i===2?.21*gain:.04;
+                g.wash(prev[i],row[i],row[f],prev[f],base,'#ecad87',a*lastWarm*lastWarm,a*warm*warm,b*warm*warm,b*lastWarm*lastWarm);
                 continue;
               }
               if((i===2||i===6)&&sail){
@@ -227,7 +248,13 @@
     // changes with sampling density, never the trajectory of the strand.
     const nib=detail&&camera?.macro?Math.min(1.83,max(1,1680/max(camera.focal,1))):1;
     const line=(rows,c=ink,steps=4)=>{
-      if(nib>1)for(const r of rows){r[3]*=nib;if(r[4]!=null)r[4]*=nib;}
+      if(detail&&camera?.macro){
+        // Leave a footprint for the rasterizer even when the diagonal
+        // strands are thinner than a pixel. The endpoints still taper.
+        const bead=.925/max(camera.focal,1);
+        const width=w=>max(w*nib,Math.min(bead,w*7.2));
+        for(const r of rows){r[3]=width(r[3]);if(r[4]!=null)r[4]=width(r[4]);}
+      }
       sweep(g,4,rows,c,detail?steps:2);
     };
     const fringe=(rows,main,deep,sheen,i)=>brush(rows,-1,main,deep,sheen,i,detail?5:2);
@@ -533,9 +560,9 @@
 
     const sizes=[[.101,.086],[.205,.127],[.258,.158],[.285,.181],
       [.304,.196],[.314,.207],[.329,.224],[.341,.237],[.354,.261]];
-    const point=(a,u,d=0)=>{
+    const point=(a,u,d=0,section=curve(sizes,8*u))=>{
       const x=sin(a),z=-cos(a),back=max(0,z),arm=abs(x)**3;
-      const [w,r]=curve(sizes,8*u);
+      const [w,r]=section;
       const ripple=.013*sin(9*a+.6*sin(3.37*u+1.7*t))+.007*sin(14*a+2.3*t-3.1*u);
       const gust=.016*sin(2.12*t-3.51*u+2.18*x);
       const fold=(ripple+gust)*u+d;
@@ -549,9 +576,9 @@
       const hem=elbow[1]+.081+.79*max(0,wrist[1]-elbow[1]);
       const roll=pressure*max(0,hem-(1.193+lift-.034*max(0,-z)**3))
         +.054*(arms[0].contact+arms[1].contact)*max(0,-z)*(1-open);
-      const shoulderRise=(x>0?.038:.012)*Math.min(1,abs(x)*1.58);
       const fall=Math.min(1,max(0,(u-.134)/.247));
       const rest=(1-Math.min(1,m/.37))*(1-spread);
+      const shoulderRise=(x>0?.038+.01*rest:.012+.011*rest)*Math.min(1,abs(x)*1.58);
       const rounding=max(0,x)**4*rest*sin(PI*Math.min(1,u/.575));
       // Taper the shoulder only above the elbow and ease it away as
       // the sleeves leave the resting position.
@@ -561,7 +588,8 @@
       const relief=Math.min(1,max(0,(u-.39)/.302));
       const taper=rest*max(0,-x)**.88*(1-relief*relief*(3-2*relief));
       const arch=sin(PI*Math.min(1,u*1.41))**2;
-      const y=1.54-.347*u+shoulderRise*arch+slope-u*u*(.143*back-.012*sin(4*a+1.7*t)-.067*m*back-lift)
+      const lining=sin(PI*Math.min(1,u/.596));
+      const y=1.54-.347*u+shoulderRise*arch+slope+.018*taper*lining-u*u*(.143*back-.012*sin(4*a+1.7*t)-.067*m*back-lift)
         -.034*u*max(0,-z)**3+.012*u*u*stride*x+roll*u*(.81+.19*u);
       const v=Math.min(1.18,max(0,(shoulder[1]-y)/(shoulder[1]-elbow[1])));
       const joint=v>1?between(elbow,wrist,v-1):between(shoulder,elbow,v);
@@ -573,7 +601,7 @@
       const trail=pull*ease*Math.min(1,back*1.98)*open;
       const body=w+fold+.126*spread*u,radius=reach+.012*sin(PI*u)*arm;
       const half=.5*(body+radius+Math.hypot(body-radius,.019))+.024*trail;
-      return [x*(half-(.04*taper+.023*rounding)*ease)+.011*u*u*sin(t*1.8-2*u),
+      return [x*(half-(.064*taper+.016*rounding)*ease)+.011*u*u*sin(t*1.8-2*u),
         y,z*(r+fold+u*u*.086*m*back-.042*taper*ease)+.008*u+.038*u*back+joint[2]*x*x+.082*trail
           +.019*taper*ease*ease*max(0,-2*z)];
     };
@@ -583,8 +611,8 @@
       [0,.054,.117,.186,.252,.318,.403,.487,.574,.662,.74,.82,.884,.913,.929,.941,.97,.982,1];
     const weave=[];
     for(const v of stages){
-      const ribbon=[];
-      for(let i=0;i<=count;i++)ribbon.push(point(i*2*PI/count,v));
+      const ribbon=[],section=curve(sizes,8*v);
+      for(let i=0;i<=count;i++)ribbon.push(point(i*2*PI/count,v,0,section));
       if(detail)weave.push(ribbon);
       const row=ribbon.map(p=>q.p(...p));
       if(prev)for(let i=0;i<count;i++){
@@ -847,6 +875,7 @@
       return [rootX+cos(a)*dx-sin(a)*dz,y+w*width*cos(roll)+.006*w*w-.118*v*a,
         rootZ+sin(a)*dx+cos(a)*dz];
     }
+    q.sink.section?.('tail');
     const vs=[0,.037,.072,.111,.148,.184,.224,.265,.306,.348,.391,.434,.478,.52,.56,.604,.648,.693,.738,.781,.822,.851,.865,.885,.892,.94,.973,1];
     const ribs=[-1,-.93,-.72,-.45,-.21,.063,.31,.59,.84,.932,1];
     prev=null;
@@ -923,6 +952,7 @@
         bob=Math.min(bob,max(-.135,f.y+.124+heel+span-.998));
       }
     }
+    mesh.sink.section?.('coat');
     const g=material(mesh,'fabric');
     const knees=both.map((s,i)=>leg(g,s,sway,bob,stride,swing,walk,soaring,steps?.feet[i],run,air,steps?.velocity||0,hipTurn));
     const pelvis=g.local(sway,bob,0,hipTurn);
@@ -935,7 +965,9 @@
     const arms=both.map(s=>sleeve(q,s,armSwing,walk,t,soaring,aura,run));
     const wind=soaring?.821:steps?steps.wind:m*.47;
     const lag=walk*cos(beat-.87);
+    mesh.sink.section?.('cape');
     cape(q,t,wind,lag,aura,soaring,detail,arms);
+    mesh.sink.section?.('scarf');
     winterScarf(q,t,wind,lag,detail,turn,soaring,facing);
     const scale=.89;
     const acting=pose?.acting;
@@ -945,7 +977,9 @@
     if(!quietMotion||acting)incline(h,(acting?.headPitch||0)-.098*glance+.005*breath-.048*run+.014*walk*cos(beat*2-.6),
       .036*glance-(acting?.headRoll||0)+.006*sin(1.37*t+.46)+.024*turn-.019*stride+.067*facing);
     if(pose?.camera)pose.camera.crown=h.p(0,1.765,.006);
+    mesh.sink.section?.('face');
     drawSnowFace(h,detail,acting);
+    mesh.sink.section?.('hair');
     hairdo(h,t,wind,.72*lag+.224*turn,detail,pose?.camera);
   }
 
