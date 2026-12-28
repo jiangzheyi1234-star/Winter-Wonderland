@@ -168,19 +168,28 @@ function traveler(weight){
 }
 const rest=traveler(0),turned=traveler(held.portrait);
 assert.equal(turned.data.length,rest.data.length);
-const regions={feet:[0,0,0],coat:[0,0,0],face:[0,0,0]};
+// The original fabric tag now also appears on the knit cuff and scarf.
+const coatMaterial=18; // melton in journey/drawing.js
+const regionData=()=>({cross:0,dot:0,count:0,x:0,z:0,X:0,Z:0});
+const regions={feet:regionData(),coat:regionData(),face:regionData()};
 for(let i=0;i<rest.data.length;i+=6){
   const a=rest.data,b=turned.data,tag=rest.surface[i/6*4+3],y=a[i+1];
-  const region=y<.5?regions.feet:tag===1&&y>1.25&&y<1.5?regions.coat:tag===16&&y>1.6?regions.face:null;
+  const region=y<.5?regions.feet:tag===coatMaterial&&y>1.25&&y<1.5?regions.coat:tag===16&&y>1.6?regions.face:null;
   if(!region)continue;
-  // Sum cross and dot products to estimate the yaw over the whole region.
-  region[0]+=a[i]*b[i+2]-a[i+2]*b[i];
-  region[1]+=a[i]*b[i]+a[i+2]*b[i+2];
-  region[2]++;
+  region.cross+=a[i]*b[i+2]-a[i+2]*b[i];
+  region.dot+=a[i]*b[i]+a[i+2]*b[i+2];
+  region.x+=a[i];region.z+=a[i+2];region.X+=b[i];region.Z+=b[i+2];
+  region.count++;
   if(region===regions.feet)assert.ok(Math.hypot(a[i]-b[i],y-b[i+1],a[i+2]-b[i+2])<1e-6);
 }
-for(const r of Object.values(regions))assert.ok(r[2]>0,'missing anatomical region');
-const yaw=([cross,dot])=>Math.atan2(cross,dot);
+for(const r of Object.values(regions))assert.ok(r.count>0,'missing anatomical region');
+// Remove the motion of each region's centroid. A shoulder turn also
+// translates the skull slightly when weight is on one leg. Measuring
+// about the world origin confuses this displacement with a gaze change.
+const yaw=({cross,dot,x,z,X,Z,count})=>Math.atan2(
+  cross-(x*Z-z*X)/count,dot-(x*X+z*Z)/count
+);
+console.log('Measured shoulder and head turns (rad)',yaw(regions.coat).toFixed(3),yaw(regions.face).toFixed(3));
 assert.ok(yaw(regions.coat)<-.2&&yaw(regions.coat)>-.95,'torso did not turn naturally');
 assert.ok(Math.abs(yaw(regions.face))<.1,'head followed the full shoulder turn');
 console.log('Verified portrait entry, exit, reduced motion, travel recovery, feet and gaze.');

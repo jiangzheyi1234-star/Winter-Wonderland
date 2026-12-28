@@ -9,7 +9,7 @@
   };
   // A separate compact normal stream keeps positions usable for terrain baking.
   const materials={plain:0,fabric:1,skin:2,hair:3,fur:4,gold:5,glass:6,ice:7,
-    pine:8,snow:9,stone:10,lake:11,wood:12,glow:13,paint:14};
+    pine:8,snow:9,stone:10,lake:11,wood:12,glow:13,paint:14,jersey:17,melton:18,leather:19,patent:20};
   // Weld coincident corners but retain creases. Two-sided ribbons can have
   // opposite winding at a seam, so align each contribution to the first face.
   const bins=new Int32Array(65536);
@@ -28,7 +28,7 @@
       const kind=s[k+3];
       // emit() assigns a single material to all three corners. Record
       // the end of a flat run as a complemented index for the second pass.
-      if(kind>=13&&kind!==16||kind===11){
+      if((kind>=13&&kind<=15)||kind===11){
         const start=i;
         do{i+=3;j+=18;k+=12;}while(i<n&&s[k+3]===kind);
         owners[start]=~i;

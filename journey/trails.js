@@ -342,7 +342,7 @@ window.createTrails=function(env){
       if(y>env.terrain(x,z))g.ell(x,y,z,r,r*1.19,r,'!f3fbff',4,2,t*4);
     }
   }
-  function shadow(g,x,z,y,size){
+  function shadow(g,x,z,y,size,onBank=false){
     const ground=env.height(x,z),lift=clamp((y-ground)/3.6);
     if(lift===1)return;
     const carpet=abs(x)<2.85&&z< -47&&z> -81,water=env.lake(x,z)&&!bridge(x,z);
@@ -350,7 +350,8 @@ window.createTrails=function(env){
       [190,204,231]:water?[59,119,173]:tint(x,z);
     const r=size*(1-.32*lift),deep=mix(floor,shade,.80*(1-lift));
     const penumbra=mix(floor,shade,.34*(1-lift));
-    const h=office(x,z)?.088:.043;
+    // Keep the close-up contact shadow below the sole on the sloping bank.
+    const h=onBank?.0004:office(x,z)?.088:.043;
     const point=(X,Z)=>[X,env.height(X,Z)+h,Z];
     const center=point(x,z);
     // Offset successive rings away from the moon, tapering the far end.

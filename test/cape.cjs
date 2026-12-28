@@ -4,6 +4,7 @@
 const assert=require('node:assert/strict');
 global.window=global;
 require('../journey/drawing.js');
+require('../journey/rig.js');
 const {sleeve,cape}=require('../journey/traveler.js');
 const {min,max,PI,cos}=Math;
 const g=artist(),clothing=[],arms=[],buckets=[];

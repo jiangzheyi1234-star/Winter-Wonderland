@@ -1,5 +1,5 @@
 // Every resident has its own home range. Encounters happen in the 3D world.
-window.createField=function(env,ctrl,notify) {
+window.createField=function(env,ctrl,notify,rehearsal) {
   'use strict';
   const {p,skyway}=ctrl,{sin,cos,atan2,PI,abs,min,max,hypot,random,floor}=Math;
   const species=[
@@ -31,7 +31,7 @@ window.createField=function(env,ctrl,notify) {
   ].map(([type,name,x,z,id,words])=>({type,name,x,z,id,words,y:env.height(x,z)}));
   const key='aurora.pals.journey.1';
   let saved={};
-  try{saved=JSON.parse(localStorage.getItem(key))||{};}catch{}
+  if(!rehearsal)try{saved=JSON.parse(localStorage.getItem(key))||{};}catch{}
   const friends=new Set([0]),bells=new Set(),presents=new Set();
   if(Array.isArray(saved.presents))for(const n of saved.presents)if([0,1,2,3].includes(n))presents.add(n);
   const trails=createTrails(env);
@@ -51,7 +51,7 @@ window.createField=function(env,ctrl,notify) {
   const remaining=(list,i,limit)=>min(limit,max(0,((Number(list?.[i])||0)-Date.now())/1000));
   const expiry=a=>a.sleep>0?Math.round(Date.now()+1000*a.sleep):0;
   function save(){
-    if(ctrl.rig.lakeVisit)return;
+    if(rehearsal||ctrl.rig.lakeVisit)return;
     try{localStorage.setItem(key,JSON.stringify({ally:state.ally,fruit:state.fruit,friends:[...friends],bells:[...bells],
       presents:[...presents],starlit:state.starlit,picked:fruit.map(expiry),resting:wildlife.map(expiry),
       x:skyway.saved?.x??p.x,z:skyway.saved?.z??p.z,yaw:skyway.saved?.yaw??ctrl.rig.explorationYaw??ctrl.rig.yaw}));}
@@ -322,11 +322,12 @@ window.createField=function(env,ctrl,notify) {
     const sy=sin(cam.yaw),cy=cos(cam.yaw),sp=sin(cam.pitch),cp=cos(cam.pitch);
     const ahead=a=>((a.x-cam.x)*sy-(a.z-cam.z)*cy)*cp+(a.y-cam.y)*sp>-.45;
     if(hypot(cam.x-p.x,cam.z-p.z,cam.y-p.y-1)>.94){
-      if(!cam.focus)shadow(g,p.x,p.z,p.y,.42);
+      if(!cam.focus)shadow(g,p.x,p.z,p.y,.42,cam.balance===1);
       const hero=g.local(p.x,p.y+.003,p.z,p.yaw+(cam.portraitTurn||0));
       drawTraveler(hero,p.phase,p.grounded?p.move:p.flying?.15:.56,t,0,p.flying,skyway.sparkle,
-        {lean:p.lean,bank:p.bank,land:p.land,steps:p.steps,acting:p.acting,camera:cam,flight:p.flying,grounded:p.grounded,detail:hypot(ax,az,ay+.31)<3.9});
-      if(p.flying)drawGlider(hero,t);
+        {lean:p.lean,bank:p.bank,land:p.land,steps:p.steps,acting:p.acting,motion:p.motion,camera:cam,flight:p.flying,grounded:p.grounded,detail:hypot(ax,az,ay+.31)<3.9});
+      const deploy=p.motion?.deploy??(p.flying?1:0);
+      if(deploy>0)drawGlider(hero,t,deploy);
     }
     const b=buddy;
     const cut=a=>cam.macro>.15&&hypot(cam.x-a.x,cam.y-a.y-1,cam.z-a.z)<1.13;

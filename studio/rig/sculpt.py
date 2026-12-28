@@ -1,7 +1,7 @@
-"""Build the traveller's expressive face from the CC0 VRoid beta female base.
+"""Build the traveller's expressive face and hands from the CC0 VRoid beta female base.
 
 Run python studio/rig/sculpt.py to use the small included mesh. The --vrm
-option imports just the facial geometry and morphs from the original GLB.
+option imports facial geometry, morphs and hand skinning from the source VRM.
 The compiler works in millimetres relative to the chin, with -Z forward.
 """
 from pathlib import Path
@@ -365,3 +365,6 @@ if __name__=="__main__":
     args=parser.parse_args()
     if args.vrm:extract(args.vrm)
     pack()
+    import hands
+    if args.vrm:hands.extract(args.vrm)
+    hands.pack()

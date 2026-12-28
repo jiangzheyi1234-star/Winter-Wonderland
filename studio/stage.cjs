@@ -5,7 +5,7 @@ const fs=require('node:fs'),path=require('node:path');
 global.window=global;
 global.alpineDome=true;
 for(const part of ['drawing','trees','town','citadel','isles','starfir','festival','snow','icegarden','valley','spirits',
-  'acting','rig','face','features','locks','traveler','snowpath','royalfriends','crown','treads','skyway','footwork','control',
+  'acting','rig','face','features','locks','traveler','snowpath','royalfriends','crown','treads','skyway','footwork','leap','control',
   'trails','moonwings','lanterns','sleigh','field'])require('../journey/'+part+'.js');
 const {direct,atlas,samplePose,fps,hz,length}=require('./performance.cjs'),performanceTake=direct();
 global.drawBlenderShore=()=>{}; // native editable objects are already in shore.blend

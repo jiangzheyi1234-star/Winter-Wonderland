@@ -12,6 +12,12 @@ The source for the skin topology and the initial facial shape deltas is **Base_F
 
 The input file was `base-female.vrm` with SHA-256 `1995f174f6c8f2211f3c56c9e5fe4f9daf27ee5e648f129479582a259238149b`. The source archive contains the extracted numeric data in `studio/rig/base.npz`. The compiler selects two skin patches, reshapes the head, lips and eyelids, and produces the two detail levels and sparse expression controls in `journey/rig.js`. The game supplies its own eyes, hair, face painting, costume, motion, and rendering. It makes no runtime request for the source VRM or any remote model. This credit addresses this specific beta sample only.
 
+## Hand geometry in the 雾灰 edition
+
+The hands use the same **Base_Female** beta VRM by VRoid Project, pixiv Inc. (CC0 1.0, SHA-256 as above). The selected right-hand skin, skinning weights and bind joints are stored in `studio/rig/hands.npz`. The compiler retains the connected skin patch, welds UV seams and omits separate nail shells. It fits the wrist to the cuff, adjusts the finger pivots and adds original vertex colours for the knuckles and nail beds. The game mirrors that patch and animates both hands independently. No external textures or separate model loader are required.
+
+Run `python -B studio/rig/sculpt.py` to rebuild both the face and hands in `journey/rig.js` from the included numeric sources. Use `python -B studio/rig/hands.py` for a hand-only rebuild. Both compilers also accept `--vrm path/to/base-female.vrm` to re-extract their data from the verified source file.
+
 ## Original Christmas Snow Globe scene
 
 - Repository: https://github.com/talizen/christmas-snow-globe

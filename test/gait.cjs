@@ -3,7 +3,7 @@
 // solver without a renderer. Open ground isolates locomotion from collision.
 const assert = require('node:assert/strict');
 global.window = global;
-for (const script of ['skyway', 'footwork', 'control']) require('../journey/' + script + '.js');
+for (const script of ['skyway', 'footwork','leap','control']) require('../journey/' + script + '.js');
 
 const { abs, atan2, cos, hypot, max, min, PI, round, sin } = Math;
 const angle = a => atan2(sin(a), cos(a));

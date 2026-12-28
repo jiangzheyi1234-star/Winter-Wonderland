@@ -2,16 +2,351 @@
 // with progressively more time lag and lift toward the tips. No screen-space
 // offset: the same silhouette is used in profile, in a mirror and in Blender.
 'use strict';
-window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inner,shadow,brown,chestnut,light,edge}){
+// Integrate once per simulation step. A mirror, an extra pass for a portrait
+// and the two mesh densities must all see the same set of bend angles.
+window.createSnowHairMotion=function createSnowHairMotion(){
+  const {min,max,abs,sin,cos,ceil,atan2}=Math;
+  const bounded=(v,b)=>min(b,max(-b,Number.isFinite(v)?v:0));
+  const rate=(a,b,h)=>atan2(sin(a-b),cos(a-b))/h;
+  const trim=v=>v>0?max(0,v-.09):min(0,v+.09);
+  // Each row contains [lift, crosswind, trailing angle, twist] at the
+  // scalp, upper third, middle and tip. Frequencies differ with weight.
+  const scales=[.84,1.04,.94,1.19];
+  const pose={active:false,flow:null,layers:scales.map(()=>new Float64Array(16))};
+  const chains=scales.map(scale=>({
+    angle:new Float64Array(16),speed:new Float64Array(16),
+    freq:[0,27*scale,19*scale,14*scale]
+  }));
+  const limit=[.34,.32,.30,.43],damping=[0,.65,.49,.41];
+  // One chain per guide, independent of drawing order and LOD. The first
+  // eight grow from the exposed temple, then two banks of nine at the
+  // nape and four loose wisps at each ear. Lengths are in metres.
+  const lengths=[.56,.73,.76,.55,.75,.73,.64,.58,
+    .66,.71,.77,.75,.72,.75,.69,.65,.68,
+    .71,.79,.82,.88,.83,.86,.82,.78,.69,
+    .416,.503,.591,.678,.517,.588,.66,.731];
+  const guides=pose.guides=lengths.map(()=>new Float64Array(24));
+  const chainsLong=lengths.map((length,id)=>{
+    const seed=id*2.39996323+.41,loose=id<8||id>=26;
+    const scale=Math.sqrt(.68/length)*(1+.186*cos(seed)+(loose?.05:-.09));
+    return {angle:new Float64Array(24),speed:new Float64Array(24),wake:new Float64Array(6),
+      spin:0,side:0,push:0,response:.024+.086*(1-cos(seed)),
+      inertia:1.22*(1-.71*cos(seed)),scale,exposed:id<8?1:id<17?.43:id<26?.78:.94,
+      spread:sin(seed),weight:cos(1.73*seed),bank:id<8?id:id<26?8+(id-8)%9:17+id-26};
+  });
+  // The four channels describe bending in the wind, lateral sway, drag
+  // behind the head and torsion. The scalp samples stay fixed at zero.
+  // Each free joint receives a smaller share of the direct acceleration
+  // and a larger share of torque from its parent. Drag follows local
+  // angular speed, so a rapid turn cannot drive an undamped tail whip.
+  const target=new Float64Array(4);
+  function longHair(count,h,drive,kick,air){
+    let moving=false;
+    const slip=pose.flow||0;
+    for(let id=0;id<chainsLong.length;id++){
+      const {angle,speed,wake,scale,spread,weight,exposed,bank}=chainsLong[id];
+      const out=guides[id];
+      const gust=air?air[bank]*exposed:0;
+      const eddy=air?air[(bank+7)%air.length]*exposed:0;
+      const strand=chainsLong[id];
+      const response=1-Math.exp(-h*count/strand.response);
+      strand.spin+=response*(drive[3]-strand.spin);
+      strand.side+=kick[1];strand.push+=kick[2];
+      const sideKick=strand.side*response,backKick=strand.push*response;
+      strand.side-=sideKick;strand.push-=backKick;
+      // A curled lock presents an oblique face to the air. Part of
+      // the turn lifts it; an adjacent fold presents the opposite face.
+      const banked=.46*exposed*(weight*strand.spin+spread*(wake[5]-slip));
+      target[0]=banked+drive[0]*((id<8?1.48:1.17)+.086*spread)+.12*gust+.045*eddy;
+      target[1]=.49*banked+drive[1]*(1-.09*weight)+.151*gust+.057*eddy;
+      target[2]=drive[2]*(1+.16*weight)+.064*eddy;
+      target[3]=strand.spin*(.94+.119*spread)+.067*eddy-.041*gust;
+      wake[0]=slip;
+      for(let step=0;step<count;step++)for(let i=5;i>=1;i--){
+        const u=i*.2,w=(36-20*u)*scale;
+        const direct=i===1?1:.37-.21*u;
+        const spring=w*w*h,friction=(1.58-.5*u+.07*weight)*w;
+        const drag=h/(h+(.008+.018*u)*strand.inertia/scale);
+        wake[i]+=(wake[i-1]-wake[i])*drag;
+        for(let a=0;a<4;a++){
+          const k=4*i+a,v=speed[k];
+          const aim=direct*target[a]+(1-direct)*angle[k-4];
+          const impulse=a===0?1.58*kick[0]:a===1?sideKick:a===2?1.83*backKick:0;
+          const force=impulse*(.19+.81*direct)/count;
+          speed[k]=v*(1-h*(friction+1.18*abs(v)))+spring*(aim-angle[k])+force;
+          angle[k]+=h*speed[k];
+        }
+      }
+      for(let i=1;i<=5;i++){
+        const u=i*.2,reach=u*(1.73-.73*u),lag=wake[i]-slip;
+        for(let a=0;a<4;a++){
+          const k=4*i+a,trail=a===2?1.04*lag:a===1?-.19*lag:0;
+          const x=angle[k],r=x/limit[a];
+          out[k]=reach*(x/Math.sqrt(1+r*r)+trail/Math.sqrt(1+4*trail*trail));
+          if(abs(x)>.000015||abs(speed[k])>.00024)moving=true;
+        }
+      }
+    }
+    return moving;
+  }
+  let px,py,pz,lastYaw,lastLook,lastPitch,lastRoll,clock,flow,flowRate;
+  function settle(){
+    for(const c of chains){c.angle.fill(0);c.speed.fill(0)}
+    for(const c of chainsLong){
+      c.angle.fill(0);c.speed.fill(0);c.wake.fill(0);
+      c.spin=c.side=c.push=0;
+    }
+    for(const row of guides)row.fill(0);
+    for(const row of pose.layers)row.fill(0);
+    pose.active=false;
+  }
+  function reset(){
+    px=py=pz=clock=flow=flowRate=0;
+    lastYaw=lastLook=lastPitch=lastRoll=undefined;
+    pose.flow=null;settle();
+  }
+  function tick(dt,input={}){
+    if(!(dt>0&&Number.isFinite(dt)))return pose;
+    dt=min(.25,dt);clock+=dt;
+    const {grounded,flying}=input;
+    const vx=bounded(input.vx,26),vy=grounded&&!flying?0:bounded(input.vy,16),vz=bounded(input.vz,26);
+    const yaw=Number.isFinite(input.yaw)?input.yaw:0;
+    const look=bounded(input.headYaw,1.6),pitch=bounded(input.headPitch,1.3),roll=bounded(input.headRoll,1.3);
+    const spin=bounded(rate(yaw,lastYaw??yaw,dt),10);
+    const turn=Number.isFinite(input.turn) ? .72*spin+.28*bounded(input.turn,9) : spin;
+    const glance=trim(bounded(rate(look,lastLook??look,dt),4));
+    const nod=trim(bounded(rate(pitch,lastPitch??pitch,dt),3));
+    const bank=trim(bounded(rate(roll,lastRoll??roll,dt),3));
+    // Difference world velocities before rotating into head space. Merely
+    // turning in place must not create a fictitious lateral launch.
+    const c=cos(yaw+look),s=sin(yaw+look),dx=vx-px,dz=vz-pz;
+    const side=c*vx+s*vz,back=c*vz-s*vx;
+    const kick=[-.48*bounded(vy-py,10),-.49*bounded(c*dx+s*dz,7),
+      -.52*bounded(c*dz-s*dx,7),0];
+    px=vx;py=vy;pz=vz;lastYaw=yaw;lastLook=look;lastPitch=pitch;lastRoll=roll;
+    // Reuse the ambient gust at the roots. Movement exposes the hanging
+    // layers to it; at rest the original painted breeze remains unchanged.
+    const walk=max(0,bounded(input.walk,1)),run=max(0,bounded(input.run,1));
+    const deployed=input.deploy??(flying?1:0);
+    const exposure=deployed+(1-deployed)*(.47*walk+.53*run);
+    const gust=.57*sin(1.66*clock)+.27*sin(2.71*clock)+.16*sin(.82*clock);
+    const wind=bounded(input.wind,8)+exposure*gust*1.44;
+    const drive=[-.023*vy-1.21*bounded(input.land,.11)+.061*deployed+.014*wind,
+      -.025*side+.048*wind+.078*bank,-.014*back+.093*nod,-.074*turn-.129*glance];
+    const count=ceil(dt*240-1e-9)||1,h=dt/count;
+    // Ease the changing flow separately from the initial acceleration.
+    if(Number.isFinite(input.flow)){
+      const target=max(0,min(1,input.flow));
+      for(let i=0;i<count;i++){
+        flowRate+=h*(225*(target-flow)-24*flowRate);
+        flow+=h*flowRate;
+      }
+      if(abs(flow-target)<1e-5&&abs(flowRate)<1e-4){flow=target;flowRate=0}
+      pose.flow=max(0,min(1,flow));
+    }else pose.flow=null;
+    if(!pose.active&&!drive.some(Boolean)&&!kick.some(Boolean)&&!input.air?.some(Boolean)&&!pose.flow)return pose;
+    // A short impulse acts directly on every layer. Air resistance and
+    // restoring torque then travel down the chain, allowing a free rebound.
+    let moving=longHair(count,h,drive,kick,input.air);
+    for(let j=0;j<chains.length;j++){
+      const {angle,speed,freq}=chains[j],out=pose.layers[j];
+      for(let step=0;step<count;step++)for(let i=3;i>=1;i--){
+        const w=freq[i],spring=w*w*h,drag=1-2*damping[i]*w*h;
+        const direct=i===1?1:i===2?.22:.11;
+        for(let a=0;a<4;a++){
+          const k=4*i+a;
+          const target=drive[a]*direct+angle[k-4]*(1-direct);
+          speed[k]=drag*speed[k]+spring*(target-angle[k])+kick[a]*(.27+.73*direct)/count;
+          angle[k]+=speed[k]*h;
+        }
+      }
+      for(let k=4;k<16;k++){
+        const a=angle[k],r=a/limit[k%4];
+        out[k]=a/Math.sqrt(1+r*r);
+        if(abs(a)>.000015||abs(speed[k])>.00024)moving=true;
+      }
+    }
+    if(moving)pose.active=true;
+    else settle();
+    return pose;
+  }
+  reset();
+  return {reset,tick,pose};
+};
+
+window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inner,shadow,brown,chestnut,light,edge,motion,h}){
   const {sin,cos,abs,PI,min,max}=Math;
+  m=motion?.flow??m;
+  const layersInMotion=motion?.active||motion?.flow>0||motion?.nape>0?motion.layers:null;
+  // Evaluate contact in the actual torso frame. Head roll, head turn and
+  // the tilt of the upper body need not agree. In particular the returning
+  // sleeve should push only the tips that are about to brush it.
+  const support=h?.support;
+  const seams=[];
+  if(support)for(const {shoulder,elbow,wrist} of support.arms){
+    const seam=(a,b,end)=>{
+      const dx=(b[0]-a[0])*end,dy=(b[1]-a[1])*end,dz=(b[2]-a[2])*end;
+      seams.push({a,dx,dy,dz,d:1/(dx*dx+dy*dy+.00035)});
+    };
+    seam(shoulder,elbow,1);seam(elbow,wrist,.74);
+  }
+  function glanceOffCoat(a,b){
+    if(b[1]>1.68)return;
+    const {q,pelvis}=support,P=h.p(b[0],b[1],b[2]);
+    const X=P[0]-q.x,Z=P[2]-q.z,d=1/(q.s*q.s);
+    const x=(X*q.a+Z*q.b)*d,y=(P[1]-q.y)/q.s,z=(Z*q.a-X*q.b)*d;
+    const level=ease((1.59-y)*8);
+    // Smooth shoulder and back profile. A small margin allows for the
+    // ribbon's depth and the spline between neighbouring guide knots.
+    let boundary=.163-.036*ease((abs(x)-.06)*6)+.016*coat;
+    if(pelvis){
+      const X=P[0]-pelvis.x,Z=P[2]-pelvis.z,inv=1/(pelvis.s*pelvis.s);
+      const side=(X*pelvis.a+Z*pelvis.b)*inv,depth=(Z*pelvis.a-X*pelvis.b)*inv;
+      // As a turn compresses the cloth, carry the contact region up to
+      // the shoulder blades before the guide tip meets the lower panel.
+      const height=(P[1]-pelvis.y)/pelvis.s,lap=ease((1.44+.15*coat*velocity-height)*3.72);
+      // The broad back pleats hang free of the waist below the shoulder blades.
+      const drape=.026*ease((1.28-height)*5);
+      const lower=.181+drape+.019*coat+.025*velocity-.035*ease((abs(side)-.083)*6);
+      boundary+=lap*(lower+z-depth-boundary);
+    }
+    for(const {a,dx,dy,dz,d} of seams){
+      // Maximise the depth of the rounded sleeve in the plane of
+      // the guide. A backswing exposes the elbow behind the shoulder.
+      const t=max(0,min(1,((x-a[0])*dx+(y-a[1])*dy+.079*dz)*d));
+      const u=x-a[0]-t*dx,v=y-a[1]-t*dy;
+      const r2=u*u+v*v;
+      boundary=max(boundary,a[2]+dz*t+.116-r2*(4+92*r2));
+    }
+    const delta=boundary-z;
+    if(delta<=-.03||!level)return;
+    const gap=level*(delta>.03?delta:(delta+.03)**2/.12);
+    // Change the tangent on its sphere of fixed radius. The soft cap
+    // distributes a deep contact along the next few links instead of
+    // folding back a single knot or changing the cut length.
+    const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];
+    const len=Math.hypot(dx,dy,dz),room=min(.55*len,.91*len-dz);
+    if(room<1e-7)return;
+    const next=dz+room*Math.tanh(1.12*gap*q.s/(h.s*room));
+    const k=Math.sqrt(max(0,(len*len-next*next)/max(1e-18,dx*dx+dy*dy)));
+    b[0]=a[0]+k*dx;b[1]=a[1]+k*dy;b[2]=a[2]+next;
+  }
+  // Draw the long lengths in between the two wing hinges. As each tip
+  // drops clear of the spars it can fan out and follow the breeze again.
+  // Both the armature and the camera can turn relative to the head.
+  function glideClear(a,b){
+    const root=support.hero;
+    if(!root)return;
+    const p=h.p(b[0],b[1],b[2]),y=(p[1]-root.y)/root.s;
+    if(y>1.664)return;
+    const X=p[0]-root.x,Z=p[2]-root.z,inv=1/(root.s*root.s);
+    const z=(Z*root.a-X*root.b)*inv;
+    if(z<.01)return;
+    const x=(X*root.a+Z*root.b)*inv,force=ease(motion.deploy/.18);
+    const gather=force*ease((1.671-y)/.223)*ease((z-.01)/.088)*(1-.94*ease((1.36-y)/.22));
+    const fan=.82*force*ease((1.415-y)/.20)*Math.tanh(x/.053);
+    // Rotate the link without stretching it. Keep the preceding knot
+    // and the animated direction of the strand as the starting point.
+    const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],len=Math.hypot(dx,dy,dz);
+    const u=dx-len*(1.08*gather*Math.tanh(x/.15)-fan);
+    const v=dy-len*.51*gather,w=dz-len*.3825*gather*Math.tanh((z-.19)/.05);
+    const k=len/max(.000001,Math.hypot(u,v,w));
+    b[0]=a[0]+k*u;b[1]=a[1]+k*v;b[2]=a[2]+k*w;
+  }
+  // Carry the original segment vectors through rotations, starting at
+  // the fixed root. Never integrate here or write back to the simulation.
+  function release(rows,root,lane,gain,rear=false,start=0,anchor=null,clearance=0,fold=0){
+    if(!layersInMotion&&!support)return;
+    const angles=layersInMotion&&motion.guides?.[lane],n=rows.length-1;
+    // A branch may start between the edge and centre of the parent lock.
+    // Carry that short offset round with the parent before bending its tip.
+    const pin=anchor||rows[root];
+    let x=pin[0],y=pin[1],z=pin[2];
+    for(let i=root+1;i<=n;i++){
+      const p=i?rows[i-1]:anchor,b=rows[i],dx=b[0]-x,dy=b[1]-y,dz=b[2]-z;
+      x=b[0];y=b[1];z=b[2];
+      const u=start+(1-start)*(i-root-.5)/(n-root);
+      let lift=0,side=0,trail=0,twist=0;
+      if(angles){
+        const k=min(4,Math.floor(5*u)),j=4*k,l=(k+1-5*u)*gain,r=(5*u-k)*gain;
+        lift=l*angles[j]+r*angles[j+4];side=l*angles[j+1]+r*angles[j+5];
+        trail=l*angles[j+2]+r*angles[j+6];twist=l*angles[j+3]+r*angles[j+7];
+      }
+      // At rest, dissolve out of the opening pose as the first gust
+      // arrives. The heavier banks and flyaways keep their opening phase.
+      if(layersInMotion&&(!angles||motion.follow<1)){
+        const family=lane<17?lane:lane<26?lane+1:lane<30?lane-1:lane+1;
+        const source=layersInMotion[family%4],a=min(2,Math.floor(3*u)),b=4*a;
+        const p=(a+1-3*u)*gain,q=(3*u-a)*gain,s=angles?motion.follow:0;
+        lift=lift*s+(p*source[b]+q*source[b+4])*(1-s);
+        side=side*s+(p*source[b+1]+q*source[b+5])*(1-s);
+        trail=trail*s+(p*source[b+2]+q*source[b+6])*(1-s);
+        twist=twist*s+(p*source[b+3]+q*source[b+7])*(1-s);
+      }
+      // Keep the collar clear. The loose silhouette bends in the plane
+      // of the wind, while the nape rolls back over the shoulders.
+      const free=rear?min(1,max(0,(1.62-y)*3.9)):1;
+      // The ends hanging straight down have little horizontal lever arm.
+      // A rotation around the skull alone would leave them almost rigid on
+      // a sharp turn. Let the lower section swing across the back as well.
+      const sweep=rear?free*u:0;
+      const a=rear?free*(side+.13*lift)+sweep*(.38*side-.61*twist):lift+.31*side;
+      const yaw=rear?fold+(.8*free+.41*sweep)*twist:twist+trail-.18*side;
+      const X=dx*cos(a)-dy*sin(a),Y=dy*cos(a)+dx*sin(a);
+      const Z=dz*cos(yaw)+X*sin(yaw);
+      b[0]=p[0]+X*cos(yaw)-dz*sin(yaw);
+      // Preserve the gap above the sleeve while the lower ends catch
+      // up to a turn. The correction rolls off below the shoulder.
+      const guard=lane<12?max(0,1-3*abs(y-1.49)):
+        lane>=26?max(0,1-2.9*abs(y-1.4)):max(0,1-5*abs(y-1.47));
+      // The landing crouch brings the shoulders in front of the roots.
+      // Deflect the free length along the cloth until her back straightens.
+      const contact=coat*(rear?.17*guard+free*max(0,.03-downZ):
+        .43*u*ease((1.72-y)*6)*ease((.49-z)*4.12));
+      // The offline strip is pinned at the nape. Let the free length
+      // follow it, with the lighter layers flexing slightly more. Rotate
+      // before the shoulder projection, preserving every link length.
+      const cloth=rear?(motion?.bakedHair||0)*free*u*(.99+.12*cos(lane*2.41)):0;
+      const pitch=(rear?-(free+.64*sweep)*(trail+.75*lift)-clearance*guard-cloth:
+        -clearance*u-.78*trail-(2.84-2.16*u)*lift)-contact;
+      b[1]=p[1]+Y*cos(pitch)-Z*sin(pitch);
+      b[2]=p[2]+Z*cos(pitch)+Y*sin(pitch);
+      if(support)glanceOffCoat(p,b);
+      if(support&&motion?.deploy>0)glideClear(p,b);
+    }
+  }
   const auburn='#79545a',low='#463343',cool='#433345',umber='#342636';
-  const wind=(a,v=0)=>.57*sin(1.66*t-3.7*a+v)+.27*sin(2.71*t-5.82*a+v*1.73)
-    +.16*sin(.82*t-1.31*a-.35*v);
-  const air=.60+.29*sin(1.66*t)+.11*sin(2.71*t);
+  const wind=(a,v=0)=>stir*(.57*sin(1.66*t-3.7*a+v)+.27*sin(2.71*t-5.82*a+v*1.73)
+    +.16*sin(.82*t-1.31*a-.35*v));
+  // Gravity in head space. A tilted head rotates the roots, while the
+  // lengths below the ear gradually return towards world vertical.
+  const ease=x=>{const u=min(1,max(0,x));return u*u*(3-2*u)};
+  let downX=0,downZ=0;
+  if(h?.p){
+    const O=h.p(0,1.64,0),X=h.p(1,1.64,0),Z=h.p(0,1.64,1);
+    const scale=Math.hypot(X[0]-O[0],X[1]-O[1],X[2]-O[2])||1;
+    downX=max(-.4,min(.4,(O[1]-X[1])/scale));
+    downZ=max(-.10,min(.15,(O[1]-Z[1])/scale));
+  }
+  const weather=motion?.airflow;
+  // Models exported without a live controller get the same calm start.
+  const pulse=weather?.gust??ease((sin(.98*t-1.7)-.29)/.71);
+  const lateral=motion?.crosswind??weather?.side??(.062*ease(t*2)+.31*pulse);
+  const draft=motion?.tailwind??weather?.back??m;
+  // A breeze from behind presses the layers against the coat. The
+  // opposing wind has room to lift them clear. The velocity fallback is
+  // for poses exported without an air field.
+  const slip=weather?max(-.12,min(1,draft*1.1)):min(1,max(0,m));
+  const stir=min(1,2.1*(abs(lateral)+abs(slip))+.18*pulse);
+  // Fine strands relax with their parent guide. In a lull the brush
+  // strokes keep their own curl without an independent clock-driven sway.
+  const rippleAt=(phase,rate)=>sin(phase)*(1-stir)+stir*sin(phase+rate*t);
+  const air=.15+.44*pulse+.08*wind(.24);
+  const flicker=.33+.32*pulse+.35*m;
   // Controls below are in millimetres, measured from the chin looking at
   // the model head-on. Depth is positive towards the nose. The hairline
   // sweeps across the forehead, then folds over the ear under the clasp.
-  const gust=3.7+6.8*wind(.12)+2.1*stride+2.6*m;
+  const gust=1.1+9.8*lateral+flicker*5.8*wind(.12)+1.74*stride+1.9*m;
   const deep='#3d2d3d',mahogany='#50394a',umberLight='#674450';
   const layers=[
     // The two large root shapes sit below all the transparent gaps.
@@ -52,9 +387,17 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
         roots[j][3]*=[.73,.75,.78,.42,.64,.73][i-4];
         roots[j][4]*=.72;
       }
-      roots[j][0]-=a*(gust+3.1*wind(f*.52,.38*i)+1.79*sin(2.43*t-i));
+      roots[j][0]-=a*(gust+3.1*wind(f*.52,.38*i)+1.79*rippleAt(-i,2.43));
       roots[j][1]+=a*(4*air+1.96*wind(f,.23*i)+2.1*m);
-      roots[j][2]+=a*(1.6+3.3*air+1.46*sin(1.74*t+.89*i-f));
+      roots[j][2]+=a*(1.6+3.3*air+1.46*rippleAt(.89*i-f,1.74));
+      if(layersInMotion&&i>1&&i<10){
+        // Short fringe, in millimetres. It can lift and slide along the
+        // forehead, never move in towards the eye or below its old tip.
+        const q=layersInMotion[i%2?3:1],lift=q[4],side=q[5],twist=q[7];
+        roots[j][0]+=a*(13*twist-21*side+6*lift);
+        roots[j][1]+=a*max(0,12*lift);
+        roots[j][2]+=a*(7*abs(lift)+4*abs(side));
+      }
     }
     fringe(roots.map(r=>strand(r)),tones[i],i%3?low:deep,i===2||i===10?edge:i%3?light:null,i+11);
     if(!detail||i<2||i===10||i===11)continue;
@@ -118,8 +461,8 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
   for(const s of [-1,1]){
     const free=s<0?1:.33;
     const breeze=(.33+.67*air)*free;
-    const a=gust*free,b=(21+16*wind(.41,s*.14)+9*stride+7*m)*free;
-    const f=(47*wind(.78,.14*s)+26*stride+21*m)*free;
+    const a=gust*free,b=(6+26*lateral+13*wind(.41,s*.14)*flicker+6*stride+7*m)*free;
+    const f=(33*wind(.78,.14*s)*flicker+19*stride+16*m)*free;
     const c=31*breeze+f;
     function drapeSide(points,tone,hi,id){
       fringe(points.map(([x,y,z,w,d])=>strand(cap([x*s,y,z,w,d]))),tone,low,hi,id);
@@ -210,17 +553,26 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
   // A denser inner fall stays close to the neck. The outer layer has more
   // surface area in the wind. Speed carries it back rather than stretching it.
   const velocity=min(1,max(m,0)),up=.087*velocity+.037*velocity*velocity;
+  // Only the low, sheltered lengths brush the gathered coat. Air carries
+  // these same knots free of its back when the traveller is moving.
+  const coat=(motion?.compression||0)*(1-velocity);
+  // The sleeve sweeps back under the windward locks as the elbow rises.
+  // Before the running slipstream (.41 + .47) catches up, the curled
+  // ends need extra room. Rotate the free joints, not the roots.
+  const sleeve=velocity*(motion?.elbow||0),wake=sleeve*max(0,.88-velocity);
+  stride=motion?.gaitLag??stride;
   const cross=1-.51*velocity;
+  // Air passes along the back; the upper part stays over the coat.
+  // Tips catch much more of a gust, but no permanent horizontal offset.
   function flutter(u,k,seed,lift){
     const v=wind(k,.51*u+.16*seed);
     const second=sin(2.29*t-6.35*k+1.62*seed);
-    const yaw=k*k*(3-2*k);
-    const gust=cross*(.265+.113*v+.043*second+.028*u)*lift;
-    const drift=cross*(1-(1-k)**3)*(.148-.087*u+.025*v);
-    const ripple=.019*sin(6.2*k-1.74*t+.86*seed)*k;
-    return [yaw*(gust+.057*stride)+ripple+drift,
-      k*k*(up+gust*(.235+.23*lift)+.022*second)+.012*k*v,
-      k*(.353*velocity+.037*v)+.018*k*k*second];
+    const reach=ease(k),loose=.35+.32*lift;
+    const side=(.76*lateral+.057*v+.036*second*stir)*loose;
+    const ripple=.009*sin(6.2*k-1.74*t+.86*seed)*k*stir;
+    return [reach*(side+.038*stride+.45*downX)+ripple,
+      k*k*(up+.12*side*side+.013*second*stir)+.009*k*v,
+      k*(.407*slip+.022*v+.016*k*second*stir)+.34*reach*downZ];
   }
   // The wind field describes the directions in which strands want to
   // move. Rebuild their centre lines with the original length of each segment.
@@ -263,7 +615,19 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
     for(let i=guide.length-1;i>4;i--){
       const a=guide[i-1],b=guide[i];
       lengths[i-5]=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])*1.035;
-      const f=flutter(u,(i-4)/(guide.length-5),seed,lift);
+      const k=(i-4)/(guide.length-5),f=flutter(u,k,seed,lift);
+      // Split the last third of the curtain. Each curl has its own
+      // handedness and starts tapering at a slightly different height.
+      const curl=ease((k-.48)*1.92),phase=2.41*seed-.37;
+      // Preserve the collar's arc and the cut length. The back drops
+      // vertically past the shoulder blade, with a slight return into
+      // the small of the back. The outer layer rides over the inner one.
+      const fall=ease((k-.24)*2.38),outer=guide.length===12;
+      const depth=(outer?.301:.264)-.017*u*u-.016*curl;
+      f[2]+=fall*(depth-b[2])+.019*curl*cos(phase+4.7*k)+.017*(1-curl)*max(0,-u);
+      f[0]+=curl*(.026*sin(phase+5.8*k)+.016*cos(phase+10.2*k)-(outer?.043+.011*sin(phase):0)*k**3);
+      b[3]*=1-curl*(.38+.22*cos(phase+.91));
+      b[4]*=1-curl*.32;
       for(let n=0;n<3;n++)b[n]+=f[n];
     }
     settle(guide,4,lengths,.273-.129*velocity);
@@ -300,34 +664,59 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
      [-342.3,73.3,-1,13.3],[-416.5,70.9,-13,7.4],[-477.8,55.9,-23,9.5],[-522.3,40.5,-23,9.3],
      [-558.4,12.6,-23,9],[-580.7,-15.8,-39,6.3],[-600.8,-37.6,-74,3.4],[-603.9,-60,-100,0]]
   ];
+  // Follow the comb direction out of the part, then hang under gravity.
+  // Project a soft arc behind the shoulder instead of forcing every lock
+  // into the same flat plane. Rebuild with the exact cut length.
+  function hang(dx,dy,dz,u,j,p,liftOverCollar=0){
+    const len=Math.hypot(dx,dy,dz);
+    if(len<1e-8)return [0,0,0];
+    const q=1/len,phase=j*1.331;
+    const free=ease((u+.02)*2.33);
+    const root=.80-.39*free;
+    const bow=sin(phase+u*5.7+.33*stir*sin(.92*t+phase));
+    const ridge=stir*sin(phase*.73+u*7.44-t*1.56);
+    const lag=wind(u,phase*.18);
+    const force=.19+.81*free,loose=(j===0||j===7?1.25:1)-.10*cos(phase);
+    const tucked=max(0,1-.46*abs(j-5));
+    const curl=ease((u-.59)*2.45)*(.18*sin(phase+u*7)+.11*cos(phase*1.71+u*4.82));
+    const x=(1-free)*.66+.061+.13*bow+.22*(dx*q-.62)+.06*sin(phase)
+      -.21*tucked*(1-.52*free)+curl
+      +force*(downX+.9*lateral*loose+(.046+.081*pulse)*lag+.048*ridge+.028*stride);
+    const y=-.54-.46*free+.10*bow+.29*(dy*q+.4)+
+      force*(.18*slip+.19*lateral*lateral+.045*ridge);
+    // Each lock starts at a different point across the hairline.
+    // Let it round the shoulder until it clears the same scarf, then let
+    // gravity take over. A fixed fraction here would pull the shorter
+    // pieces through the sleeve and leave the longer ones in mid-air.
+    const rest=ease((p[2]+.32*len-.161-.018*cos(phase))*6.35);
+    const fall=rest+(ease((u-.35)*2.33)-rest)*max(0,slip)*.71;
+    const roll=.32+.91*ease(u*3.2);
+    const z=(roll+liftOverCollar+.13*dz*q-.21*tucked)*(1-fall)
+      +.115*sin(phase+u*5.2)-.041*fall+.84*slip*root+.019*lag
+      +force*(.65*downZ+.08*ridge);
+    const k=len/Math.hypot(x,y,z);
+    return [x*k,y*k,z*k];
+  }
   const falls=[];
-  const colorsWind=[mahogany,brown,'#453440',low,cool,'#3a2b39','#503b44','#574048'];
+  const colorsWind=[mahogany,brown,'#453440',low,'#4c3848','#503a43','#503b44','#574048'];
   for(let j=0;j<loose.length;j++){
     if(!detail&&(j===0||j===3||j===7))continue;
     const base=loose[j],n=base.length-1,phase=j*1.331;
     const r=[strand(base[0],1)];
     r[0][4]*=.34;
-    // Rotate rest tangents, never translate knots independently. The
-    // planes turn into the slipstream when walking, with a staggered
-    // response along each arc. Normalisation is implicit in the two
-    // rotations so even the hairpin bends retain their full rest length.
+    // Rebuild each tangent at its cut length before applying inertia.
     for(let i=1;i<=n;i++){
       const [x,y,z,w]=base[i],a=base[i-1],p=r[i-1],u=(i-.5)/n;
       const dx=(a[0]-x)*.001,dy=(y-a[1])*.001,dz=(a[2]-z)*.001;
-      const bend=(.32+.68*sin(u*1.56))*(.144*sin(1.61*t-2.46*u)
-        +.103*sin(2.22*t-4.15*u+phase)+.058*cos(3.51*t-7.4*u+.62*phase)-.105);
-      const tilt=(bend-(j===1?.024:j===2?.046:j===6?.023:0))*(1-.51*velocity)+velocity*(.103-.23*u)+.046*stride;
-      const twist=velocity*(.89-.4*max(0,1-3*u))+
-        sin(1.58*t+phase-4.2*u)*(.05+.04*u)+.025*sin(3.46*t-6.7*u);
-      const side=dx*cos(tilt)-dy*sin(tilt);
-      r.push([p[0]+side*cos(twist)-dz*sin(twist),p[1]+dy*cos(tilt)+dx*sin(tilt),
-        p[2]+side*sin(twist)+dz*cos(twist),w*.001,w*(.00024+.000044*cos(phase+6*u))]);
+      const q=hang(dx,dy,dz,u,j,p),width=w*(.73+.13*sin(phase+u*2));
+      r.push([p[0]+q[0],p[1]+q[1],p[2]+q[2],width*.001,width*(.00022+.000038*cos(phase+6*u))]);
     }
+    release(r,1,j,.88+.09*cos(phase),false,0,null,j===5?.46*wake:0);
     falls[j]=r;
-    fringe(r,colorsWind[j],j===0||j===1||j===6?deep:inner,null,64+j);
+    fringe(r,colorsWind[j],j===5?'#533b47':j===4||j===6?low:deep,null,64+j);
     if(!detail)continue;
     const filament=r.map(([x,y,z,w],i)=>{
-      const u=i/n,s=sin(PI*u),d=.005+.012*sin(phase+5.2*u-.78*t);
+      const u=i/n,s=sin(PI*u),d=.005+.012*rippleAt(phase+5.2*u,-.78);
       return [x+(.028*u*u+.36*w)*cross,y+.64*w+s*d+.024*u*u,
         z-.0034-.28*w+.026*velocity*u,(.00039+.000092*(j%3))*(.06+s**.55)];
     });
@@ -335,8 +724,8 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
     if(j===1||j===6){
       const arc=r.map(([x,y,z,w],i)=>{
         const u=i/n,p=sin(PI*u),k=(1-.75*velocity);
-        const lift=p*(.017+.027*sin(phase+4.77*u-.9*t))*k;
-        const reach=.018*u**3+.022*p*sin(5.11*u+phase*.53-.87*t);
+        const lift=p*(.017+.027*rippleAt(phase+4.77*u,-.9))*k;
+        const reach=.018*u**3+.022*p*rippleAt(5.11*u+phase*.53,-.87);
         return [x+reach*k+.48*w,y+.72*w+lift-.028*u**4,z-.45*w-.008*p,
           .00004+.00056*p**.52];
       });
@@ -393,17 +782,30 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
     for(let i=1;i<=n;i++){
       const u=(i-.5)/n,p=r[i-1],a=rows[i-1],b=rows[i];
       const dx=(a[0]-b[0])*.001,dy=(b[1]-a[1])*.001,dz=(a[2]-b[2])*.001;
-      const sway=(upper?.113:lower?.169:.154)*wind(u+.2,phase)*u;
-      const curve=twist*(upper?u**1.7:1)+.052*sin(1.61*t-4.2*u+phase)*u;
+      const sway=(upper?.113:lower?.169:.154)*wind(u+.2,phase)*u
+        -(upper?.59:0)*ease((u-.29)*1.55)*(1-.43*slip);
+      const curve=twist*(upper?u**1.7:1)+.052*rippleAt(phase-4.2*u,1.61)*u;
+      if(anchor){
+        const z=(k+u*(falls[parent].length-1-k))/(falls[parent].length-1);
+        const q=hang(dx,dy,dz,z,parent+.47,p);
+        r.push([p[0]+q[0],p[1]+q[1],p[2]+q[2],b[3]*.00077,b[3]*.00022]);
+        continue;
+      }
       const x=dx*cos(sway)-dy*sin(sway);
       r.push([p[0]+x*cos(curve)-dz*sin(curve),p[1]+dx*sin(sway)+dy*cos(sway),
         p[2]+dz*cos(curve)+x*sin(curve),b[3]*.001,b[3]*(upper?.00024:.00031)]);
     }
-    fringe(r,tone[j],j===2?'#bf7969':inner,j===1||j===3||j===9?edge:null,90+j);
+    if(anchor){
+      // At a sprint the inward hook of the lowest curl can catch the
+      // returning sleeve. Lead it aft as the arm swing grows.
+      const clearance=j===8?.58*velocity*velocity+.11*sleeve+2.28*wake:0;
+      release(r,-1,parent,.88,false,k/(falls[parent].length-1),anchor,clearance);
+    }else if(upper)release(r,2,j,.25+.11*j);
+    fringe(r,tone[j],j===2?'#bf7969':anchor?cool:inner,j===1||j===3||j===9?edge:null,90+j);
     if(detail&&(j===0||j===1||j===4||j===6||j===8||j===11)){
       const accent=r.map(([x,y,z,w],i)=>{
-        const u=i/n,p=sin(PI*u),a=phase-4.5*u+1.43*t;
-        return [x+(.38+.78*p)*w+.012*p*sin(a),y+w*.42+.011*p*cos(a),z-.38*w-.004*p,
+        const u=i/n,p=sin(PI*u),a=phase-4.5*u;
+        return [x+(.38+.78*p)*w+.012*p*rippleAt(a,1.43),y+w*.42+.011*p*rippleAt(a+PI/2,1.43),z-.38*w-.004*p,
           .000047+.00054*p];
       });
       line(accent,j===1?'#d89c75':j===6?'#b17661':inner,6);
@@ -453,15 +855,24 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
         if(a){
           const p=i?guide[i-1]:start,lag=j===0?.009:j===1?.051:.127;
           const dx=(a[0]-x)*.001,dy=(y-a[1])*.001,dz=(a[2]-z)*.001;
-          const tilt=lag*(.37+.63*u)*wind(.92*u,.347*j);
+          const collar=j===10?.16*(motion?.collar||0):0;
+          const tilt=lag*(.37+.63*u)*wind(.92*u,.347*j)+collar;
+          if(start||j===2||j===3||j===4){
+            const z=start?(k+u*(falls[parent].length-1-k))/(falls[parent].length-1):u;
+            const v=hang(dx,dy,dz,z,start?parent+.23:j===2?.21:j===3?.86:1.78,p,j===3?.39:0);
+            node[0]=p[0]+v[0];node[1]=p[1]+v[1];node[2]=p[2]+v[2];
+            guide.push(node);continue;
+          }
           const side=dx*cos(tilt)-dy*sin(tilt);
-          const phi=carry*(start?1:min(1,u*1.51))+.36*tilt;
+          const phi=carry*min(1,u*1.51)+.36*tilt;
           node[0]=p[0]+side*cos(phi)-dz*sin(phi);
           node[1]=p[1]+dx*sin(tilt)+dy*cos(tilt);
           node[2]=p[2]+side*sin(phi)+dz*cos(phi);
         }
         guide.push(node);
       }
+      if(start)release(guide,-1,parent,.93,false,k/(falls[parent].length-1),start);
+      else if(j>0&&j<5)release(guide,1,j,j===1?.24:j===2?.52:.86);
       line(guide,tint[j],7);
     }
   }
@@ -480,6 +891,10 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
     r[5][0]+=.047*tucked;
     r[6][0]+=.028*tucked;
     r[7][0]+=.016*tucked;
+    // The inner lock must clear the sleeve even when the head tilts.
+    r[5][2]+=.065*tucked;
+    r[6][2]+=.077*tucked;
+    r[7][2]+=.052*tucked;
   }
   const lengths=[1.102,1.047,.958,.989,1.015,.987,1.053,1.112,1.09];
   for(let j=-4;j<=4;j++){
@@ -495,9 +910,18 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
       [.182*u-.027*sin(j*3.17+.4),end,.348-.021*v,0,0]];
     dressCrown(under,u);
     drape(under,u,.46*j,.65+.12*u);
+    // As the pelvis settles, let the inner locks ride over the small
+    // of the back. At running speed the air already lifts these ends.
+    const tucked=max(0,-2*u-1);
+    const space=Math.hypot(.16*tucked*(motion?.nape||0),
+      .314*min(1,max(0,-2*u))*(motion?.collar||0));
+    const back=.19*max(0,min(1,1.6*(u+1),1.5-2*u))+.125*max(0,1-2*abs(u-.25));
+    const clearance=max(0,2*u-1)*(.14*velocity+.61*wake)+.29*tucked*(motion?.shoulder||0)
+      +space*(1-.79*velocity)+back*coat;
+    release(under,4,j+12,.73+.10*u,true,0,null,clearance);
     brush(under,1,j%2?shadow:low,inner,null,j+6,2);
   }
-  const outerEnd=[1.095,.975,.947,.872,.93,.886,.931,1.007,1.124];
+  const outerEnd=[1.076,.982,.995,.872,.913,.897,.963,.936,1.103];
   const colors=[cool,brown,shadow,chestnut,brown,low,chestnut,brown,low];
   for(let j=-4;j<=4;j++){
     const u=j/4,v=u*u,angle=u*1.43,x=.147*sin(angle),z=.028+.166*cos(angle);
@@ -515,15 +939,30 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
       [.249*u+.019+offset,end,.392-.022*v,0,0]];
     dressCrown(outer,u);
     drape(outer,u,j,.95+.38*v+.13*sin(j*1.28));
+    // The crosswind carries the outer layer across the back. The other
+    // edge just skims the raised sleeve on a fast turn.
+    const clearance=.245*coat*max(0,min(1,2*u+2.5,.25-3*u))+.085*sleeve*max(0,4*u-3);
+    release(outer,4,j+21,.91+.11*v,true,0,null,clearance);
     brush(outer,1,colors[j+4],j%2?low:inner,light,j+12,detail?3:2);
     if(detail){
       // A fine highlight rides the ridge. Its tip separates in silhouette.
       const dart=outer.slice(3).map(([x,y,z,w,d],i)=>{
-        const k=i/8;
-        return [x+s*(.32*w+.03*k*k*sin(3.21*k+1.87*j-.97*t)),y-k*k*.024,
-          z+d+.004*k,.00106*(.05+sin(k*PI)**.64)];
+        const k=i/8,split=ease((k-.48)*1.92),phase=1.87*j;
+        return [x+s*(.32*w+.034*split*rippleAt(4.63*k+phase,-.81)),y-split*(.017+.027*cos(j*2.4)),
+          z+d+.004*k,(.00116+.0015*split)*(.04+sin(k*PI)**.72)];
       });
       line(dart,j%2?inner:umber,3);
+      if(j%2===0){
+        // Fine underfold. Its base follows the main lock exactly, then it
+        // turns away from the tip with a softer, slightly warmer edge.
+        const filament=outer.slice(5).map(([x,y,z,w,d],i)=>{
+          const f=i/6,a=ease(f),phase=2.1*j;
+          const gap=.022*rippleAt(phase+4.84*f,.73)+.029*cos(1.74*j+3.76*f);
+          return [x-.51*s*w+a*gap,y+.038*a*rippleAt(phase*.26+j,.19),
+            z+.83*d+.011*a,(.0017+.0029*sin(f*PI))*(.03+sin(f*PI))];
+        });
+        line(filament,j%4?mahogany:low,4);
+      }
       if(abs(j)===4||j===1||j===-2){
         const wing=outer.slice(2).map(([x,y,z,w,d],i)=>{
           const k=i/9,reach=Math.min(1,k*3.15);
@@ -542,7 +981,7 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
       const u=wind(.4,seed*.14),v=wind(.74,seed*.17),w=wind(1,seed*.14);
       const near=s>0;
       const lift=near?.068+.031*k:.027+.016*k;
-      const sweep=near?1:.94;
+      const sweep=.026+.84*lateral;
       const plane=.033*j;
       const dx=f=>cross*sweep*f;
       const locks=[[.105*s,1.843,.059+.49*plane,.012,.006],
@@ -557,8 +996,8 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
       // even when the current is opposing a sharp turn.
       for(let i=3;i<locks.length;i++){
         const q=(i-2)/5;
-        if(s<0)locks[i][0]+=.036*sin(PI*q)+.027*cos(2.14*k+t-.74*q)*q;
-        locks[i][1]+=(s>0?.052:.031)*q*sin(4.9*q+seed-.96*t);
+        if(s<0)locks[i][0]+=.036*sin(PI*q)+.027*stir*cos(2.14*k+t-.74*q)*q;
+        locks[i][1]+=stir*(s>0?.052:.031)*q*sin(4.9*q+seed-.96*t);
       }
       if(j>=2){
         for(let i=2;i<locks.length;i++){
@@ -569,11 +1008,12 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
       }
       // The exposed locks catch more air than the heavier underlayer.
       // Deflect upward along the current, especially at the outside tips.
-      const catchWind=(s>0?1:.39)*(.5+.28*sin(1.66*t-.54*j-.92)+.22*sin(2.33*t+1.19*j-.81));
+      const catchWind=(s>0?1:.39)*(.32*pulse+.126*sin(1.66*t-.54*j-.92)+.10*sin(2.33*t+1.19*j-.81));
       for(let i=3;i<locks.length;i++){
         const a=(i-2)/5,reach=a*a*(3.-2.*a);
-        locks[i][0]+=reach*cross*(.11*catchWind+.027*sin(seed-.91*t));
-        locks[i][1]+=cross*(.18*catchWind*reach-.028*a*cos(.96*t-2.45*a+seed));
+        locks[i][0]+=reach*(stir*cross*(.07*catchWind+.017*sin(seed-.91*t))+.31*downX);
+        locks[i][2]+=.116*sin(PI*a)*a-(.034+.037*k)*reach+.21*(slip-m)*reach;
+        locks[i][1]+=stir*cross*(.18*catchWind*reach-.028*a*cos(.96*t-2.45*a+seed));
       }
       if(!near){
         for(let i=1;i<locks.length;i++){
@@ -585,6 +1025,12 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
       }
       const length=near?.517+.214*k:.416+.262*k;
       settle(locks,2,[.19,.223,.221,.197,.169].map(w=>w*length),.102);
+      // On the scarf side, curl the trailing edge in behind the
+      // cloth. The opposite side follows the coat through a landing.
+      const clearance=near?.072*k*k*velocity:
+        .312*k*k*(motion?.collar||0)*(1-.6*velocity)+k*(.104+.105*k*k)*coat;
+      release(locks,2,26+j+(s>0?4:0),.96-.05*k,true,0,null,clearance,
+        near?.169*k*k*velocity:0);
       brush(locks,1,j%2?brown:shadow,inner,j===0?light:null,24+j+s,4);
       if(detail){
         const fly=locks.map(([x,y,z,r],i)=>{

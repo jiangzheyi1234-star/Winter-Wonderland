@@ -8,6 +8,12 @@ window.createTravelerControl = function createTravelerControl(env) {
   const skyway=createSkyway(env,p,rig), gait=footwork(env,p,()=>skyway.onIce);
   const radius=.34, height=1.82;
   let vx=0,vy=0,vz=0,jumpHeld=false,grace=0,buffered=0;
+  const ease=x=>(x=clamp(x,0,1),x*x*(3-2*x));
+  // Take the input immediately. Build force through the toe instead of
+  // teleporting from a planted foot to full upward speed in one frame.
+  const pushTime=.068,pushSpeed=7.41,gravity=23;
+  const leap=window.snowLeap;
+  let jump=null;
   const calm=!!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   let arm=rig.distance,elapsed=0,lift=0,turnRate=0;
   let floorY=0,pace=0,impact=0,settled=false;
@@ -68,7 +74,7 @@ window.createTravelerControl = function createTravelerControl(env) {
     p.speed=p.phase=p.move=0; p.grounded=true; p.flying=false;
     vx=vy=vz=grace=buffered=lift=elapsed=turnRate=pace=impact=0;
     p.lean=p.bank=p.land=0;floorY=p.y;settled=false;
-    jumpHeld=false; arm=14;gait.reset();
+    jumpHeld=false;jump=null; arm=14;gait.reset();
   }
   function place(x,z) {
     if (!Number.isFinite(x)||!Number.isFinite(z)) return false;
@@ -100,6 +106,11 @@ window.createTravelerControl = function createTravelerControl(env) {
   }
   function fly() {
     skyway.cancel(true);
+    // Capture the last stride before flight clears its jump keys.
+    if(!p.flying&&p.motion&&p.steps&&!p.motion.deploy){
+      p.motion.launch={...p.steps,feet:p.steps.feet.map(f=>({...f})),land:p.land};
+    }
+    jump=null;p.land=impact=0;
     p.flying=!p.flying;
     vy=p.flying&&p.grounded?3.5:0;
     p.grounded=false;grace=buffered=0;
@@ -122,17 +133,47 @@ window.createTravelerControl = function createTravelerControl(env) {
     vx+=(tx-vx)*gain; vz+=(tz-vz)*gain;
     if (abs(vx)<.0001) vx=0;
     if (abs(vz)<.0001) vz=0;
+    let rise;
     if (p.flying) {
       vy+=(ty-vy)*gain;
       if (abs(vy)<.0001) vy=0;
+      rise=vy*dt;
     } else {
+      if(jump&&jump.land>=0&&(jump.land+=dt)>=.34)jump=null;
       grace=p.grounded ? .08 : max(0,grace-dt);
       if (buffered>0 && grace>0) {
         buffered=grace=0;
-        vy=7.9;p.grounded=false;
+        // Off a ledge there is no loading foot. Spend the whole impulse
+        // immediately so the grace period also works on short platforms.
+        // A buffered press can land and take off in one display frame.
+        // Carry the arm balance and the weight already on the knees.
+        const follow=jump&&jump.swing>0?{swing:jump.swing,brace:jump.brace,
+          lead:jump.lead,load:jump.load,keys:jump.keys}:null;
+        const take=leap?.select(p.speed);
+        jump={age:p.grounded?0:take?.push??pushTime,land:-1,origin:p.y,initial:p.land,follow,take,
+          deck:p.grounded&&p.y-env.height(p.x,p.z)>.18,ledge:!p.grounded,force:0};
+        vy=p.grounded?0:7.8;p.grounded=false;
       }
       buffered=max(0,buffered-dt);
-      vy=max(-25,vy-23*dt);
+      if(jump&&jump.land<0){
+        // Integrate both sides of toe-off exactly, even at low refresh rates.
+        const a=jump.age,b=a+dt,take=jump.take;
+        const duration=take?.push??pushTime,speed=take?.launch??pushSpeed;
+        const g=take?.gravity??gravity,power=take?5:4;
+        jump.age=b;
+        rise=0;
+        if(a<duration){
+          const u=a/duration,v=min(1,b/duration);
+          rise=speed*duration/power*(v**power-u**power);
+          vy=speed*v**(power-1);
+        }
+        const free=max(0,b-max(a,duration));
+        rise+=free*(vy-.5*g*free);
+        vy=max(-25,vy-g*free);
+      }else{
+        vy=max(-25,vy-gravity*dt);
+        rise=vy*dt;
+      }
     }
     const dx=vx*dt,dz=vz*dt;
     if ((dx||dz)&&!slide(dx,dz)) {
@@ -146,7 +187,7 @@ window.createTravelerControl = function createTravelerControl(env) {
       }
     }
     const ground=env.height(p.x,p.z);
-    const next=clamp(p.y+vy*dt,ground,64);
+    const from=p.y,fall=vy,next=clamp(from+rise,ground,64);
     p.grounded=false;
     if (next!==p.y&&blocked(p.x,next,p.z)) {
       // Clamp either foot or head to the first safe contact, including on a
@@ -166,12 +207,66 @@ window.createTravelerControl = function createTravelerControl(env) {
         vy=0;
       }
     }
+    if(jump&&jump.land<0&&p.grounded){
+      jump.land=rise<0?dt*clamp(1-(p.y-from)/rise,0,1):0;
+      jump.force=clamp(-fall/7.8,.15,1.2);
+    }
+  }
+  function jumpPose(){
+    const j=jump,t=j.age,l=j.land;
+    j.vy=vy;
+    // Use time to contact, not a fixed clip length. A downhill leap has
+    // room to hang longer and a low roof starts the reach earlier.
+    let floor=env.height(p.x,p.z);
+    // A vaulted roof is a solid, not a height-field sample. Only expect
+    // to land on it while there is still a support under the current path.
+    if(j.deck&&vy<=0&&p.y>=j.origin&&blocked(p.x,j.origin-.01,p.z))floor=max(floor,j.origin);
+    const gap=max(0,p.y-floor);
+    const g=j.take?.gravity??gravity;
+    const eta=(vy+Math.sqrt(vy*vy+2*g*gap))/g;
+    j.catch=l>=0?1:vy>0?0:1-ease((eta-.04)/.235);
+    if(j.take){
+      const k=j.keys=leap.sample(j.take,t,l,eta,vy<=0);
+      // Blend the actual last pose across a buffered second launch. A
+      // walking step can otherwise interrupt the landing between frames.
+      if(j.follow?.keys&&t<.151){
+        const w=ease(t/.151);
+        for(const field of leap.fields){
+          if(field==='drop')continue;
+          k[field]=j.follow.keys[field]*(1-w)+k[field]*w;
+        }
+      }
+      const press=ease(t/(j.take.push*.65));
+      if(j.ledge&&k.drop>0&&t<.15)k.drop=0;
+      k.drop+=j.initial*(1-press);
+      j.tuck=k.tuck;
+      j.load=clamp(k.drop/.106,0,1);
+      j.prepare=l<0?j.load:0;
+      j.recover=l<0?0:ease(l/.223);
+      j.swing=k.blend;
+      j.brace=max(j.catch,(j.follow?.brace||0)*(1-ease(t/.166)));
+      j.drive=k.drive;
+      return k.drop*(l<0?1:j.force);
+    }
+    j.tuck=ease((t-.067)/.206)*(1-j.catch)*(1-.31*ease((t-.31)/.26));
+    const press=ease(t/.042);
+    j.prepare=l<0&&!j.ledge?press*(1-ease((t-.042)/.073)):0;
+    j.load=l<0?j.prepare+(j.follow?.load||0)*(1-press):ease(l/.084)*(1-ease((l-.084)/.149));
+    j.recover=l<0?0:ease(l/.21);
+    const swing=ease((t-.025)/.141);
+    j.swing=(swing+(j.follow?.swing||0)*(1-swing))*(1-j.recover);
+    j.brace=max(j.catch,(j.follow?.brace||0)*(1-ease(t/.166)));
+    j.drive=ease((t-.046)/.122)*(1-ease((t-.168)/.243));
+    const rebound=ease((l-.181)/.067)*(1-ease((l-.248)/.092));
+    return l<0?j.prepare*(.103-.037*clamp(p.speed/4.52,0,1))+j.initial*(1-press)
+      :j.force*(.108*j.load-.014*rebound);
   }
   function step(dt,input={}) {
     if (!Number.isFinite(dt)||dt<=0) return p;
     dt=min(.25,dt); elapsed=min(.25,elapsed+dt);
     const priorX=p.x,priorZ=p.z,priorYaw=p.yaw,priorY=p.y;
     if(skyway.step(dt,input)){
+      jump=null;
       const stair=skyway.treadPose?.(dt);
       if(stair){
         gait.reset();p.steps=stair;p.phase=stair.phase;p.move=stair.walk;
@@ -190,6 +285,9 @@ window.createTravelerControl = function createTravelerControl(env) {
     // Let the foot pivot before pushing off in a radically different direction.
     const wanted=(f||r)?rig.yaw+atan2(r,f):p.yaw;
     const alignment=cos(wanted-p.yaw);
+    // Only a released movement control should excite the baked brake.
+    // A reversal still has its own live acceleration and angular drag.
+    if(p.motion)p.motion.noDrive=!(f||r);
     const drive=p.flying||!p.grounded?1:.032+.968*clamp((alignment-.069)*1.147,0,1);
     const speed=base*boost*drive/max(1,hypot(f,r));
     const tx=(s*f+c*r)*speed,tz=(s*r-c*f)*speed;
@@ -221,16 +319,27 @@ window.createTravelerControl = function createTravelerControl(env) {
       turnRate*=exp(-dt*35);
     }
     p.yaw+=twist;
-    gait.tick(dt,p.x-x,p.z-z,twist,vy,!!(f||r));
+    const compression=jump?jumpPose():0;
+    gait.tick(dt,p.x-x,p.z-z,twist,vy,!!(f||r),jump);
     if(p.grounded&&p.steps)p.move=p.steps.walk;
     if(!calm){
       // A planted step follows the ground immediately. The lens glides over
       // kerbs and bridge seams, without losing sight of the feet on a jump.
       const heightLag=p.flying?.29:.45;
-      floorY=p.y+clamp((floorY-p.y)*exp(-dt*(p.grounded?8.6:7)),-heightLag,heightLag);
+      // Follow only part of the rise. A fixed lag makes the character dip
+      // back down on screen while she is still climbing. As she lands the
+      // spring damps the remaining camera travel independently of her knees.
+      const offset=jump?.259*clamp(p.y-jump.origin,0,1.48)*(1-jump.recover):0;
+      const damping=jump?(p.grounded?15:28):(p.grounded?8.6:7);
+      const tail=(floorY-p.y+offset)*exp(-dt*damping)-offset;
+      floorY=p.y+clamp(tail,-heightLag,heightLag);
       if(abs(floorY-p.y)<.0001)floorY=p.y;
-      if(!wasGrounded&&p.grounded)impact=clamp((-fall-2.2)*.013,0,.09);
-      p.land+=(impact-p.land)*(1-exp(-dt*26));impact*=exp(-dt*12);
+      if(jump){
+        p.land=compression;impact=0;
+      }else{
+        if(!wasGrounded&&p.grounded)impact=clamp((-fall-2.2)*.013,0,.09);
+        p.land+=(impact-p.land)*(1-exp(-dt*26));impact*=exp(-dt*12);
+      }
       const running=clamp((p.speed-1.96)/2.56,0,1);
       pace+=(running-pace)*(1-exp(-dt*5.7));
       if(abs(running-pace)<.001)pace=running;
@@ -299,7 +408,9 @@ window.createTravelerControl = function createTravelerControl(env) {
     return guardFirs(cam,-sin(ray)*arm/span,lift/span,cos(ray)*arm/span,span+.13);
   }
   function camera(focal) {
-    const profile=!!rig.tracking,yaw=rig.yaw-(profile?2.113:0)+(rig.portraitTurn||0);
+    const profile=!!rig.tracking,hair=profile&&rig.rehearsal==='hair';
+    const side=hair?.838:rig.rehearsal==='wing'?.16:rig.rehearsal?1.85:2.113;
+    const yaw=rig.yaw-(profile?side:0)+(rig.portraitTurn||0);
     const sx=-sin(yaw),sz=cos(yaw);
     // Zoom deliberately towards the face, independent of wall avoidance.
     const close=clamp((4.45-rig.distance)/2.9,0,1);
@@ -312,8 +423,8 @@ window.createTravelerControl = function createTravelerControl(env) {
     const t=clamp((1.91-rig.distance)/.77,0,1);
     const macro=t*t*(3-2*t);
     const lag=settled?clamp(floorY-p.y,-.45,.45)*(1-portrait):0;
-    const pivot=p.y+skyway.correction+(profile?.941:1.08)+.29*portrait+.322*macro+lag;
-    const distance=rig.distance+.24*pace*(1-portrait)+2.53*vista;
+    const pivot=p.y+skyway.correction+(hair?1.205:rig.rehearsal==='wing'?1.113:profile?.941:1.08)+.29*portrait+.322*macro+lag*(rig.rehearsal==='wing'?.34:1);
+    const distance=rig.distance+(hair?0:.24*pace*(1-portrait))+2.53*vista;
     const probe=(a,d)=>sweep(pivot,sx*cos(a),sin(a),sz*cos(a),d);
     const nominal=probe(requested,distance);
     // If backed into a corner, use the vertical space above the traveller.
@@ -349,7 +460,9 @@ window.createTravelerControl = function createTravelerControl(env) {
     if(rig.portraitTurn)cam.portraitTurn=rig.portraitTurn;
     if(profile){
       cam.pitch=-tilt;
-      cam.focal=focal*(1.386-.102*lift);
+      // Reserve headroom for the upswing and keep the boots clear of the
+      // controls. Zooming in remains available for a closer hair study.
+      cam.focal=focal*((hair?1.70:1.224)-.102*lift);
     }
     return guardFirs(cam,dx,dy,dz,arm+.13);
   }

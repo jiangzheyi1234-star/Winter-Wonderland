@@ -10,7 +10,7 @@ global.localStorage = {
 global.winterMusic = { chime(note) { notes.push(note); } };
 for (const script of ['drawing', 'trees', 'town', 'citadel', 'isles', 'starfir', 'festival', 'snow', 'shore', 'icegarden', 'valley',
                       'spirits', 'acting', 'rig', 'face', 'features', 'locks', 'traveler', 'snowpath', 'royalfriends', 'crown', 'treads', 'skyway',
-                      'footwork','control', 'trails', 'moonwings', 'lanterns', 'sleigh', 'field']) {
+                      'footwork','leap','control', 'trails', 'moonwings', 'lanterns', 'sleigh', 'field']) {
   require('../journey/' + script + '.js');
 }
 
@@ -36,7 +36,7 @@ function mesh({data,surface}) {
   assert.equal(surface.length, data.length/6*4);
   for(let i=3;i<surface.length;i+=4) {
     const m=surface[i];
-    assert.ok(m>=0&&m<=16, 'undeclared material');
+    assert.ok(m>=0&&m<=20, 'undeclared material '+m);
     materials.add(m);
   }
   assert.ok(data.length > 0 && data.length % 18 === 0, 'expected whole XYZ/RGB triangles');
@@ -116,7 +116,7 @@ ctrl.home();
 checkActors();
 // The traveler's ribbons and locks are inked planes (14). The old
 // normal-driven hair shader (3) is no longer used for her hairstyle.
-for(const m of [1,2,4,5,6,7,8,9,10,11,12,13,14,15,16])
+for(const m of [1,2,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20])
   assert.ok(materials.has(m), 'missing material '+m);
 const ball=artist();
 ball.mat('glass').local(1,3,-1).ell(0,0,0,1,1,1,'#ff1155',24,16);

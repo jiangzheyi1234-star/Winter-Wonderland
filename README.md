@@ -1,10 +1,45 @@
-# 星铃物语 · 雪晴 | 湖风
+# 星铃物语 · 雪晴 | 松雪
 
 [在白桦湾看她浅笑](https://jiangzheyi1234-star.github.io/Winter-Wonderland/?view=portrait&scene=lake)　·　[开始旅程](https://jiangzheyi1234-star.github.io/Winter-Wonderland/)　·　[看她抬头望雪](https://jiangzheyi1234-star.github.io/Winter-Wonderland/?view=portrait)
 
 和雪铃狐从白桦湾出发，穿过冰湖上的晨光。向西北沿尖塔的倒影走，可以抵达星霜城。按 **G** 则能直接回到铃风镇。
 
 角色、建筑和近景均为实时三维模型。三张原创远山绘景由内置图像生成工具生成，原图、提示词及封装方法见 [绘景记录](studio/paintings/PROMPTS.md)。
+
+## 本地版「松雪」
+
+短大衣从落肩一直垂到大腿上部，偏襟与袖口保留面料厚度。站定时身体偏向支撑脚，另一只脚微微向前，肩线与胯线反向倾斜。三维服装由游戏按姿态实时生成。
+
+「展翼」会按实际游戏顺序助跑、起跳、打开并收起滑翔翼。后发先向背部中央收拢，再沿内翼梁之间的空隙下落。三段惯性来自 [Blender 布料模拟](studio/physics/README.md)，运行时按游戏时间采样并叠加风场和身体接触。
+
+先在穿搭机位看肩线、袖口和支撑腿，再到动作练习里看发梢和围巾。两者读取同一时刻的风向与人物速度，各自计算弯曲和回摆。转身时发根随头转动，发尾滞后。围巾经过肩部，在手臂抬起时向后让开。轻风下仍会有小幅摆动。游戏用受长度、重力和碰撞约束的近似算法控制这些动作。
+
+## 湖岸穿搭
+
+直接打开 `星铃物语-松雪-穿搭.html`，或在本地网页地址后加 `?view=outfit`。默认从全身站姿开始。点「迎风」或使用 `?view=outfit&look=balance` 切换到提包姿势。这时，她向一侧倾身，用一只脚支撑，双手提包。呼吸时胸廓微微起伏，悬脚和下巴错开一点时间跟随重心变化。她从远处看回镜头，笑意加深，再移开视线看雪。鞋跟和前掌顺着湖边坡面着地。点「背侧」后切到「无风」，可查看发尾和巾尾静止后的垂向。再次切换可恢复湖风。开启减少动态效果时不显示风力开关。点「鞋袜」可转动镜头观察灰色连裤袜、鞋口和蝴蝶结。也可直接使用 `?view=outfit&look=shoes`。
+
+拖动转动镜头，用滚轮或两指缩放。按 **P** 隐藏或恢复界面，触屏上点空白处可恢复。按 **Esc** 离开机位，或移动以回到探索。拍照时的地点、朝向和单脚姿势不写入冒险存档。黑色手提包仅出现在迎风姿势中。
+
+- 烟灰色落肩外套用斜门襟、宽袖和弧形下摆叠在深藏青短裤外。炭灰打底裤延伸到脚背，搭配黑色蝴蝶结平底鞋与酒红围巾。
+- 双手取自同一套 VRoid 基础网格。每只手用 15 个指节变换控制弯曲、张开和拇指对握，手腕边界跟随内袖。来源见 [模型说明](THIRD_PARTY_NOTICES.md)。
+- 实机中的髋部、胸廓和头颈分别调整转角与起伏，头发与围巾各自跟随运动。可在 [Blender 迎风工程](studio/posed/README.md) 里分开查看肩、袖、手指、提带和包身。
+
+## 松雪动作练习
+
+直接打开离线版 `星铃物语-松雪.html`，或在本地网页地址后加 `?view=motion`。这个入口独立于探索存档。上方的公开站链接指向已发布的版本。
+
+- 点「跳跃」或按空格看一次站跳。点「跑跳」从湖面标记点开始一段助跑、起跳和急停。
+- 点「展翼」从后面观察挂点、羽翼和围巾。可先点「半速」再选动作。
+- 点「看发梢」切到后侧，观察跑动、转身和两次急停。手动移动或拖动镜头可打断演示。
+- 点「半速」或按 **Z** 检查落地前伸脚、屈膝、发尾下落和回摆。按 **R** 回到标记点。
+- 按 **W** 前进，按住 **Shift** 疾跑。按 **J** 切换侧面跟拍和自由视角。触屏可用左侧摇杆与右下角的跳跃键。
+- 练习模式不读写冒险存档。使用普通入口继续旅程。系统开启「减少动态效果」时，发束的额外惯性和镜头跟随延迟会关闭。
+
+[在 Blender 编辑跳跃](studio/motion-keys/README.md)　·　[检查实际网格与发梢](studio/jump/README.md)　·　[在 Cascadeur 检查骨架](studio/previs/README.md)
+
+慢走时重心在前脚踩实之前就开始下降。疾跑收步先让前脚承重，后脚离地后再收回，突然反向时绕开支撑脚。起跳时根据速度混合三份 Blender 动作，空中按实际地形预计落点，驱动视线、头颈、双臂和双脚。着地后眼睑稍收、下巴回落再抬起，发梢和围巾分别回摆。
+
+运动期间和收势后的 1.2 秒内，WebGL 会在高刷新率屏幕上更频繁地绘制角色。角色运动依旧按实际经过的时间推进。静止、低性能自动降级、减弱动态模式及兼容渲染保留原先的绘制间隔。
 
 ## 看人物与动作
 
@@ -17,7 +52,7 @@
 
 ## 游玩
 
-在支持 WebGL 2 的 Chrome 或 Edge 中打开 `星铃物语-湖风.html`，即可从人物近景开始离线游玩。按 V 或移动返回探索。如果拿到的是源码，按下方方法生成单文件，或直接打开源码中的 `index.html`，保持它与 `journey` 文件夹相邻。首次进入从白桦湾开始，已有存档则恢复上次位置。
+在支持 WebGL 2 的 Chrome 或 Edge 中打开 `星铃物语-松雪-冒险.html` 即可离线游玩。按 V 进入人物近景，再按 V 或移动返回探索。如果拿到的是源码，按下方方法生成单文件，或直接打开源码中的 `index.html`，保持它与 `journey` 文件夹相邻。首次进入从白桦湾开始，已有存档则恢复上次位置。
 
 | 操作 | 键盘与鼠标 |
 | --- | --- |
@@ -49,26 +84,55 @@
 python export-offline.py
 python export-offline.py --portrait Portrait.html
 python export-offline.py --lake 星铃物语-湖风.html
+python export-offline.py --motion 星铃物语-松雪.html
+python export-offline.py --outfit 星铃物语-松雪-穿搭.html
 python install-castle.py
 python -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
-前三个命令分别导出探索视角、当前地点近景和白桦湾浅笑近景的单文件。第四个命令生成 `dist/`，包含带内容版本号的资源和旧书签的跳转页面。最后一个命令启动本地预览，可打开 [探索视角](http://127.0.0.1:8000/)、[人物近景](http://127.0.0.1:8000/?view=portrait) 或 [湖岸浅笑](http://127.0.0.1:8000/?view=portrait&scene=lake)。本地构建不会发布到网络。仓库内保留了原有 GitHub Pages 工作流。
+前三个命令分别导出探索视角、当前地点近景和白桦湾浅笑近景的单文件。接下来两条命令导出动作练习和湖岸穿搭。`install-castle.py` 生成 `dist/`，包含带内容版本号的资源和旧书签的跳转页面。最后一个命令启动本地预览，可打开 [探索视角](http://127.0.0.1:8000/)、[人物近景](http://127.0.0.1:8000/?view=portrait) 或 [湖岸浅笑](http://127.0.0.1:8000/?view=portrait&scene=lake)。本地构建不会发布到网络。仓库内保留了原有 GitHub Pages 工作流。
 
 Pages 版用三张保留原分辨率的 WebP 预加载雪山远景。每张图独立缓存，单张中断时仅重试该图一次。离线单文件和 Blender 继续使用原始 PNG。修改远景后，先运行 `python studio/pack_sky.py`，再用支持 libwebp 的 FFmpeg 执行 `python studio/pack_sky.py --web`。仓库已有打包好的文件，常规构建不依赖 FFmpeg。
 
 ## 回归检查
 
-Node.js 22 或以上可运行下列检查。表情和头发测试检查视线、眨眼、发束长度、弯曲角度与风中运动。场景测试覆盖地形和互动，步态测试覆盖受力脚、急转、刹停、斜坡和跳跃，服装测试检查袖子与披肩、巾尾与发束的相交以及围巾和领口的连接，冰阶测试包含中途多次停走。
+Node.js 22 或以上可运行下列检查。表情和头发测试检查视线、眨眼、发束长度、弯曲角度与风中运动。场景测试覆盖地形和互动，步态测试覆盖受力脚、急转、刹停、斜坡和跳跃，服装测试检查袖口、衣摆、巾尾与发束的穿插、鞋底接地和双手握包间隙，冰阶测试包含中途多次停走。
+
+`pose.cjs` 默认在湖畔斜坡上核对鞋底、衣摆和双手，`--flat` 切换到水平测试面。握持检查会逐指测量与提柄的间距，检查手指相互穿插和手部碰穿外套的情况。`bank.cjs` 在 24 秒动作中加入三档手提包重量，计算简化分段质点的地面作用点，并按三种鞋底可压缩厚度对照支撑范围。各项均为动画估算。
 
 ```sh
+node test/pose.cjs --strict
+node test/pose.cjs --strict --flat
+node test/carry.cjs
+node test/pose.cjs --strict --cycle 60
+node test/bank.cjs --strict
+node test/bank.cjs --strict --detail low
+node test/balance.cjs --fps 120 --seconds 5 --require-motion --strict
+node test/hands.cjs --samples 164 --fps 120 --strict
+node test/outfit.cjs --samples 300 --fps 60 --arms --strict
+node test/boots.cjs --all --dense --strict
+node test/boots.cjs --all --grade .13 --strict
 node test/acting.cjs
+node test/leap-acting.cjs
 node test/face.cjs
 node test/locks.cjs
+node test/hair-motion.cjs
+node test/wind-hair.cjs
+node test/wind-scarf.cjs --all
+node test/clearance.cjs --samples 80 --fps 60 --strict
+node test/clearance.cjs --modes jump,leap,turnJump,swerve,dart --samples 140 --fps 120 --acting auto --strict
 node test/field.cjs
 node test/gait.cjs
+node test/jump.cjs
+node test/reach.cjs --all
+node test/cadence.cjs
 node test/cape.cjs --all
 node test/scarf.cjs --all
+node test/scarf.cjs --all --calm
+node test/gravity-hair.cjs
+node test/glider-hair.cjs --all --fps 120
+node test/scarf-deploy.cjs --all
+node test/scarf-gravity.cjs --all
 node test/treads.cjs
 ```
 
@@ -78,7 +142,9 @@ node test/treads.cjs
 npm install --no-save --no-package-lock playwright@1.58.2
 $env:WINTER_BASE_URL = 'http://127.0.0.1:8000/'
 $env:WINTER_CHROME = '1'
+node test/outfit-view.cjs
 node test/portrait.cjs
+node test/rehearsal.cjs
 node test/sky.cjs
 node verify-winter-scene.cjs
 ```

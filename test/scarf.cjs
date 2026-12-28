@@ -4,7 +4,7 @@
 const assert=require('node:assert/strict');
 const {intersects}=require('./intersections.cjs');
 global.window=global;
-for(const part of ['drawing','acting','skyway','footwork','control','rig','face','features','locks','traveler']){
+for(const part of ['drawing','acting','skyway','footwork','leap','control','rig','face','features','locks','motion','traveler']){
   require('../journey/'+part+'.js');
 }
 const {min,max,floor,sin}=Math;
@@ -26,8 +26,10 @@ function scan(f,visit){
 }
 function check(p,acting,t,detail,when){
   g.reset();
-  drawTraveler(g.local(0,0,0),p.phase,p.move,t,0,false,0,{lean:p.lean,bank:p.bank,land:p.land,
-    steps:p.steps,grounded:p.grounded,detail,acting});
+  drawTraveler(g.local(0,0,0),p.phase,p.move,t,0,p.flying,0,{lean:p.lean,bank:p.bank,land:p.land,
+    steps:p.steps,grounded:p.grounded,detail,acting,motion:p.motion,camera:p.camera});
+  const deploy=p.motion?.deploy??(p.flying?1:0);
+  if(deploy>0){const wing=g.local(0,0,0);wing.sink.section('glider');drawGlider(wing,t,deploy);}
   const {data}=g.build(),{coat,cape,scarf,tail,face,hair}=sections;
   assert(coat===0&&cape<scarf&&scarf<tail&&tail<face&&face<hair&&hair*18<data.length,'Invalid section order');
   const grid=new Map();
@@ -62,29 +64,49 @@ function check(p,acting,t,detail,when){
   assert(touches(scarf,tail),when+' detached knot');
   assert(!touches(coat,cape),when+' coat or sleeve collision');
   assert(!touches(cape,scarf),when+' cape collision');
-  assert(!touches(hair,data.length/18),when+' hair collision');
+  assert(!touches(hair,deploy>0?sections.glider:data.length/18),when+' hair collision');
+  if(deploy>0)assert(!touches(sections.glider,data.length/18),when+' glider collision');
 }
+module.exports={check};
+if(require.main!==module)return;
 const all=process.argv.includes('--all');
 let poses=0;
 for(const detail of [true,false]){
-  for(const mode of ['rest','portrait','walk','run','turn','dart','veer','swerve']){
+  for(const mode of process.argv.includes('--glider')?['flight','bank']:['rest','portrait','carry','walk','run','turn','dart','veer','swerve','jump','leap','vault','flight','bank','stop','reverse']){
     const env={height:()=>0,blocked:()=>false,garden:{distance:()=>100}};
     const ctrl=createTravelerControl(env),actor=createSnowActing(),p=ctrl.p;
-    actor.set('soft');
-    const turning=['turn','dart','veer','swerve'].includes(mode);
-    const input={forward:mode==='rest'||mode==='portrait'?0:1,sprint:['run','dart','swerve'].includes(mode)};
+    const carry=mode==='carry';
+    if(carry){
+      p.camera={balance:1,footing:{x:-.10872,z:-.19177}};
+      p.yaw=3.92;
+    }
+    actor.set('soft');p.acting=actor.pose;
+    if(carry)actor.reset();
+    const motion=createTravelerMotion(p,process.argv.includes('--calm')?{windScale:0}:undefined);
+    const turning=['turn','dart','veer','swerve','vault','bank'].includes(mode);
+    const input={forward:mode==='rest'||mode==='portrait'||mode==='jump'||carry?0:1,sprint:['run','dart','swerve','vault','leap','bank','stop','reverse'].includes(mode)};
     const samples=all?(turning?72:96):8;
-    let tick=0;
-    for(let j=0;j<samples;j++){
-      const t=.35+j*7.45/samples;
-      while(tick<Math.round(t*120)){
-        if(turning)input.right=mode==='turn'||mode==='dart'?Math.sign(sin(tick*.027)):sin(tick*.054);
-        ctrl.step(1/120,input);
-        actor.tick(1/120,{walk:p.steps.walk,run:p.steps.run,portrait:mode==='portrait',viewer:.0934});
-        tick++;
-      }
+    function inspect(t){
       check(p,actor.pose,t,detail,mode+' '+(detail?'close':'far')+' at '+t.toFixed(4)+'s');
       poses++;
+    }
+    let tick=0;
+    for(let j=0;j<samples;j++){
+      const t=carry?.85+j*24/samples:.35+j*7.45/samples;
+      while(tick<Math.round(t*120)){
+        if(turning)input.right=mode==='turn'||mode==='dart'?Math.sign(sin(tick*.027)):sin(tick*.054);
+        if(tick>=240&&(mode==='stop'||mode==='reverse'))input.forward=mode==='stop'?0:-1;
+        if((mode==='flight'||mode==='bank')&&tick===6)ctrl.fly();
+        input.jump=['jump','leap','vault','flight','bank'].includes(mode)&&tick%151<24;
+        ctrl.step(1/120,input);
+        actor.tick(1/120,{walk:p.move,run:p.steps.run,air:p.steps.air,jump:p.steps.jump,flight:p.flying,portrait:mode==='portrait',carry,viewer:carry?0:.0934});
+        motion.tick(1/120);
+        tick++;
+        // Include the frame immediately before deploying the glider
+        // and the first frames over its newly extended arm.
+        if(all&&(mode==='flight'||mode==='bank')&&[6,7,12,22].includes(tick))inspect(tick/120);
+      }
+      inspect(t);
     }
   }
 }

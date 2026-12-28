@@ -13,9 +13,13 @@
     clearTimeout(timeout);$('notice').textContent=text;
     timeout=setTimeout(()=>{$('notice').textContent='';},duration);
   }
+  const query=new URLSearchParams(location.search);
+  const launch=query.get('view')??document.documentElement.dataset.view;
+  const rehearsal=launch==='motion';
+  let slow=false,example=-1,jumpPulse=false;
   await window.alpineReady;
   const env=buildValley(),ctrl=createTravelerControl(env),{p,rig,skyway}=ctrl;
-  const field=createField(env,ctrl,notify),{sites,species,state,fixed}=field;
+  const field=createField(env,ctrl,notify,rehearsal),{sites,species,state,fixed}=field;
   const parcels=fixed.filter(a=>a.type==='gift'),tree=parcels[0];
   let festivalTime=-99,watchStar=false;
   const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -53,7 +57,7 @@
     if(state.unsaved)$('storage').textContent='浏览器禁止了本地保存。关闭页面后，本次进度将丢失。';
   }
   function release(){
-    pointers.clear();keys.clear();resetJoy();actions.up=actions.down=false;
+    pointers.clear();keys.clear();resetJoy();actions.up=actions.down=jumpPulse=false;example=-1;
   }
   function dismiss(){
     if(panel.open)panel.close();
@@ -239,6 +243,7 @@
   let previous=null,sideSaved=null,spellLook=0;
   const expression=createSnowActing();
   p.acting=expression.pose;
+  const motion=calm?null:createTravelerMotion(p);
   const strip=createPortraitBar({
     select(name){expression.set(name);},
     close(){restoreOrbit();}
@@ -247,17 +252,28 @@
     if(sideSaved){
       rig.tilt=sideSaved.tilt;rig.distance=sideSaved.distance;
       delete rig.tracking;sideSaved=null;body.classList.remove('tracking');
+      if(rehearsal){example=-1;delete rig.rehearsal;setTempo(false);}
       clearTimeout(timeout);$('notice').textContent='';
       $('trackingShot').textContent='侧面跟拍';
     }
     if(!previous)return;
     strip.hide();body.classList.remove('portrait-mode');
+    if(rig.outfit){
+      motion?.setWindScale(1);
+      $('stillAir').setAttribute('aria-pressed','false');
+      delete rig.outfit;
+      $('outfitBar').hidden=true;
+      body.classList.remove('outfit-mode');
+      pointers.clear();
+    }
     expression.set('auto');
     Object.assign(rig,previous);previous=null;delete rig.explorationYaw;delete rig.portraitTurn;
     if(rig.lakeVisit){
-      const {x,z,yaw}=rig.lakeVisit;
+      const {x,z,yaw,flight}=rig.lakeVisit;
       delete rig.lakeVisit;
       ctrl.place(x,z);p.yaw=yaw;
+      if(flight){p.x=x;p.z=z;p.y=flight.y;p.flying=true;p.grounded=false;}
+      motion?.reset();
       body.classList.remove('clean');
       field.tick(0,gameTime);lastChart=-1;
     }
@@ -283,12 +299,120 @@
     const origin={x:p.x,z:p.z,yaw:p.yaw};
     const {x,z,yaw}=env.garden;
     if(!ctrl.place(x,z)){portrait();return;}
-    p.yaw=yaw;
+    p.yaw=yaw;motion?.reset();
     portrait();rig.lakeVisit=origin;
     field.tick(0,gameTime);
     expression.set('soft');expression.reset();strip.sync('soft');
     body.classList.add('clean');
   }
+  // This temporary camera shares the portrait visit's no-save guard. Keep
+  // the original exploration yaw independent of the direction of the lens.
+  const looks=$('outfitBar').querySelectorAll('[data-look]');
+  $('stillAir').hidden=!motion;
+  $('stillAir').onclick=()=>{
+    if(!rig.outfit||!motion)return;
+    const off=$('stillAir').getAttribute('aria-pressed')!=='true';
+    $('stillAir').setAttribute('aria-pressed',String(off));
+    motion.setWindScale(off?0:1);
+    wake();
+  };
+  function outfit(raised=false){
+    dismiss();restoreOrbit();wake();
+    const origin=skyway.saved?{...skyway.saved}:{x:p.x,z:p.z,yaw:p.yaw};
+    if(p.flying)origin.flight={y:p.y};
+    const {x,z,yaw,footing}=snowOutfitStage(env);
+    if(!ctrl.place(x,z)){notify('湖畔暂时无法落脚');return;}
+    p.yaw=yaw;motion?.reset();
+    portrait();rig.lakeVisit=origin;
+    strip.hide();expression.set('soft');expression.reset();
+    rig.portraitTurn=0;
+    rig.yaw=p.yaw+PI-8*PI/180;rig.tilt=0;rig.distance=3.185;
+    rig.outfit={view:'',zoom:0,target:0,yaw:rig.yaw,tilt:0,footing,shoes:false,low:0};
+    chooseLook(raised===true?'balance':raised==='shoes'?'shoes':'front');
+    if(rig.outfit.shoes){rig.outfit.low=1;rig.outfit.zoom=rig.outfit.target;}
+    rig.yaw=rig.outfit.yaw;
+    field.tick(0,gameTime);lastChart=-1;
+    body.classList.add('outfit-mode');body.classList.remove('clean');
+    $('outfitBar').hidden=false;
+  }
+  function chooseLook(view){
+    const o=rig.outfit;
+    if(!o)return;
+    if(view!=='manual'){
+      o.balance=Number(view==='balance');
+      o.shoes=view==='shoes';
+      const delta=p.yaw+PI+(view==='back'?148:o.shoes?-24:o.balance?-3:-8)*PI/180-rig.yaw;
+      o.yaw=rig.yaw+atan2(sin(delta),cos(delta));
+      o.tilt=0;o.target=view==='close'?1:o.shoes?.58:0;
+    }
+    if(o.view===view)return;
+    o.view=view;
+    for(const b of looks)b.setAttribute('aria-pressed',String(b.dataset.look===(o.balance?'balance':view)));
+  }
+  function rotate(dx,dy){
+    const o=rig.outfit;
+    if(!o){ctrl.turn(dx,dy);return;}
+    if(!dx&&!dy)return;
+    chooseLook('manual');
+    o.yaw=rig.yaw+=dx;
+    o.tilt=rig.tilt=clamp(rig.tilt+dy,o.shoes?-.19:-.23,o.shoes?.65:.46);
+  }
+  function zoom(delta){
+    const o=rig.outfit;
+    if(!o){ctrl.zoom(delta);return;}
+    o.target=clamp(o.target-delta/2);
+    chooseLook('manual');
+  }
+  function adjustLook(dt){
+    const o=rig.outfit,k=calm?1:1-Math.exp(-11*dt);
+    const approach=(a,b)=>abs(a-b)<.0001?b:a+(b-a)*k;
+    o.zoom=approach(o.zoom,o.target);
+    o.low=approach(o.low,o.shoes?1:0);
+    rig.yaw=approach(rig.yaw,o.yaw);rig.tilt=approach(rig.tilt,o.tilt);
+    rig.distance=3.185-1.995*o.zoom;
+  }
+  function outfitCamera(){
+    const w=stage.clientWidth,h=stage.clientHeight,{zoom:t,balance}=rig.outfit;
+    const yaw=rig.yaw,c=cos(yaw),s=sin(yaw),dist=rig.distance;
+    const narrow=clamp((.82-w/h)*2.2);
+    // Keep the precise shoe-to-crown framing on small phones as well.
+    const inset=w<=h?min(.17,69/h):0;
+    // The windblown scarf changes sides as the lens moves behind her.
+    const bearing=yaw-p.yaw-PI,facing=cos(bearing),side=sin(bearing);
+    // The raised foot crosses the frame faster than the shoulders. Pan
+    // with its projected arc, then centre the leaning face on approach.
+    const full=balance?-.06-.086*facing+.19*max(0,side)**2:(.119+.109*narrow)*facing;
+    const close=balance?.175*facing+.03*side:.092-.062*narrow;
+    const low=rig.outfit.low;
+    // The shoe is forward of the ankle. Pan around the middle of both
+    // insteps. Retain this pivot through manual drags and pinch zoom.
+    const pan=(full+(close-full)*t)*(1-low)+low*(-.016*side-.012*facing);
+    // Lower the full-length lens for the one-foot pose so the lifted leg
+    // reads clearly and the fringe stands against the sky. Blend back to
+    // the regular close-up height as the lens moves towards her.
+    const eye=(1.306+.335*t-.136*balance*(1-t))*(1-low)+low*(.93+.24*t)+rig.tilt*dist;
+    const aim=(.971+.656*t)*(1-low)+low*(.29-.218*t);
+    const lens=1.382+.33*t;
+    const widthLens=balance?1.62-.12*(2*side*facing)**2:2.6;
+    const highFocal=min((1-inset)*h*lens,w*(widthLens+(2.75-widthLens)*t));
+    const footFocal=min(h*(3.13+1.58*t),w*4.65);
+    const focal=highFocal+(footFocal-highFocal)*low;
+    return {x:p.x-dist*s-pan*c,y:p.y+eye,z:p.z+dist*c-pan*s,
+      yaw,pitch:atan2(aim-eye,dist)-atan2(inset*h*.5,focal),focal,
+      macro:.23+.77*t,outfit:true,outfitZoom:t,balance,footing:rig.outfit.footing};
+  }
+  $('outfit').onclick=()=>outfit();
+  for(const b of looks)b.onclick=()=>chooseLook(b.dataset.look);
+  $('hideLook').onclick=()=>body.classList.add('clean');
+  $('leaveLook').onclick=restoreOrbit;
+  $('outfitBar').onclick=e=>{if(e.detail)e.target.closest('button')?.blur();};
+  // A pinch can suppress the next synthesized click on touch browsers.
+  // Accept only releases inside the same button, without firing it twice.
+  $('outfitBar').addEventListener('touchend',e=>{
+    const b=e.target.closest('button'),t=e.changedTouches[0];
+    if(!b||!t||e.touches.length||!b.contains(document.elementFromPoint(t.clientX,t.clientY)))return;
+    e.preventDefault();b.click();b.blur();
+  },{passive:false});
   function profile(){
     dismiss();watchStar=false;
     if(sideSaved){restoreOrbit();return;}
@@ -296,7 +420,40 @@
     sideSaved={tilt:rig.tilt,distance:rig.distance};
     rig.tracking=true;rig.distance=3.48;rig.tilt=.049;body.classList.add('tracking');
     $('trackingShot').textContent='结束跟拍';
+    if(rehearsal){frameTake('jump');clearTimeout(timeout);$('notice').textContent='';return;}
     notify(touch?'向上推摇杆前进 · 在指南中结束跟拍':'按 W 前进，按住 Shift 疾跑 · J 结束跟拍',2450);
+  }
+  // A separate, non-saving practice entrance. The buttons provide the
+  // same input as the keyboard. Physics, contact and acting stay live.
+  function setTempo(half){
+    slow=half;$('halfSpeed').setAttribute('aria-pressed',String(half));
+  }
+  let practiceInset=0;
+  function measurePractice(){
+    const bar=$('practice');
+    if(bar.offsetHeight)practiceInset=bar.offsetTop<stage.clientHeight/2?bar.offsetTop+bar.offsetHeight:0;
+  }
+  function frameTake(shot){
+    rig.rehearsal=shot;
+    const hair=shot==='hair',wing=shot==='wing';
+    rig.distance=hair?2.8:3.56;rig.tilt=hair?.026:.049;
+    $('hairTake').setAttribute('aria-current',String(hair));
+    $('wingTake').setAttribute('aria-current',String(wing));
+    $('jumpOnce').setAttribute('aria-current',String(!hair&&!wing));
+    measurePractice();
+  }
+  function queueJump(){
+    example=-1;
+    if(rig.rehearsal&&rig.rehearsal!=='jump')frameTake('jump');
+    jumpPulse=true;
+  }
+  function firstMark(shot='jump'){
+    if(!sideSaved)profile();
+    dismiss();body.classList.remove('clean');
+    if(!ctrl.place(-13,shot==='hair'?-20:-14.5)){home();return;}
+    p.yaw=rig.yaw=0;frameTake(shot);
+    motion?.reset();field.tick(0,gameTime);lastChart=-1;refresh();wake();
+    clearTimeout(timeout);$('notice').textContent='';
   }
   function iceStair(){
     restoreOrbit();watchStar=false;release();
@@ -306,7 +463,7 @@
   $('ascent').onclick=iceStair;
   function home(){
     restoreOrbit();dismiss();watchStar=false;body.classList.remove('walking');
-    ctrl.home();field.tick(0,gameTime);lastChart=-1;refresh();field.save();notify('回到了铃风镇');
+    ctrl.home();motion?.reset();field.tick(0,gameTime);lastChart=-1;refresh();field.save();notify('回到了铃风镇');
   }
   function visitGarden(){
     if(field.region()==='白桦湾'){home();return;}
@@ -315,7 +472,7 @@
     const {x,z,yaw}=env.garden;
     rig.tilt=.251;rig.distance=5.82;
     if(!ctrl.place(x,z)){notify('冰湖暂时无法落脚');return;}
-    rig.yaw=p.yaw=yaw;
+    rig.yaw=p.yaw=yaw;motion?.reset();
     body.classList.remove('walking');field.tick(0,gameTime);lastChart=-1;
     refresh();field.save();
 
@@ -357,16 +514,35 @@
     const m=max(32,hypot(x,y));joy.right=x/m;joy.forward=-y/m;joy.sprint=m>49;
     stick.firstElementChild.style.transform='translate('+joy.right*31+'px,'+(-joy.forward*31)+'px)';
   }
-  stick.onpointerdown=e=>{e.preventDefault();joy.id=e.pointerId;stick.setPointerCapture(e.pointerId);drag(e);};
+  stick.onpointerdown=e=>{
+    e.preventDefault();
+    if(example>=0){advance();example=-1;}
+    joy.id=e.pointerId;stick.setPointerCapture(e.pointerId);drag(e);
+  };
   stick.onpointermove=drag;stick.onlostpointercapture=resetJoy;
   for(const id of ['up','down']){
-    $(id).onpointerdown=e=>{e.preventDefault();$(id).setPointerCapture(e.pointerId);advance();actions[id]=true;};
+    $(id).onpointerdown=e=>{e.preventDefault();$(id).setPointerCapture(e.pointerId);advance();actions[id]=true;if(id==='up'&&!p.flying)queueJump();};
     $(id).onlostpointercapture=()=>{advance();actions[id]=false;};
   }
   const commands={KeyG:visitGarden,KeyT:iceStair,KeyQ:bloom,KeyV:portrait,KeyJ:profile,KeyM:map,KeyH:guide,KeyB:journal,KeyE:()=>encounter(state.near),KeyR:home,KeyF:flight,KeyN:music,KeyP:()=>body.classList.toggle('clean')};
+  if(rehearsal){
+    body.classList.add('rehearsal');
+    $('practice').addEventListener('click',e=>{
+      if(e.detail>0)e.target.closest('button')?.blur();
+    });
+    commands.KeyR=firstMark;
+    commands.KeyZ=()=>{if(sideSaved)setTempo(!slow);};
+    $('jumpOnce').onclick=()=>{advance();if(example>=0||rig.rehearsal!=='jump')firstMark();queueJump();};
+    $('runTake').onclick=()=>{advance();firstMark();example=0;};
+    $('hairTake').onclick=()=>{advance();firstMark('hair');example=0;};
+    $('wingTake').onclick=()=>{advance();firstMark('wing');example=0;};
+    $('halfSpeed').onclick=()=>{advance();setTempo(!slow);};
+    $('firstMark').onclick=()=>{advance();firstMark();};
+    $('freeView').onclick=profile;
+  }
   window.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey)return;
-    if(e.code==='Space'&&e.target.closest?.('#portraitBar button'))return;
+    if(e.code==='Space'&&e.target.closest?.('#portraitBar button,#practice button,#outfitBar button'))return;
     if(panel.open){
       if((e.code==='KeyM'&&!$('region').hidden)||(e.code==='KeyB'&&!$('catalog').hidden)||(e.code==='KeyH'&&!$('guide').hidden))dismiss();
       return;
@@ -382,17 +558,23 @@
     }
     if(!commands[e.code]&&!/^(Key[WASDC]|Shift|Arrow|Space)/.test(e.code))return;
     e.preventDefault();if(e.repeat)return;watchStar=false;
-    advance();document.activeElement?.blur();keys.add(e.code);commands[e.code]?.();
+    advance();document.activeElement?.blur();keys.add(e.code);
+    if(rig.outfit&&commands[e.code]&&!['KeyP','KeyN'].includes(e.code))restoreOrbit();
+    if(e.code==='Space'&&!p.flying)queueJump();
+    if(/^(Key[WASD]|Arrow)/.test(e.code))example=-1;
+    commands[e.code]?.();
   });
   window.addEventListener('keyup',e=>{if(keys.has(e.code)){advance();keys.delete(e.code);}});
   stage.oncontextmenu=e=>e.preventDefault();
   stage.onwheel=e=>{
     e.preventDefault();
     if(meeting?.type==='npc')return;
-    watchStar=false;ctrl.zoom(Math.sign(e.deltaY)*(rig.distance<2.12?.17:.57));
+    if(example>=0){advance();example=-1;}
+    watchStar=false;zoom(rig.outfit?Math.sign(e.deltaY)*.32:Math.sign(e.deltaY)*(rig.distance<2.12?.17:.57));
   };
   stage.onpointerdown=e=>{
-    if(e.target.closest('button,#stick')||meeting||panel.open)return;
+    if(e.target.closest('button,#stick,#outfitBar')||meeting||panel.open)return;
+    if(example>=0){advance();example=-1;}
     e.preventDefault();stage.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,d:0});
   };
@@ -401,18 +583,19 @@
     const x=e.clientX,y=e.clientY;
     if(pointers.size>1){
       const b=[...pointers.values()].find(v=>v!==pt);
-      ctrl.zoom((hypot(pt.x-b.x,pt.y-b.y)-hypot(x-b.x,y-b.y))*.021);
+      zoom((hypot(pt.x-b.x,pt.y-b.y)-hypot(x-b.x,y-b.y))*(rig.outfit?.012:.021));
       pt.d=b.d=99;
     }else{
       const speed=e.pointerType==='touch'?3.2/min(innerWidth,innerHeight):.0053;
-      ctrl.turn((x-pt.x)*speed,(y-pt.y)*speed*.74);pt.d+=abs(x-pt.x)+abs(y-pt.y);
+      rotate((x-pt.x)*speed,(y-pt.y)*speed*.74);pt.d+=abs(x-pt.x)+abs(y-pt.y);
     }
     pt.x=x;pt.y=y;
   };
   stage.onpointerup=e=>{
     const pt=pointers.get(e.pointerId);
     if(pt&&pt.d<7){
-      if(body.classList.contains('clean'))body.classList.remove('clean');
+      if(rig.outfit)body.classList.toggle('clean');
+      else if(body.classList.contains('clean'))body.classList.remove('clean');
       else if(state.near)encounter(state.near);
     }
     pointers.delete(e.pointerId);
@@ -424,7 +607,7 @@
   function advance(){
     const ms=performance.now();
     if(joy.id!=null||actions.up||actions.down)watchStar=false;
-    const elapsed=stamp?min(.45,(ms-stamp)/1000):0;stamp=ms;
+    const elapsed=stamp?min(.45,(ms-stamp)/1000)*(slow?.5:1):0;stamp=ms;
     if(panel.open||meeting||document.hidden)return;
     // Equal subdivision avoids a rounding remainder being read as an
     // extra stationary sample by the foot contact solver.
@@ -432,16 +615,44 @@
     const steps=Math.max(1,Math.ceil(elapsed*60-1e-7)),dt=elapsed/steps;
     for(let i=0;i<steps;i++){
       gameTime+=dt;
-      ctrl.turn((held('ArrowRight')-held('ArrowLeft'))*dt*1.92,(held('ArrowDown')-held('ArrowUp'))*dt*1.14);
-      if(previous&&(joy.forward||joy.right||held('KeyW')||held('KeyA')||held('KeyS')||held('KeyD')))restoreOrbit();
-      ctrl.step(dt,{forward:held('KeyW')-held('KeyS')+joy.forward,right:held('KeyD')-held('KeyA')+joy.right,
-        jump:actions.up||keys.has('Space'),down:actions.down||keys.has('KeyC'),sprint:keys.has('ShiftLeft')||keys.has('ShiftRight')||joy.sprint,
+      rotate((held('ArrowRight')-held('ArrowLeft'))*dt*1.92,(held('ArrowDown')-held('ArrowUp'))*dt*1.14);
+      if(previous&&(jumpPulse||joy.forward||joy.right||held('KeyW')||held('KeyA')||held('KeyS')||held('KeyD')))restoreOrbit();
+      if(rig.outfit)adjustLook(dt);
+      if(joy.forward||joy.right)example=-1;
+      const demo=example>=0;
+      let forward=held('KeyW')-held('KeyS')+joy.forward,right=held('KeyD')-held('KeyA')+joy.right;
+      if(demo&&rig.rehearsal==='wing'){
+        // Use the player controls at the jump apex. Both the normal and
+        // half-speed timelines cross each cue once, even on a slow frame.
+        const cue=at=>example<at&&example+dt>=at;
+        forward=Number(example>.22&&example<1.74);
+        if(cue(.98))jumpPulse=true;
+        if(cue(1.41)&&!p.flying||cue(2.72)&&p.flying){ctrl.fly();refresh();}
+        example+=dt;
+        if(example>=3.98)example=-1;
+      }else if(demo&&rig.rehearsal==='hair'){
+        // Same input as W, stop, W+A, A, W+A, W, stop. Leave the
+        // camera here while the wind and the loose ends settle.
+        const t=example+1e-7;
+        forward=Number(t>=.23&&t<1.2||t>=1.63&&(t<2.1||t>=2.6));
+        right=t>=1.63&&t<2.97?-1:0;
+        example+=dt;if(example>=3.4-1e-7)example=-1;
+      }else if(demo){
+        forward=1;
+        if(example<.92&&example+dt>=.92)jumpPulse=true;
+        example+=dt;if(example>=2.16)example=-1;
+      }
+      ctrl.step(dt,{forward,right,
+        jump:jumpPulse||actions.up||keys.has('Space'),down:actions.down||keys.has('KeyC'),sprint:demo&&!p.flying||keys.has('ShiftLeft')||keys.has('ShiftRight')||joy.sprint,
         boost:state.ally===2?1.16:state.ally===4&&p.flying?1.27:1});
+      jumpPulse=false;
       field.tick(dt,gameTime);
       const angle=rig.yaw-p.yaw-PI;
       const viewer=previous?clamp(-1.14*sin(angle),-.48,.48)*clamp((cos(angle)-.19)*2.15):0;
-      expression.tick(dt,{portrait:!!previous,viewer,walk:p.move,run:p.steps?.run,air:p.steps?.air,
-        near:!!state.near,flight:p.flying,spell:spellLook,calm});
+      expression.tick(dt,{portrait:!!previous,viewer,walk:p.move,run:p.steps?.run,air:p.steps?.air,jump:p.steps?.jump,
+        near:!!state.near,flight:p.flying,spell:spellLook,calm,
+        carry:!!rig.outfit?.balance});
+      motion?.tick(dt);
       spellLook=0;
     }
   }
@@ -460,11 +671,15 @@
   let baseFocal,focal,sw=0,sh=0,preview=false,staticChunks=[],staticGlows=[],idleAt=0;
   function resize(){
     const w=max(stage.clientWidth,2),h=max(stage.clientHeight,2),fov=58+clamp((1.1-w/h)*32,0,24);
+    if(rig.rehearsal)measurePractice();
     focal=baseFocal=.5*h/Math.tan(PI*fov/360);
     const fine=view.gpu&&quality==='fine';
     const light=quality==='light'||reduced;
     const cap=view.gpu?(light?(touch?890:1280):fine?(touch?2160:3400):touch?1380:2390):light?1100:1660;
-    const scale=min(max(devicePixelRatio,fine?1.72:touch||light?1:1.28),fine?2:light?1.12:1.68,cap/max(w,h),
+    // Supersample small desktop windows within the same pixel budgets.
+    // Keep the existing mobile, low-power and CPU fallback targets.
+    const sampling=fine?(touch?1.72:2):touch||light?1:view.gpu?1.55:1.28;
+    const scale=min(max(devicePixelRatio,sampling),fine?2:light?1.12:1.68,cap/max(w,h),
       Math.sqrt((fine?6750000:light?1520000:3730000)/(w*h)));
     sw=world.width=round(w*scale);sh=world.height=round(h*scale);
     $('detailHelp').textContent=!view.gpu?'当前为兼容渲染。开启浏览器硬件加速可显示完整光影。':
@@ -649,7 +864,7 @@
       }
     }
     ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
-    if(body.classList.contains('clean')||meeting||skyway.mode)return;
+    if(rig.outfit||body.classList.contains('clean')||meeting||skyway.mode)return;
     for(const a of fixed){
       if(field.dist(a)>13||!['npc','letter','gift'].includes(a.type)||a.type==='gift'&&state.presents.has(a.id))continue;
       const pt=project(a,(a.type==='npc'?2.26:1.95)+.068*sin(t*3));
@@ -660,6 +875,7 @@
   }
   let previousAscent='';
   function hud(){
+    if(rig.outfit)return;
     const mode=skyway.mode;
     const name=!mode?'唤起冰阶':mode==='walk'?'停止引路':mode==='crown'?'漫步下阶':skyway.auto?'停步赏景':mode==='return'?'继续下阶':'继续登阶';
     if(previousAscent!==name){
@@ -691,11 +907,12 @@
       atlas($('mini'),p,rig.yaw,tracking,true,field.visible());lastChart=gameTime;
     }
     if(gameTime>5.8||p.speed>.3)body.classList.add('walking');
-    body.classList.toggle('resting',gameTime-lastInput>6&&!tracking&&!state.near&&!skyway.mode&&!p.flying&&!panel.open&&!meeting);
+    body.classList.toggle('resting',!(rehearsal&&sideSaved)&&gameTime-lastInput>6&&!tracking&&!state.near&&!skyway.mode&&!p.flying&&!panel.open&&!meeting);
     if(gameTime-lastSave>5){lastSave=gameTime;field.save();}
   }
   let lastFrame=0;
   function sceneCamera(){
+    if(rig.outfit)return outfitCamera();
     if(meeting?.type==='npc'){
       // Frame after text and actions have been laid out. Leave the orbit,
       // tracking and portrait cameras untouched until the conversation ends.
@@ -703,7 +920,14 @@
         stage.clientWidth,stage.clientHeight,$('meeting').offsetTop);
       return {...dialogueShot};
     }
-    const next=ctrl.camera(baseFocal);
+    // Frame the unoccluded portion of the stage. On a phone the toolbar
+    // sits above the subject, including in short landscape viewports.
+    const wing=rig.rehearsal==='wing';
+    const span=wing?min(1,(p.motion?.deploy??(p.flying?1:0))*1.22):0;
+    const practiceLens=rig.rehearsal&&min((stage.clientHeight-practiceInset)*(.91-.29*span),
+      stage.clientWidth*(wing?1.06-.666*span:rig.rehearsal==='hair'?.85:1.54));
+    const next=ctrl.camera(practiceLens||baseFocal);
+    if(rig.rehearsal&&practiceInset)next.pitch+=atan2(.5*practiceInset,next.focal);
     const ease=u=>clamp(u)**2*(3-2*clamp(u));
     // Use a slightly off-centre view at the village gate on narrow screens.
     // This leaves room for the fir without changing the player's direction.
@@ -719,7 +943,7 @@
       next.pitch-=(.047-.019*narrow)*next.macro;
       next.focal*=1+(.405-.296*narrow)*next.macro;
     }
-    if(sideSaved)next.yaw+=.069*(1-.72*narrow);
+    if(sideSaved&&!rig.rehearsal)next.yaw+=.069*(1-.72*narrow);
     const lakeside=ease((14-env.garden.distance(p.x,p.z))/10)*ease((rig.distance-3.4)/2.3);
     next.yaw-=.156*narrow*lakeside*ease((cos(next.yaw+.173)-.59)*2.439);
     // The crown is high overhead at the gift table. Follow the light up,
@@ -743,7 +967,7 @@
     const turn=zoomed||!cam||next.yaw!==cam.yaw||next.pitch!==cam.pitch;
     let moved=turn||!cam||next.x!==cam.x||next.y!==cam.y||next.z!==cam.z;
     if(moved&&cam)idleAt=ms;
-    cam=next;cam.mobile=touch;
+    cam=next;cam.mobile=touch;cam.light=quality==='light'||reduced;cam.balance??=0;
     if(!view.gpu){
       const low=idleAt>0&&ms-idleAt<220;
       if(preview!==low){
@@ -769,13 +993,22 @@
     if(moved)staticChunks=env.visible(cam,world.width,world.height);
     if(view.gpu)env.mirrors(cam,world.width,world.height);
     const idle=cam.speaker&&!calm?max(0,t-dialogueStart):0;
+    if(rig.outfit)for(const member of p.party)member.visible=false;
     live.reset();field.draw(live,cam,gameTime+idle);
     try{view.draw(cam,[...staticChunks,live.build()]);}
     catch(e){if(!view.gpu)throw e;console.warn(e);cpu();draw(ms);return;}
     effects(t,moved);hud();
   }
+  // A 16 ms gate drops every other refresh at 75/90 Hz and two out
+  // of three at 144 Hz. Give motion the nearest useful display beat
+  // and keep it through the hair's follow-through. Simulation still
+  // advances in seconds, with substeps of at most 1/60 s.
+  let lastMotion=-Infinity;
   function tick(ms){
-    if(!document.hidden&&!panel.open&&ms-lastFrame>=(view.gpu?1000/63:1000/32)){
+    if(example>=0||jumpPulse||p.steps?.jump||!p.grounded||p.speed>.025)lastMotion=gameTime;
+    const moving=!calm&&!reduced&&gameTime-lastMotion<1.2;
+    const interval=!view.gpu?1000/32:moving?1000/105:1000/63;
+    if(!document.hidden&&!panel.open&&ms-lastFrame>=interval){
       // Sustain the full lighting model on slower GPUs at a smaller viewport.
       if(view.gpu&&quality==='auto'&&!reduced&&lastFrame){
         slowFrames=ms-lastFrame>65?slowFrames+1:max(0,slowFrames-1);
@@ -788,9 +1021,12 @@
   for(const event of ['pointermove','pointerdown','keydown','wheel','focusin'])addEventListener(event,wake,{passive:true});
   refresh();field.tick(0,0);
   // Open the same reversible camera as V without changing the saved pose.
-  const query=new URLSearchParams(location.search);
-  const launch=query.get('view')??document.documentElement.dataset.view;
-  if(launch==='portrait'){
+  if(rehearsal)firstMark();
+  else if(launch==='outfit'){
+    const look=query.get('look')??document.documentElement.dataset.look;
+    outfit(look==='shoes'?'shoes':look==='balance');
+  }
+  else if(launch==='portrait'){
     if((query.get('scene')??document.documentElement.dataset.scene)==='lake')lakePortrait();
     else portrait();
   }
