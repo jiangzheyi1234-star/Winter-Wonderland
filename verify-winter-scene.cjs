@@ -19,7 +19,7 @@ execFileSync(process.execPath,[require.resolve('./test/treads.cjs')],{stdio:'inh
 // SwiftShader can queue several costly full-screen passes during a single
 // screenshot. Drive the desktop and mobile game with Playwright's browser
 // clock so only the requested animation frames compete with the capture.
-// Chrome, 2D fallback, holiday and both reflection runs retain live timing.
+// Chrome, 2D fallback and both reflection runs retain live timing.
 const chrome=process.env.WINTER_CHROME==='1';
 async function cameraClock(page,enabled) {
   if(enabled){
@@ -293,17 +293,24 @@ async function verify(browser, mode) {
       }
     });
     const page=await holiday.newPage(), errors=[];
+    // On SwiftShader the GPU queue can outlast the entire 6.3 s camera
+    // cue. Advance to the top of the pan and hold the actual rendered scene
+    // through the reward checks and capture. Chrome still uses real time.
+    const festiveClock=await cameraClock(page,!chrome);
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(base);
     await page.waitForSelector('body[data-ready="yes"]');
+    await festiveClock.frame();
     assert.match(await page.locator('#interact').innerText(),/圣诞树/);
     await page.keyboard.press('e');
     await page.getByRole('button',{name:'点亮树顶星'}).click();
     assert.equal(await page.locator('#amount').innerText(),'8');
+    if(!chrome)await festiveClock.motion(1800);
     await page.waitForSelector('body.looking');
     await page.screenshot({path:join(report,'lighting.png')});
     await page.reload();
     await page.waitForSelector('body[data-ready="yes"]');
+    await festiveClock.frame();
     assert.equal(await page.locator('#friend').innerText(),'桃绒兔');
     assert.match(await page.locator('#festive').innerText(),/1\s*\/\s*4/);
     await page.keyboard.press('e');
@@ -312,6 +319,7 @@ async function verify(browser, mode) {
     assert.deepEqual(errors,[]);
     console.log('Verified holiday rewards, light replay and old save compatibility.');
     await reloadAt(page,0,-78.1);
+    await festiveClock.frame();
     assert.match(await page.locator('#interact').innerText(),/许愿/);
     await page.keyboard.press('e');
     const wish='愿白桦林迎来初雪';
@@ -320,6 +328,7 @@ async function verify(browser, mode) {
     assert.ok((await page.locator('#notice').textContent()).includes(wish));
     assert.equal(await page.locator('#wish input').inputValue(),'');
     assert.ok(!JSON.stringify(await readSave(page,true)).includes(wish));
+    await festiveClock.frame();
     await page.screenshot({path:join(report,'wish.png')});
     assert.deepEqual(errors,[]);
     console.log('Verified the palace wish and that its text is not stored in the save.');
