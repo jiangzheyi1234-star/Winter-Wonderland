@@ -1,6 +1,14 @@
 // Secondary motion lives on the traveller. Advancing it in a draw call
 // would run it twice over reflective ice and at different speeds by LOD.
 'use strict';
+// In the browser the coat assets are loaded by index.html. Node's rig
+// exporters and regression tests enter through this module directly.
+if(typeof module==='object'&&module.exports&&typeof require==='function'){
+  require('./wool-cache.js');
+  require('./oat-cache.js');
+  require('./wool-body.js');
+  require('./wool-sleeve.js');
+}
 window.createTravelerMotion=function createTravelerMotion(p,{windScale=1}={}){
   // A sheltered test still has relative air from walking and running.
   let exposure=Number.isFinite(windScale)?Math.min(1,Math.max(0,windScale)):1;
@@ -47,6 +55,9 @@ window.createTravelerMotion=function createTravelerMotion(p,{windScale=1}={}){
   let cloth,clothSpeed,turn,turnSpeed,shoulderSpeed,collarSpeed;
   const pose=p.motion=hair.pose;
   if(scarf)pose.scarf=scarf.pose;
+  const woolBody=pose.woolBody=window.createWoolBody?.(p);
+  const woolSleeves=pose.woolSleeves=window.createWoolSleeves?.(p);
+  if(woolBody&&woolSleeves)Object.defineProperty(woolSleeves,'reference',{value:woolBody.sleeve});
   // Shared local wind for the scarf and the locks. The weather is in
   // metres per second in world space. The apparent wind is bounded in the
   // traveller's frame, +X to her left and +Z behind her.
@@ -114,6 +125,7 @@ window.createTravelerMotion=function createTravelerMotion(p,{windScale=1}={}){
   function reset(){
     exposure=targetExposure;
     hair.reset();scarf?.reset();
+    woolBody?.reset();woolSleeves?.reset();
     impulses.length=0;previousJump=null;previousSpeed=0;braking=false;previousFlight=p.flying;
     pose.deploy=unfold=p.flying?1:0;
     reversing=false;hingeRate=0;
@@ -248,6 +260,8 @@ window.createTravelerMotion=function createTravelerMotion(p,{windScale=1}={}){
     scarf?.tick(dt,{airflow:air,vx:dx/dt,vz:dz/dt,yaw:p.yaw,
       lift:pose.clothLift,turn:pose.clothTurn,grounded:p.grounded,
       flying:p.flying,deploy,bakedScarf:pose.bakedScarf,walk:p.move,run:p.steps?.run,vy:Number.isFinite(p.vy)?p.vy:dy/dt});
+    woolBody?.tick(dt);
+    woolSleeves?.tick(dt);
     return pose;
   }
   reset();

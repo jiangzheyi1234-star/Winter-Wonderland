@@ -8,6 +8,10 @@ for(const part of ['drawing','acting','skyway','footwork','leap','control','rig'
   require('../journey/'+part+'.js');
 }
 const {min,max,floor,sin}=Math;
+if(process.env.WINTER_COAT){
+  snowWardrobe.wear({coat:process.env.WINTER_COAT,scarf:process.env.WINTER_SCARF});
+  assert.equal(snowWardrobe.current().coat,process.env.WINTER_COAT);
+}
 const g=artist(),sections={};
 g.onSection((name,start)=>sections[name]=start);
 const cell=x=>floor(x/.054),index=(x,y,z)=>(x*128+y)*128+z;

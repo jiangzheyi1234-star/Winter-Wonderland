@@ -60,6 +60,7 @@
     pointers.clear();keys.clear();resetJoy();actions.up=actions.down=jumpPulse=false;example=-1;
   }
   function dismiss(){
+    if(body.classList.contains('quick-dress'))showCloset(false);
     if(panel.open)panel.close();
     $('meeting').hidden=true;body.classList.remove('meeting');
     dialogueShot=state.focus=meeting=null;release();
@@ -252,7 +253,7 @@
     if(sideSaved){
       rig.tilt=sideSaved.tilt;rig.distance=sideSaved.distance;
       delete rig.tracking;sideSaved=null;body.classList.remove('tracking');
-      if(rehearsal){example=-1;delete rig.rehearsal;setTempo(false);}
+      if(rehearsal){example=-1;delete rig.rehearsal;setTempo(false);showCloset(false);closet.hidden=true;}
       clearTimeout(timeout);$('notice').textContent='';
       $('trackingShot').textContent='侧面跟拍';
     }
@@ -263,6 +264,7 @@
       $('stillAir').setAttribute('aria-pressed','false');
       delete rig.outfit;
       $('outfitBar').hidden=true;
+      showCloset(false);closet.hidden=true;
       body.classList.remove('outfit-mode');
       pointers.clear();
     }
@@ -307,6 +309,63 @@
   }
   // This temporary camera shares the portrait visit's no-save guard. Keep
   // the original exploration yaw independent of the direction of the lens.
+  // A garment belongs to the traveller across visits. Keep the selection
+  // independent of exploration progress and the temporary camera object.
+  const closet=$('closet'),drawer=$('closetPanel'),toggle=$('closetToggle');
+  const clothes=window.snowWardrobe,keyClothes='starbell.wardrobe.1';
+  const quick=$('quickDress'),tryAtLake=$('tryAtLake');
+  const options=[];
+  function showCloset(open){
+    const travel=!rig.outfit&&!(rehearsal&&sideSaved);
+    if(travel)closet.hidden=!open;
+    body.classList.toggle('quick-dress',open&&travel);
+    drawer.hidden=!open;
+    tryAtLake.hidden=!(travel&&open);
+    quick.setAttribute('aria-expanded',String(travel&&open));
+    toggle.setAttribute('aria-expanded',String(!travel&&open));
+    if(open)syncClothes();
+    wake();
+  }
+  function syncClothes(store=false){
+    const set=clothes.current();
+    for(const {button,part,id} of options)
+      button.setAttribute('aria-pressed',String(id===set[part]));
+    let note=body.classList.contains('quick-dress')?'原地换装，搭配自动保存':rehearsal?'换装后可直接试跑和展翼':'换装后可直接返回冒险';
+    if(store)try{
+      localStorage.setItem(keyClothes,JSON.stringify(set));
+      note='已记住这套搭配';
+    }catch{note='仅在本次游玩中保留'}
+    $('fittingNote').textContent=note;
+  }
+  try{clothes.wear(JSON.parse(localStorage.getItem(keyClothes)))}catch{}
+  for(const [part,list] of Object.entries(clothes.items)){
+    for(const {id,title,swatch} of list){
+      const button=document.createElement('button');
+      button.type='button';button.textContent=title;button.dataset[part]=id;
+      button.style.setProperty('--fabric',swatch);
+      button.onclick=e=>{
+        if(e.detail)button.blur();
+        if(clothes.current()[part]===id){syncClothes(true);return}
+        clothes.wear({[part]:id});
+        // A shoe close-up has no view of the garment. Preserve a deliberate
+        // manual orbit as well as poses held while trying on a different cut.
+        if(rig.outfit?.view==='shoes'||(part==='coat'&&rig.outfit?.view==='close'))chooseLook('front');
+        syncClothes(true);
+        wake();
+      };
+      $(part+'Items').append(button);
+      options.push({button,part,id});
+    }
+  }
+  syncClothes();
+  toggle.onclick=quick.onclick=e=>{
+    if(e.detail)e.currentTarget.blur();
+    showCloset(drawer.hidden);
+  };
+  tryAtLake.onclick=()=>{showCloset(false);outfit();if(rig.outfit)showCloset(true)};
+  document.addEventListener('pointerdown',e=>{
+    if(!drawer.hidden&&!closet.contains(e.target)&&!e.target.closest('#outfitBar,#quickDress'))showCloset(false);
+  });
   const looks=$('outfitBar').querySelectorAll('[data-look]');
   $('stillAir').hidden=!motion;
   $('stillAir').onclick=()=>{
@@ -328,26 +387,27 @@
     rig.portraitTurn=0;
     rig.yaw=p.yaw+PI-8*PI/180;rig.tilt=0;rig.distance=3.185;
     rig.outfit={view:'',zoom:0,target:0,yaw:rig.yaw,tilt:0,footing,shoes:false,low:0};
-    chooseLook(raised===true?'balance':raised==='shoes'?'shoes':'front');
+    chooseLook(raised===true?'balance':raised==='pocket'?'pocket':raised==='shoes'?'shoes':'front');
     if(rig.outfit.shoes){rig.outfit.low=1;rig.outfit.zoom=rig.outfit.target;}
     rig.yaw=rig.outfit.yaw;
     field.tick(0,gameTime);lastChart=-1;
     body.classList.add('outfit-mode');body.classList.remove('clean');
-    $('outfitBar').hidden=false;
+    $('outfitBar').hidden=false;closet.hidden=false;
   }
   function chooseLook(view){
     const o=rig.outfit;
     if(!o)return;
     if(view!=='manual'){
       o.balance=Number(view==='balance');
+      o.pocket=view==='pocket';
       o.shoes=view==='shoes';
-      const delta=p.yaw+PI+(view==='back'?148:o.shoes?-24:o.balance?-3:-8)*PI/180-rig.yaw;
+      const delta=p.yaw+PI+(view==='back'?148:o.pocket?-19:o.shoes?-24:o.balance?-3:-8)*PI/180-rig.yaw;
       o.yaw=rig.yaw+atan2(sin(delta),cos(delta));
       o.tilt=0;o.target=view==='close'?1:o.shoes?.58:0;
     }
     if(o.view===view)return;
     o.view=view;
-    for(const b of looks)b.setAttribute('aria-pressed',String(b.dataset.look===(o.balance?'balance':view)));
+    for(const b of looks)b.setAttribute('aria-pressed',String(b.dataset.look===(o.balance?'balance':o.pocket?'pocket':view)));
   }
   function rotate(dx,dy){
     const o=rig.outfit;
@@ -368,6 +428,7 @@
     const approach=(a,b)=>abs(a-b)<.0001?b:a+(b-a)*k;
     o.zoom=approach(o.zoom,o.target);
     o.low=approach(o.low,o.shoes?1:0);
+    o.drawer=approach(o.drawer||0,drawer.hidden?0:1);
     rig.yaw=approach(rig.yaw,o.yaw);rig.tilt=approach(rig.tilt,o.tilt);
     rig.distance=3.185-1.995*o.zoom;
   }
@@ -376,7 +437,8 @@
     const yaw=rig.yaw,c=cos(yaw),s=sin(yaw),dist=rig.distance;
     const narrow=clamp((.82-w/h)*2.2);
     // Keep the precise shoe-to-crown framing on small phones as well.
-    const inset=w<=h?min(.17,69/h):0;
+    const extra=rig.outfit.drawer||0;
+    const inset=w<=h?min(.39,(69+extra*111)/h):0;
     // The windblown scarf changes sides as the lens moves behind her.
     const bearing=yaw-p.yaw-PI,facing=cos(bearing),side=sin(bearing);
     // The raised foot crosses the frame faster than the shoulders. Pan
@@ -386,7 +448,8 @@
     const low=rig.outfit.low;
     // The shoe is forward of the ankle. Pan around the middle of both
     // insteps. Retain this pivot through manual drags and pinch zoom.
-    const pan=(full+(close-full)*t)*(1-low)+low*(-.016*side-.012*facing);
+    const offset=w>h&&w<930?.38*extra:0;
+    const pan=(full+(close-full)*t)*(1-low)+low*(-.016*side-.012*facing)+offset;
     // Lower the full-length lens for the one-foot pose so the lifted leg
     // reads clearly and the fringe stands against the sky. Blend back to
     // the regular close-up height as the lens moves towards her.
@@ -395,15 +458,15 @@
     const lens=1.382+.33*t;
     const widthLens=balance?1.62-.12*(2*side*facing)**2:2.6;
     const highFocal=min((1-inset)*h*lens,w*(widthLens+(2.75-widthLens)*t));
-    const footFocal=min(h*(3.13+1.58*t),w*4.65);
+    const footFocal=min((h-(w<=h?111*extra:0))*(3.13+1.58*t),w*4.65);
     const focal=highFocal+(footFocal-highFocal)*low;
     return {x:p.x-dist*s-pan*c,y:p.y+eye,z:p.z+dist*c-pan*s,
       yaw,pitch:atan2(aim-eye,dist)-atan2(inset*h*.5,focal),focal,
-      macro:.23+.77*t,outfit:true,outfitZoom:t,balance,footing:rig.outfit.footing};
+      macro:.23+.77*t,outfit:true,outfitZoom:t,balance,pocket:!!rig.outfit.pocket,footing:rig.outfit.footing};
   }
   $('outfit').onclick=()=>outfit();
   for(const b of looks)b.onclick=()=>chooseLook(b.dataset.look);
-  $('hideLook').onclick=()=>body.classList.add('clean');
+  $('hideLook').onclick=()=>{showCloset(false);body.classList.add('clean')};
   $('leaveLook').onclick=restoreOrbit;
   $('outfitBar').onclick=e=>{if(e.detail)e.target.closest('button')?.blur();};
   // A pinch can suppress the next synthesized click on touch browsers.
@@ -420,7 +483,7 @@
     sideSaved={tilt:rig.tilt,distance:rig.distance};
     rig.tracking=true;rig.distance=3.48;rig.tilt=.049;body.classList.add('tracking');
     $('trackingShot').textContent='结束跟拍';
-    if(rehearsal){frameTake('jump');clearTimeout(timeout);$('notice').textContent='';return;}
+    if(rehearsal){closet.hidden=false;frameTake('jump');clearTimeout(timeout);$('notice').textContent='';return;}
     notify(touch?'向上推摇杆前进 · 在指南中结束跟拍':'按 W 前进，按住 Shift 疾跑 · J 结束跟拍',2450);
   }
   // A separate, non-saving practice entrance. The buttons provide the
@@ -542,12 +605,16 @@
   }
   window.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey)return;
-    if(e.code==='Space'&&e.target.closest?.('#portraitBar button,#practice button,#outfitBar button'))return;
+    if(e.code==='Space'&&e.target.closest?.('#portraitBar button,#practice button,#outfitBar button,#closet button,#quickDress'))return;
     if(panel.open){
       if((e.code==='KeyM'&&!$('region').hidden)||(e.code==='KeyB'&&!$('catalog').hidden)||(e.code==='KeyH'&&!$('guide').hidden))dismiss();
       return;
     }
     if(e.code==='Escape'){
+      if(!drawer.hidden){
+        const anchor=body.classList.contains('quick-dress')?quick:toggle;
+        showCloset(false);anchor.focus();return;
+      }
       if(meeting?.type!=='npc'){restoreOrbit();body.classList.remove('clean');}
       dismiss();return;
     }
@@ -556,9 +623,19 @@
       if(e.code==='KeyE'&&!e.repeat)dismiss();
       return;
     }
+    if(e.code==='KeyI'){
+      e.preventDefault();
+      if(!e.repeat){
+        body.classList.remove('clean');showCloset(drawer.hidden);
+        if(!drawer.hidden)drawer.querySelector('[aria-pressed=true]')?.focus();
+        else document.activeElement?.blur();
+      }
+      return;
+    }
     if(!commands[e.code]&&!/^(Key[WASDC]|Shift|Arrow|Space)/.test(e.code))return;
     e.preventDefault();if(e.repeat)return;watchStar=false;
     advance();document.activeElement?.blur();keys.add(e.code);
+    if(!drawer.hidden&&['KeyP','KeyR','Space','KeyW'].includes(e.code))showCloset(false);
     if(rig.outfit&&commands[e.code]&&!['KeyP','KeyN'].includes(e.code))restoreOrbit();
     if(e.code==='Space'&&!p.flying)queueJump();
     if(/^(Key[WASD]|Arrow)/.test(e.code))example=-1;
@@ -573,10 +650,10 @@
     watchStar=false;zoom(rig.outfit?Math.sign(e.deltaY)*.32:Math.sign(e.deltaY)*(rig.distance<2.12?.17:.57));
   };
   stage.onpointerdown=e=>{
-    if(e.target.closest('button,#stick,#outfitBar')||meeting||panel.open)return;
+    if(e.target.closest('button,#stick,#outfitBar,#closet')||meeting||panel.open)return;
     if(example>=0){advance();example=-1;}
     e.preventDefault();stage.setPointerCapture(e.pointerId);
-    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,d:0});
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY,d:0,closingDrawer:!drawer.hidden});
   };
   stage.onpointermove=e=>{
     const pt=pointers.get(e.pointerId);if(!pt)return;watchStar=false;
@@ -593,7 +670,7 @@
   };
   stage.onpointerup=e=>{
     const pt=pointers.get(e.pointerId);
-    if(pt&&pt.d<7){
+    if(pt&&!pt.closingDrawer&&pt.d<7){
       if(rig.outfit)body.classList.toggle('clean');
       else if(body.classList.contains('clean'))body.classList.remove('clean');
       else if(state.near)encounter(state.near);
@@ -656,7 +733,37 @@
       spellLook=0;
     }
   }
-  let slowFrames=0,reduced=false;
+  // Only score consecutive, visible work. Ignore loading, modal pauses and
+  // suspended tabs. Recovery needs sustained headroom, with a longer retry
+  // delay if the previous full-resolution probe failed on this GPU.
+  function autoResolution(){
+    let slow=0,fast=0,last=0,ready=0,retry=2500,restored=0;
+    return (now,low)=>{
+      const dt=now-last;
+      if(!now||!last||dt<=0||dt>450){
+        slow=fast=0;
+        if(!now)retry=2500;
+        ready=now+900;last=now;
+        return low;
+      }
+      last=now;
+      if(now<ready)return low;
+      if(!low){
+        slow=dt>65?slow+1:Math.max(0,slow-1);
+        if(slow<7)return false;
+        if(restored&&now-restored<6000)retry=Math.min(60000,retry*3);
+        else retry=2500;
+        fast=slow=0;ready=now+retry;
+        return true;
+      }
+      fast=dt<=34?fast+dt:Math.max(0,fast-4*dt);
+      if(fast<2250)return true;
+      slow=fast=0;restored=now;ready=now+1100;
+      return false;
+    };
+  }
+  let reduced=false;
+  const adapt=autoResolution();
   let quality='auto';
   try{
     const q=localStorage.getItem('starbell.detail');
@@ -666,7 +773,7 @@
   $('detail').onchange=()=>{
     quality=$('detail').value;
     try{localStorage.setItem('starbell.detail',quality);}catch{}
-    reduced=false;slowFrames=0;resize();
+    reduced=false;adapt(0,false);resize();
   };
   let baseFocal,focal,sw=0,sh=0,preview=false,staticChunks=[],staticGlows=[],idleAt=0;
   function resize(){
@@ -682,8 +789,10 @@
     const scale=min(max(devicePixelRatio,sampling),fine?2:light?1.12:1.68,cap/max(w,h),
       Math.sqrt((fine?6750000:light?1520000:3730000)/(w*h)));
     sw=world.width=round(w*scale);sh=world.height=round(h*scale);
+    body.dataset.renderTier=!view.gpu?'compat':light?'light':fine?'fine':'standard';
+    body.dataset.renderScale=scale.toFixed(3);
     $('detailHelp').textContent=!view.gpu?'当前为兼容渲染。开启浏览器硬件加速可显示完整光影。':
-      (quality==='auto'?'按设备表现调整':fine?'提高发丝、冰晶和远景的清晰度':'降低分辨率，让移动更流畅')+'　'+sw+' × '+sh;
+      (quality==='auto'?(reduced?'已临时降低分辨率，流畅后自动恢复':'按设备表现调整'):fine?'提高发丝、冰晶和远景的清晰度':'降低分辨率，让移动更流畅')+'　'+sw+' × '+sh;
     for(const c of [sky,fx]){
       const k=min((fine?2400:light?1280:1820)/max(w,h),max(devicePixelRatio,fine?1.28:1));
       c.width=round(w*k);c.height=round(h*k);
@@ -907,7 +1016,7 @@
       atlas($('mini'),p,rig.yaw,tracking,true,field.visible());lastChart=gameTime;
     }
     if(gameTime>5.8||p.speed>.3)body.classList.add('walking');
-    body.classList.toggle('resting',!(rehearsal&&sideSaved)&&gameTime-lastInput>6&&!tracking&&!state.near&&!skyway.mode&&!p.flying&&!panel.open&&!meeting);
+    body.classList.toggle('resting',drawer.hidden&&!(rehearsal&&sideSaved)&&gameTime-lastInput>6&&!tracking&&!state.near&&!skyway.mode&&!p.flying&&!panel.open&&!meeting);
     if(gameTime-lastSave>5){lastSave=gameTime;field.save();}
   }
   let lastFrame=0;
@@ -1010,12 +1119,13 @@
     const interval=!view.gpu?1000/32:moving?1000/105:1000/63;
     if(!document.hidden&&!panel.open&&ms-lastFrame>=interval){
       // Sustain the full lighting model on slower GPUs at a smaller viewport.
-      if(view.gpu&&quality==='auto'&&!reduced&&lastFrame){
-        slowFrames=ms-lastFrame>65?slowFrames+1:max(0,slowFrames-1);
-        if(slowFrames>=7){reduced=true;resize();}
+      if(view.gpu&&quality==='auto'){
+        const next=adapt(ms,reduced);
+        if(next!==reduced){reduced=next;resize();}
       }
       lastFrame=ms;advance();draw(ms);
     }
+    else if(document.hidden||panel.open)adapt(0,reduced);
     requestAnimationFrame(tick);
   }
   for(const event of ['pointermove','pointerdown','keydown','wheel','focusin'])addEventListener(event,wake,{passive:true});
@@ -1024,7 +1134,7 @@
   if(rehearsal)firstMark();
   else if(launch==='outfit'){
     const look=query.get('look')??document.documentElement.dataset.look;
-    outfit(look==='shoes'?'shoes':look==='balance');
+    outfit(look==='shoes'||look==='pocket'?look:look==='balance');
   }
   else if(launch==='portrait'){
     if((query.get('scene')??document.documentElement.dataset.scene)==='lake')lakePortrait();

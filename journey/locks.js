@@ -1030,7 +1030,7 @@ window.snowLocks=function snowLocks({t,m,stride,detail,brush,fringe,line,ink,inn
       const clearance=near?.072*k*k*velocity:
         .312*k*k*(motion?.collar||0)*(1-.6*velocity)+k*(.104+.105*k*k)*coat;
       release(locks,2,26+j+(s>0?4:0),.96-.05*k,true,0,null,clearance,
-        near?.169*k*k*velocity:0);
+        near?.195*k*k*velocity:0);
       brush(locks,1,j%2?brown:shadow,inner,j===0?light:null,24+j+s,4);
       if(detail){
         const fly=locks.map(([x,y,z,r],i)=>{

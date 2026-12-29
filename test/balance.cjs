@@ -83,7 +83,7 @@ function entry(name,probe){
 }
 entry('winterLeg','observe.leg(g,s,hip,knee,heel,foot);'+(o.full?'':'return;'));
 entry('woolSleeve','observe.arm(q,s,shoulder,elbow,wrist);'+(o.full?'':'return;'));
-before("const wool=material(g,'melton'),rows=",'observe.chest(g,surface);'+(o.full?'':'return;'));
+before("for(const {ring,tone} of shellRows){",'observe.chest(g,surface);'+(o.full?'':'return;'));
 before('if(prev)band(g,prev,ring,g.p(x,y,z),col);','observe.ring(g,N,i,ring);');
 before("mesh.sink.section?.('face');",'observe.head(h,q);'+(o.full?'':'return;'));
 if(!o.full)for(const name of ['cape','winterScarf']){

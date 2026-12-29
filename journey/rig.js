@@ -46,16 +46,16 @@ window.snowFaceData={"points":"6uUpGXL9beKnHNH+n+ELIKsCD+BYHw7/HeGqHOD8ON56Icn7S
     joint(i+1,i,angle*.447);
     joint(i+2,i+1,angle*(.553-base));
   }
-  function pose(grip,fan){
+  function pose(grip,fan,rest){
     // Relax the index first; the ring and little finger retain the curl.
-    chain(1,.57+1.09*grip-.46*fan,.006+.047*grip-.079*fan,.328);
-    chain(4,.76+1.16*grip-.56*fan,.012+.012*grip-.023*fan,.356);
-    chain(7,.91+1.14*grip-.64*fan,-.018-.011*grip+.043*fan,.368);
-    chain(10,1.08+1.10*grip-.76*fan,-.007-.016*grip+.089*fan,.381);
+    chain(1,.57+1.09*grip-.46*fan-.025*rest,.006+.047*grip-.079*fan-.022*rest,.328);
+    chain(4,.76+1.16*grip-.56*fan-.052*rest,.012+.012*grip-.023*fan-.003*rest,.356);
+    chain(7,.91+1.14*grip-.64*fan,-.018-.011*grip+.043*fan+.016*rest,.368);
+    chain(10,1.08+1.10*grip-.76*fan+.04*rest,-.007-.016*grip+.089*fan+.048*rest,.381);
     // Oppose the thumb to the palm before closing its distal joint.
-    joint(13,0,.238+.207*grip-.124*fan,.353+.075*grip-.163*fan);
-    joint(14,13,.073+.073*grip,.158+.035*grip-.084*fan);
-    joint(15,14,.057+.054*grip,.143+.063*grip-.065*fan);
+    joint(13,0,.238+.207*grip-.124*fan+.025*rest,.353+.075*grip-.163*fan+.056*rest);
+    joint(14,13,.073+.073*grip+.010*rest,.158+.035*grip-.084*fan+.038*rest);
+    joint(15,14,.057+.054*grip+.034*rest,.143+.063*grip-.065*fan+.089*rest);
   }
   // The gathered handles rest across the middle phalanges. A single
   // running curl leaves the fingers floating below the leather. These
@@ -76,8 +76,8 @@ window.snowFaceData={"points":"6uUpGXL9beKnHNH+n+ELIKsCD+BYHw7/HeGqHOD8ON56Icn7S
       joint(13,0,.384,.471);joint(14,13,.28,.083);joint(15,14,.393,.394);
     }
   }
-  window.drawSnowHand=function(q,side,elbow,wrist,dir,glide,grip,fan,held=false){
-    if(held)gather(side);else pose(grip,fan);
+  window.drawSnowHand=function(q,side,elbow,wrist,dir,glide,grip,fan,held=false,palmTurn=0,repose=0){
+    if(held)gather(side);else pose(grip,fan,repose*(.93-.12*side));
     const dx=wrist[0]-elbow[0],dy=wrist[1]-elbow[1],dz=wrist[2]-elbow[2];
     const len=hypot(dx,dy,dz),X=dx/len,Y=dy/len,Z=dz/len;
     // Same oval as the last row of the inner sleeve sweep. It uses a
@@ -119,6 +119,14 @@ window.snowFaceData={"points":"6uUpGXL9beKnHNH+n+ELIKsCD+BYHw7/HeGqHOD8ON56Icn7S
       const dot=tx*ax+ty*ay+tz*az,scale=1/Math.sqrt(max(.00001,1-dot*dot));
       ex=(ax-dot*tx)*scale;ey=(ay-dot*ty)*scale;ez=(az-dot*tz)*scale;
       fx=side*(ty*ez-tz*ey);fy=side*(tz*ex-tx*ez);fz=side*(tx*ey-ty*ex);
+      // Rotate the hand around its long axis. The wrist weights below
+      // carry the twist gradually from the fixed oval into the palm.
+      if(palmTurn){
+        const c=cos(palmTurn),s=sin(palmTurn);
+        [ex,fx]=[c*ex-s*fx,s*ex+c*fx];
+        [ey,fy]=[c*ey-s*fy,s*ey+c*fy];
+        [ez,fz]=[c*ez-s*fz,s*ez+c*fz];
+      }
     }
     const vertices=new Array(n+18),m=palette,weights=held?carryBlend:blend;
     for(let i=0,j=0;i<n;i++,j+=3){

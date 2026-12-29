@@ -62,7 +62,7 @@ function at(anchor,hook){
   code=code.replace(anchor,hook+anchor);
 }
 at('if(prev)band(g,prev,ring,g.p(x,y,z),col);','observe.ring(g,N,i,ring);');
-at("const wool=material(g,'melton'),rows=",'observe.coat(g,surface);');
+at("for(const {ring,tone} of shellRows){",'observe.coat(g,surface);');
 at('const grip=[[',"observe.section('grip');");
 at("mesh.sink.section?.('face');",'observe.head(h,q);return;');
 for(const [name,hook] of [['winterLeg','observe.leg(g,s,hip,knee,heel,foot);'],
@@ -72,6 +72,10 @@ for(const [name,hook] of [['winterLeg','observe.leg(g,s,hip,knee,heel,foot);'],
   assert.equal((code.match(re)||[]).length,1,'Refresh '+name);code=code.replace(re,'$&'+hook);
 }
 Function('observe',code)(probe);
+if(process.env.WINTER_COAT){
+  snowWardrobe.wear({coat:process.env.WINTER_COAT});
+  assert.equal(snowWardrobe.current().coat,process.env.WINTER_COAT);
+}
 if(!o.flat)for(const n of ['trees','town','citadel','isles','starfir','festival','snow','shore','icegarden','valley'])require(file(n));
 const env=o.flat?{height:()=>0}:buildValley();
 const {x:X,z:Z,yaw,footing}=snowOutfitStage(env);

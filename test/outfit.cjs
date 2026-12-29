@@ -13,11 +13,15 @@ const {values:opts}=parseArgs({options:{
 const samples=Number(opts.samples),fps=Number(opts.fps),dt=1/fps;
 assert(Number.isInteger(samples)&&samples>0&&fps>=12&&fps<=480);
 global.window=global;
-for(const s of ['drawing','acting','skyway','footwork','leap','control','rig','face','features','locks','motion'])require('../journey/'+s+'.js');
-const stopAt=opts.arms?"mesh.sink.section?.('cape');":"const armSwing=";
+for(const s of ['drawing','acting','skyway','footwork','leap','control','rig','face','features','locks','wool-cache','wool-body','wool-sleeve','motion'])require('../journey/'+s+'.js');
+const stopAt=opts.arms?"mesh.sink.section?.('cape');":"const arms=both.map(s=>plan(q,s,false))";
 const js=fs.readFileSync(path.join(__dirname,'../journey/traveler.js'),'utf8');
 assert(js.includes(stopAt));
 Function(js.replace(stopAt,'return;'))();
+if(process.env.WINTER_COAT){
+  snowWardrobe.wear({coat:process.env.WINTER_COAT});
+  assert.equal(snowWardrobe.current().coat,process.env.WINTER_COAT);
+}
 const {min,max,sin,abs,floor,round}=Math,g=artist();
 let hemRoot=1.14,section,triangles=0,stats,examples=[],weak=0;
 const grid=new Map(),parts=new Map(),panels=[],lows=[];

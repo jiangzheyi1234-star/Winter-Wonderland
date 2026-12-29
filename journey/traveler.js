@@ -3,6 +3,49 @@
   'use strict';
   const {sin,cos,PI,abs,max}=Math, both=[-1,1];
   const ink='#20213e';
+  // Each item describes a cut or accessory, independent of a camera or
+  // saved adventure. Both coats fit the same shoulder and wrist anchors.
+  const coats=[
+    {id:'ash',title:'灰呢偏襟',swatch:'#586170',short:0,room:0,cream:false},
+    {id:'oat',title:'杏白双排',swatch:'#e1ccb3',short:.055,room:.006,cream:true}
+  ];
+  const wraps=[
+    {id:'berry',title:'酒红',swatch:'#8b3747'},
+    {id:'fjord',title:'湖蓝',swatch:'#40617a'},
+    {id:'none',title:'不戴',swatch:'transparent'}
+  ];
+  let worn={coat:coats[0],scarf:wraps[0]};
+  window.snowWardrobe={
+    items:{coat:coats,scarf:wraps},
+    get coat(){return worn.coat.id},
+    current(){return {coat:worn.coat.id,scarf:worn.scarf.id}},
+    wear(selection){
+      for(const part of ['coat','scarf']){
+        const item=this.items[part].find(x=>x.id===selection?.[part]);
+        if(item)worn[part]=item;
+      }
+      return this.current();
+    }
+  };
+
+  // The textile uses two small channel differences for its warp and
+  // weft. The second dye changes their base, preserving both UVs and
+  // the single-channel value used for crease shading. Canvas sees RGB.
+  function woolColor(cut,v,u,t){
+    if(cut?.cream)return [v+88,v+73+.375*u,v+56+.375*t];
+    return [v,v+3+.375*u,v+10+.375*t];
+  }
+  const blues=new Map();
+  function scarfDye(hex){
+    if(worn.scarf.id!=='fjord')return hex;
+    if(!blues.has(hex)){
+      const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16);
+      const rgb=g>100?[208,193,151]:[.36*r+7,.60*r+14,.64*r+26];
+      blues.set(hex,'#'+rgb.map(x=>Math.round(x).toString(16).padStart(2,'0')).join(''));
+    }
+    return blues.get(hex);
+  }
+
 
   // Loft successive oval cross-sections. Offset centres allow a bent boot,
   // the sloping brim of a cap, or a soft pack with gently rounded corners.
@@ -299,9 +342,9 @@
 
   // Double-faced raglan sleeve. Round the two links through the bend so
   // that a full-width cuff can turn over the elbow without a rigid hinge.
-  function woolSleeve(q,s,shoulder,elbow,wrist,deploy,held=false){
+  function sleevePanel(q,s,shoulder,elbow,wrist,deploy,held=false,fabric=null){
     deploy=+deploy||0;
-    const cloth=material(q,'melton'),hem='#4a4b4d',inner='#44474a';
+    const tucked=s<0&&q.pocket;
     const hill=x=>Math.exp(-x*x);
     const U=elbow.map((p,i)=>p-shoulder[i]),V=wrist.map((p,i)=>p-elbow[i]);
     const weight=1-(U[0]*V[0]+U[1]*V[1]+U[2]*V[2])/Math.max(.0001,Math.hypot(...U)*Math.hypot(...V));
@@ -311,7 +354,7 @@
       [-1.164,.029,.036,90],[-1.123,.047,.053,94],
       [-1.066,.059,.069,98],[-.985,.068,.078,103],
       [-.86,.07,.080,104],[-.794,.071,.081,103],[-.744,.072,.081,101],
-      [-.71,.072,.081,102],[-.697,.073,.081,103],[-.618,.073,.081,104],
+      [-.705,.072,.081,102],[-.665,.073,.081,103],[-.618,.073,.081,104],
       [-.529,.074,.081,106],[-.435,.074,.081,106],[-.36,.074,.081,105],
       [-.304,.074,.08,104],[-.244,.074,.08,105],
       [-.194,.074,.080,106],[-.11,.074,.081,107],[-.074,.074,.081,106],
@@ -322,9 +365,12 @@
       [.635,.077,.079,108],[.743,.077,.079,103],[.766,.077,.079,95],
       [.778,.073,.076,71],[.751,.07,.073,45],[.648,.068,.069,38],[.58,held?.058:.067,.065,34]
     ];
-    let prev,shades;
+    const rows=[];
     const N=28,angles=polar(N);
-    const rim=[0,0,0];
+    // The simulated sleeve is a 6 × 8 tube. Use material coordinates,
+    // including the two sides of the rolled edge, for both render passes.
+    const net=s>0?fabric?.left:fabric?.right;
+    const clamp=(a,r)=>max(-r,Math.min(r,a));
     // On the negative side the straight interpolation from X to Y would
     // aim through the arm. Bow the reference towards the back first.
     const roll=deploy*PI*.5;
@@ -348,16 +394,30 @@
       const cv=(V[0]-U[0])*bx+(V[1]-U[1])*by+(V[2]-U[2])*bz;
       const radius=Math.hypot(cu,cv,.055),flex=Math.min(1,.35+weight*1.19);
       const ring=[],tone=[];
+      const row=max(0,Math.min(5,(a+.55)*5/1.316)),lo=Math.min(4,Math.floor(row));
+      const fraction=row-lo,drop=max(0,Math.min(1,(a+.55)/.47));
       for(let i=0;i<=N;i++){
         const [u,v]=angles[i%N],outside=s*u;
         const front=max(0,-v),outer=max(0,outside),back=max(0,v);
+        let dx=0,dy=0,dz=0;
+        if(net&&row>0){
+          const col=(i%N)*8/N,ix=Math.floor(col),f=col-ix;
+          const l=24*lo+ix*3,m=24*lo+((ix+1)%8)*3;
+          const mix=k=>(1-f)*((1-fraction)*net[l+k]+fraction*net[l+24+k])+
+            f*((1-fraction)*net[m+k]+fraction*net[m+24+k]);
+          dx=mix(0);dy=mix(1);dz=mix(2);
+        }
+        const radial=clamp(u*dx+v*dz,.019);
+        const travel=drop*(held?.34:1)*(1-.89*max(0,-outside))*
+          (1-(s===1?.72:.28)*back**2);
+        const displacement=travel*radial;
         const cuff=Math.min(1,max(0,(a-.275)/.31));
         const innerBend=max(0,(u*cu+v*cv)/radius);
         const compressed=(.21+.67*innerBend+.29*front)*flex;
         // Two tapered folds fan from the inner bend. Neither reaches
         // the back seam. Their opposite banks round over in the light.
-        const crease=a+.154+.196*outside+.095*v+.046*s;
-        const pinch=a-.196-.192*outside+.06*v-.037*s;
+        const crease=a+.154+.196*outside+.095*v+.046*s-3.4*displacement;
+        const pinch=a-.196-.192*outside+.06*v-.037*s+2.3*displacement;
         const foldA=(.71*hill((crease+.118)/.137)-hill(crease/.081));
         const foldB=(.56*hill((pinch-.154)/.149)-hill(pinch/.089));
         const pressure=compressed*(foldA+.74*foldB);
@@ -367,7 +427,7 @@
         const pleat=hill((a+.034+.18*outside-.115*v)/.19)*(.48*front+.4*outer);
         // A long slanted dart runs down from the back of the elbow;
         // cutting it on the bias lets the outside fall over its edge.
-        const line=a+.076+.343*v-.185*outside+.105*s;
+        const line=a+.076+.343*v-.185*outside+.105*s+3.7*travel*dz;
         const gather=(.65*hill((line-.143)/.169)-hill(line/.079))*
           (.76*outer+.57*front+.29*back)*(.59+.41*flex);
         const heel=a-.35+.244*v+.205*outside+.05*s;
@@ -379,13 +439,29 @@
           (.8*front+.29*outer)*flex*(held?.88:.36);
         const reach=held?.005+.003*max(0,-s):.001;
         const lowerWidth=held?0:.005*cuff+.003*hill((a+.118)/.55);
-        const easeOuter=outer*(.012*hill((a+.066)/.513)+.006*cuff);
+        // Both cuts share the same narrow shoulder seam. Extra ease starts
+        // below it so the opening wing never doubles the seam back.
+        const release=Math.min(1,max(0,(a+.618)/.36));
+        const easeOuter=outer*((q.cut?.room||0)*release*release*(3-2*release)*(.75+.25*front)*(held?0:1)*hill((a+.09)/.76)+.012*hill((a+.066)/.513)+.006*cuff);
         // The broad upper panel falls from a dropped shoulder, with
         // the irregular excess hanging towards the elbow and cuff.
         const dart=.0026*sin(6*PI*i/N+.066*j)*Math.min(1,j/8)*(1-.61*cuff);
-        const wr=dart-.005*pleat+.013*pressure+.008*flute+.010*gather+.009*ridge+.007*valley-.008*innerBend*flex*hill(a/.34)+
+        // A shallow diagonal compression fan forms on the outer elbow.
+        // Bias it by the forearm pitch and ease it away before the cuff.
+        const slack=held?0:(1-.8*deploy)*max(0,.74*outer+.62*front-.24*back);
+        const bendLine=a+.18*v-.15*outside+.044*s+.31*V[2]-.6*dy;
+        const buckle=slack*(.88*hill((bendLine-.097)/.152)-.93*hill(bendLine/.072)
+          -.55*hill((bendLine+.26+.093*v)/.082)+.41*hill((bendLine+.353+.095*v)/.149));
+        const wr=.0068*buckle+dart-.005*pleat+.013*pressure+.008*flute+.010*gather+.009*ridge+.007*valley-.008*innerBend*flex*hill(a/.34)+
           reach*hill((a-.22)/.48)+easeOuter+.003*front*hill((a+.551)/.221);
-        const A=u*(w+wr+lowerWidth),B=v*(d+wr+.56*lowerWidth)*(held?1-.37*cuff:1-.088*cuff);
+        // The loose edge turns inward at the underside. Its biased
+        // fold runs up the forearm and deepens under compression.
+        const gate=drop*(held?.46:1)*(.18+.82*max(0,.7*outer+.84*front));
+        const seamLine=outside-.62+.22*cuff+.098*s+2.5*displacement;
+        const crumple=cuff*gate*(.59*hill((seamLine-.3)/.255)-hill(seamLine/.225));
+        const ripple=gate*cuff*(.0046*v*(v*v-3*u*u)+.003*(u*u-v*v));
+        const shift=.010*crumple+ripple+.14*displacement;
+        const A=u*(w+wr+lowerWidth+shift)*(tucked?1-.12*cuff:1),B=v*(d+wr+.56*lowerWidth+shift)*(held?1-.37*cuff:tucked?1-.21*cuff:1-.088*cuff);
         const fall=(held?.031:.017)*hill((a-.127)/.351)*(.57+.43*outside);
         // The upper lip rests on the wrist. The underside folds back
         // under the forearm as it comes across the chest.
@@ -399,7 +475,7 @@
         const seamPad=.025*Math.exp(-((a-.055)**2)/.157)+.019*cuff+lowerWidth;
         const gap=.281+seamPad-s*x;
         const support=max(0,gap)+max(0,.021-abs(gap))**2/.084;
-        const clearing=held?0:(1-deploy)*Math.min(.081,support)*ease;
+        const clearing=held||tucked?0:(1-deploy)*Math.min(.081,support)*ease;
         // Distribute pressure across the full opening so the lining
         // retains its thickness even with an arm resting on the hip.
         const fitCuff=cuff*(.415-.583*outside*w/.077-.086*pressIn);
@@ -407,6 +483,7 @@
 
         let xx=x+rx*A+bx*B-X*slope+s*clearance;
         let yy=y+ry*A+by*B-fall-Y*slope;
+        if(held)yy-=.008*hill((a-.473)/.115)*outer*back;
         // Lay the high side into the yoke. The crown slopes away from the
         // neck instead of sitting as a second, spherical shoulder.
         if(a<-.5){
@@ -414,13 +491,25 @@
           // inside of the shoulder cap against it as the arm swings.
           const cap=Math.min(1,(-a-.5)/.231),edge=.125-s*xx;
           xx+=s*.5*(edge+Math.hypot(edge,.004))*cap*cap*(3-2*cap);
-          const limit=shoulder[1]+.063-.422*max(0,abs(xx)-.104)-.59*max(0,abs(xx)-.199);
+          const limit=shoulder[1]+.063-.012*max(0,a+.85)-.422*max(0,abs(xx)-.104)-.59*max(0,abs(xx)-.199);
           const window=Math.min(1,(-a-.50)/.25),excess=yy-limit;
-          yy-=.5*(excess+Math.hypot(excess,.014))*window*window*(3-2*window)*(1-deploy);
+          yy-=.5*(excess+Math.hypot(excess,.019))*window*window*(3-2*window)*(1-deploy);
         }
         const capFall=hill((a+.71)/.33)*outer*(1-deploy);
         xx-=s*.005*capFall;yy-=.006*capFall;
         let zz=z+rz*A+bz*B-Z*slope;
+        if(travel){
+          // Resolve the proxy in the current arm frame. Limit inward
+          // travel at the torso, while the outer wool remains loose.
+          const extra=fabric?.reference?.(a,2*PI*(i%N)/N,s);
+          const x0=travel*(.72*(rx*dx+bx*dz)+.67*X*dy+(extra?.[0]||0));
+          const y0=travel*(.72*(ry*dx+by*dz)+.67*Y*dy+(extra?.[1]||0));
+          const z0=travel*(.72*(rz*dx+bz*dz)+.67*Z*dy+(extra?.[2]||0));
+          const free=held?.28:deploy+(1-deploy)*max(0,Math.min(1,(s*xx-.236)/.069));
+          xx+=s*max(-.018*free,s*clamp(x0,.018));
+          yy+=clamp(y0,.016);
+          zz+=clamp(z0,.017);
+        }
         if(held){
           // The fold wraps around the side of the coat, then rounds out
           // over the forearm as the hands meet in front of the body.
@@ -432,17 +521,35 @@
           zz-=.012*cuff*max(0,v)*max(0,-s);
           zz-=fold*.5*(zz-front+Math.hypot(zz-front,.022));
         }
-        if(j===sections.length-5&&i<N&&i%(held?7:14)===0){
-          const scale=held?.25:.5;
-          rim[0]+=xx*scale;rim[1]+=yy*scale;rim[2]+=zz*scale;
-        }
-        ring.push(q.p(xx,yy,zz));
+        ring.push([xx,yy,zz]);
         const join=a+.568+.14*v+.035*outside;
         const seam=hill(join/.035)-.56*hill((join-.073)/.044);
         const shadeIn=12*max(0,-outside)**2+7*back**2;
-        const gray=light+2*outside-7*pleat+dart*410-4*compressed*hill(a/.25)+
+        const gray=light+15*buckle+2*outside+21*crumple+560*displacement-7*pleat+dart*410-4*compressed*hill(a/.25)+
           40*pressure+24*flute+33*gather+32*ridge+39*valley-shadeIn-18*seam;
-        tone.push([gray,gray+3+.375*i/N,gray+10+.375*j/(sections.length-1)]);
+        tone.push(woolColor(q.cut,gray,i/N,j/(sections.length-1)));
+      }
+      rows.push({ring,tone});
+    }
+    return rows;
+  }
+
+  function woolSleeve(q,s,shoulder,elbow,wrist,deploy,held=false,fabric=null,repose=0){
+    deploy=+deploy||0;
+    const cloth=material(q,'melton'),hem=q.cut?.cream?'#85746c':'#4a4b4d',inner=q.cut?.cream?'#756461':'#44474a';
+    const V=wrist.map((p,i)=>p-elbow[i]);
+    const rows=q.panels?.[s<0?0:1]||sleevePanel(q,s,shoulder,elbow,wrist,deploy,held,fabric);
+    const N=28,rim=[0,0,0],folded=held||(s<0&&q.pocket);
+    let prev,shades;
+    for(let j=0;j<rows.length;j++){
+      const {ring,tone}=rows[j];
+      for(let i=0;i<=N;i++){
+        const p=ring[i];
+        if(j===rows.length-5&&i<N&&i%(folded?7:14)===0){
+          const scale=folded?.25:.5;
+          rim[0]+=p[0]*scale;rim[1]+=p[1]*scale;rim[2]+=p[2]*scale;
+        }
+        ring[i]=q.p(...p);
       }
       if(prev)for(let i=0;i<N;i++){
         q.sink.add(prev[i],prev[i+1],ring[i+1],shades[i],shades[i+1],tone[i+1],cloth.kind);
@@ -458,22 +565,30 @@
     const offset=rim.map((x,i)=>x-elbow[i]-middle*V[i]);
     let last;
     for(const [t,breadth,depth,color] of [
-      [held?.743:.658,.036,.039,inner],[held?.801:.77,.037,.043,inner],[.842,.041,.045,hem],
+      [held?.81:.658,.036,.039,inner],[held?.844:.77,.037,.043,inner],[held?.878:.842,.041,.045,hem],
       [.919,.038,.042,'#48494d'],[.974,.035,.038,'#44454a'],[1.033,.032,.035,hem],
       [1.061,.028,.031,'#383b43'],[1.078,.023,.026,inner]]){
       const join=middle-(held?.033:.081);
       const end=Math.min(1,max(0,(t-join)/(1.055-join)));
       const follow=(held?1.015:.855)*(1-end*end*(3-2*end));
-      const fit=1-(held?.224:.358)*follow;
-      const [x,y,z]=between(elbow,wrist,t).map((p,i)=>p+follow*offset[i]);
+      const fit=1-(held?.307:.358)*follow;
+      // At rest the soft knit sits on the forearm, inside the loose wool
+      // opening. Let it turn towards the hand before emerging at the rim.
+      const centre=follow*(1-.27*repose);
+      const [x,y,z]=between(elbow,wrist,t).map((p,i)=>p+centre*offset[i]);
       const ring=polar(18).map(([c,d])=>{
         const rib=(t>1.04?0:.0011)*(2*c*d+.37*s*(2*c*c-1));
-        const A=(C*c-S*d)*(depth+rib)*fit,B=(S*c+C*d)*(breadth+.75*rib)*fit;
+        // The raised palm rotates the opening away from the arm.
+        // Seat the knit in the cavity and fade to the wrist seam.
+        const seat=held&&s>0?.016*Math.min(1,max(0,(.968-t)/.157)):0;
+        const flat=1-.204*repose*(1-end);
+        const A=(C*c-S*d)*(depth+rib)*fit,B=(S*c+C*d)*(breadth+.75*rib)*fit*flat+seat;
         return q.p(x+A*u+B*r,y+A*v+B*h,z+A*w+B*l);
       });
       if(last)band(q,last,ring,q.p(x,y,z),color);
       last=ring;
     }
+    if(s<0&&q.pocket)pocketWrist(q,last);
   }
 
   // Align the wrist to the forearm and transport that basis into flight.
@@ -494,8 +609,14 @@
 
   // A tailor's continuous outline runs from the shoulder through the
   // elbow and cuff to the palm. Hands have a thumb and four curled fingers.
-  function sleeve(q,s,stride,m,t,soaring,aura,run=0,jump=null,bank=0,stand=0,drop=0,foreStride=stride,deploy=soaring?1:0){
+  function sleeve(q,s,stride,m,t,soaring,aura,run=0,jump=null,bank=0,stand=0,drop=0,foreStride=stride,deploy=soaring?1:0,fabric=null,fit=false){
     const spread=soaring?0:aura*(.91+.09*cos(t*2.23+s));
+    // The shoulder follows the breathing ribcage, while the hand hangs
+    // a little behind it. Fade the full chain as she takes a first step.
+    const repose=stand*(1-spread)**2;
+    const at=quietMotion?0:t;
+    const breath=2.27*at-.29*s,rock=1.12*at+.78*s+.27*sin(.72*at);
+    const settle=sin(rock)+.34*sin(breath-.43);
     const pull=-stride*s*(1-.72*spread);
     const root=1.449+s*drop;
     const shoulder=[.18*s,root,.006];
@@ -511,8 +632,16 @@
     // slightly ahead of the wool, following the knee at rest.
     up+=(s*.078-.079+.015*sin(t*1.27-.4*s))*stand;
     down+=(.122-s*.077+.013*sin(t*1.27-.4*s-.48))*stand;
+    up+=repose*(.036*s+.015*sin(breath-.17)+.011*sin(rock));
+    down+=repose*(-.051*s+.022*sin(rock-.43)-.013*sin(breath-.48));
+    // With the weight on one foot, let the opposite forearm fold
+    // forward and turn the palm in. The elbow settles before the wrist.
+    const freeArm=repose*.5*(1+s),rearArm=repose*.5*(1-s);
+    up+=freeArm*(.052+.027*sin(rock-.24))+.028*rearArm;
+    down+=freeArm*(.293+.048*sin(rock-.81))-.071*rearArm;
     const drift=.004*sin(2.1*t+s)+.013*run-.008*stand;
     let open=0,reach=0,wristPitch=down*(.777-.32*stand);
+    wristPitch+=repose*(.064-.026*s+ .009*sin(breath-.52)+.036*sin(rock-.68)+.018*sin(breath-.81));
     if(jump?.keys){
       // The forward hand and the opposite knee share the drive, but the
       // elbow folds first and the hand finishes its arc several frames later.
@@ -545,7 +674,8 @@
     const width=.059+.017*max(0,pull)+drift;
     const out=.245*sin(open)-width*(1-cos(open)),project=cos(open)-width/.245*sin(open);
     let elbow=[
-      s*(.278+.017*max(0,pull)+drift+.103*spread+out-(.045-.007*s)*stand-.012*stroll),
+      s*(.278+.017*max(0,pull)+drift+.103*spread+out-(.045-.007*s)*stand-.012*stroll+
+        repose*(.004*s+.003*settle)-.006*freeArm),
       root-(.243-.042*spread)*cos(up)*project,.006+.248*sin(up)*project];
     // The forearm inside a turn follows the bank of the chest. Give
     // the hand room to pass outside the hip when the pelvis counterturns.
@@ -554,8 +684,13 @@
       .017*run*Math.exp(-pass*pass/.022);
     const tuck=stroll*max(0,Math.min(1,(.023-pass)*7));
     let wrist=[
-      s*(.28+.023*m+.007*pull+drift-.006*run+room-(.039-.013*s)*stand-.027*tuck+.296*spread+out+.249*sin(reach)),
+      s*(.28+.023*m+.007*pull+drift-.006*run+room-(.039-.013*s)*stand-.027*tuck+.296*spread+out+.249*sin(reach)+
+        repose*(.012-.001*s+.004*sin(rock-.49))+.002*freeArm),
       elbow[1]-(.249-.15*spread)*cos(down)*cos(reach),elbow[2]-(.249-.134*spread)*sin(down)*cos(reach)];
+    if(q.pocket&&s>0){
+      elbow[0]-=.011;elbow[2]-=.009;
+      wrist[0]-=.014;wrist[2]-=.023;
+    }
     // Blend directions about each joint separately, retaining bone length.
     // Lead with the elbow, and let the wrist and fingers follow the arc.
     const u=deploy+.25*deploy*(1-deploy),v=deploy-.36*deploy*(1-deploy);
@@ -569,18 +704,22 @@
       elbow=arc(elbow.map((x,i)=>x-shoulder[i]),[s*.25,1.318-root,.093],u).map((x,i)=>x+shoulder[i]);
       wrist=fore.map((x,i)=>x+elbow[i]);
     }
-    woolSleeve(q,s,shoulder,elbow,wrist,deploy);
+    if(fit)return sleevePanel(q,s,shoulder,elbow,wrist,deploy,false,fabric);
+    woolSleeve(q,s,shoulder,elbow,wrist,deploy,false,fabric,repose);
     // A charcoal underlayer ends at the wrist. Leave the fingers bare.
-    const dir=[s*(.792*spread-.072+.055*stand+sin(reach)+.018*sin(t*1.57+s)),
+    const dir=[s*(.792*spread-.072+.055*stand+sin(reach)+.018*sin(t*1.57+s)
+      +repose*(-.078+.061*s+.031*sin(rock-.89))+.013*freeArm),
       -(1-.42*spread)*cos(wristPitch)*cos(reach),-sin(wristPitch)*cos(reach)];
     // In the airborne beat the fingers open after take-off and curl again
     // as the elbows take up the landing. The running hand stays loose.
     const lift=jump?.keys?.blend??jump?.swing??0;
     const hand=v-.22*v*(1-v);
-    const fan=hand*.90+(1-hand)*Math.min(1,.63*spread+lift*(.35+.55*open));
+    const fan=hand*.90+(1-hand)*Math.min(1,.63*spread+lift*(.35+.55*open)+repose*(.093-.034*s+.019*sin(rock-1.06)));
     if(hand>0)dir.forEach((value,i)=>{dir[i]+=([.954*s,-.286,.087][i]-value)*hand;});
-    const grip=(1-hand)*max(0,(.063+.145*m+.553*run+.066*pull-.021*s*stand+.137*stand+.051*stroll)*(1-.65*lift-.61*spread));
-    window.drawSnowHand(material(q,'paint'),s,elbow,wrist,dir,deploy,grip,fan);
+    const release=repose*(.111+.008*s+.024*sin(rock-1.29)+.009*sin(breath-1.34));
+    const grip=(1-hand)*max(0,(.063+.145*m+.553*run+.066*pull-.021*s*stand+.137*stand+.051*stroll-release+.102*freeArm+.044*rearArm)*(1-.65*lift-.61*spread));
+    const palmTurn=repose*(.098+.205*s+.073*sin(rock-.82)+.034*sin(breath-1.14));
+    window.drawSnowHand(material(q,'paint'),s,elbow,wrist,dir,deploy,grip,fan,false,palmTurn,repose);
     // The lower edge is carried up by the forearm as the elbow flexes.
     // The falloff is zero during the entire walking cycle.
     const contact=(1-deploy)*Math.min(1,max(0,(down-.89)/.64));
@@ -591,7 +730,7 @@
 
   // Both hands close over one grip. Keep the knuckles on its centreline
   // as each palm rolls around the leather by a different amount.
-  function carry(q,s,drop,t){
+  function carry(q,s,drop,t,fabric=null,fit=false){
     // Match the breathing and weight-transfer cadence in balancePose.
     // The short swing lags its moving suspension point, with no mutable
     // history. A still portrait or a seek lands on the same geometry.
@@ -620,9 +759,72 @@
       dirOut[i]*Math.sqrt(max(0,.258**2-reach**2))/Math.hypot(...dirOut));
     const wrist=between(elbow,knuckle,1/1.078);
     const rest=[-.247*s,-.937,-.205];
-    woolSleeve(q,s,shoulder,elbow,wrist,false,true);
+    if(fit)return sleevePanel(q,s,shoulder,elbow,wrist,false,true,fabric);
+    woolSleeve(q,s,shoulder,elbow,wrist,false,true,fabric);
     window.drawSnowHand(material(q,'paint'),s,elbow,wrist,rotate(...rest),false,0,0,{rotate,rest});
     return {shoulder,elbow,wrist,open:0,contact:0,back:0};
+  }
+
+  // Fit against the current cut before accounting for pressure at the cuff.
+  // Pockets move with the pelvis, sleeves with the upper chest.
+  function pocketArm(g,q,surface,opening){
+    const state=q.pocket;
+    const local=([x,y,z])=>{
+      const p=g.p(x,y,z),u=p[0]-q.x,v=p[2]-q.z;
+      return [(u*q.a+v*q.b)/(q.s*q.s),(p[1]-q.y)/q.s,(v*q.a-u*q.b)/(q.s*q.s)];
+    };
+    const [a,v]=opening(.48,0),p=local(surface(a,v));
+    const lo=local(surface(a-.07,v)),hi=local(surface(a+.07,v));
+    const dx=hi[0]-lo[0],dz=hi[2]-lo[2],l=Math.hypot(dx,dz);
+    const T=[dx/l,0,dz/l],N=[dz/l,0,-dx/l];
+    const hand=p.map((x,i)=>x+.032*N[i]-.036*T[i]+(i===1?.021:0));
+    const shoulder=[-.179,1.447-state.drop,.006];
+    const axis=hand.map((x,i)=>x-shoulder[i]),span=Math.hypot(...axis);
+    const pole=[-.72,-.31,.44+.026*sin(1.49*state.t)];
+    const dot=axis.reduce((r,x,i)=>r+x*pole[i],0)/(span*span);
+    const up=pole.map((x,i)=>x-dot*axis[i]);
+    const reach=(.251**2-(.248*1.078)**2+span*span)/(2*span);
+    const lift=Math.sqrt(max(0,.251**2-reach*reach))/Math.hypot(...up);
+    const elbow=shoulder.map((x,i)=>x+axis[i]*reach/span+lift*up[i]);
+    const wrist=between(elbow,hand,1/1.078);
+    state.arm={shoulder,elbow,wrist,open:0,contact:0,back:0};
+    Object.assign(state,{hand,N,local});
+    q.panels[0]=sleevePanel(q,-1,shoulder,elbow,wrist,0,false,state.fabric);
+  }
+
+  function pocketWrist(q,ring){
+    const {hand,N,local,lip}=q.pocket;
+    const slot=(t,h,da=-.019)=>q.p(...local(lip(t,da,h)));
+    const dir=(x,y)=>{
+      const d=x.map((v,i)=>v-y[i]),l=Math.hypot(...d);
+      return d.map(v=>v/l);
+    };
+    const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
+    const along=dir(slot(.68,.012),slot(.28,.012)),normal=dir(q.p(...N),q.p(0,0,0));
+    const U=dir(ring[0],q.p(...hand)),V=dir(ring[4],ring[14]);
+    const a=dot(U,along),b=dot(V,along),scale=1/Math.hypot(a,b);
+    const sign=Math.sign(dot(V,normal)*a-dot(U,normal)*b)||1;
+    // Stitch the visible wrist to the returned edge of the welt. Its
+    // compressed cross-section ends inside the pocket behind the fold.
+    const ends=polar(18).map(([c,d])=>{
+      const y=(a*c+b*d)*scale,z=sign*(a*d-b*c)*scale;
+      return [slot(.48+.165*y,.0085+.004*z),slot(.455+.164*y,.012+.009*z,.115),z];
+    });
+    let last,shades;
+    for(const u of [0,.13,.32,.55,.74,.9,1]){
+      const next=[],tone=[];
+      for(let i=0;i<ring.length;i++){
+        const [end,middle,z]=ends[i],shadow=36*(1-u)**3+29*u**4+9*(1-z);
+        next.push(between(between(ring[i],middle,u),between(middle,end,u),u));
+        tone.push([228-shadow,181-shadow,163-.93*shadow]);
+      }
+      if(last)for(let i=0;i<ring.length;i++){
+        const k=(i+1)%ring.length;
+        q.sink.add(last[i],last[k],next[k],shades[i],shades[k],tone[k],14);
+        q.sink.add(last[i],next[k],next[i],shades[i],tone[k],tone[i],14);
+      }
+      last=next;shades=tone;
+    }
   }
 
   // Four equal leather stays suspend the panel below the grip. Solve
@@ -1095,7 +1297,192 @@
 
   // Double-faced wool hangs from the dropped shoulder. The weight of
   // each panel carries past the waist before it catches the moving leg.
-  function wrapCoat(g,knees,lean,bank,detail,m,t,phase,run,turn,jump,twist,spine){
+  // Fit the three deformed panels in the same chest frame. A support
+  // plane through each armhole shares compression between the sleeve and
+  // the chest. Lower down the changing forearm angle needs local contacts.
+  function fitWool(g,q,body){
+    const {min,hypot}=Math;
+    const sat=t=>min(1,max(0,t));
+    const smooth=t=>{t=sat(t);return t*t*(3-2*t)};
+    const press=(v,h)=>v<=-h?0:v>=h?v:(v+h)*(v+h)/(4*h);
+    const dx=q.x-g.x,dz=q.z-g.z,inv=1/(q.s*q.s);
+    const tx=(dx*q.a+dz*q.b)*inv,ty=(q.y-g.y)/q.s,tz=(dz*q.a-dx*q.b)*inv;
+    const c=cos(q.yaw-g.yaw),s=sin(q.yaw-g.yaw);
+    const panels=q.panels,margin=.005;
+    const coat=[];
+    for(const {ring} of body)for(const p of ring){
+      const x=p[0]*c+p[2]*s-tx,y=p[1]-ty,z=p[2]*c-p[0]*s-tz;
+      if(y>.73)coat.push([x,y,z]);
+    }
+    // Preserve the outside of the sleeve. Spread the force through the
+    // inside arc, using the same deformation for the turned-back cuff.
+    const layers=[];
+    for(let side=0;side<2;side++){
+      const arm=panels[side];
+      let cx=0,cz=0;
+      for(let j=10;j<16;j++)for(let i=0;i<arm[j].ring.length-1;i++){
+        const p=arm[j].ring[i];cx+=p[0];cz+=p[2];
+      }
+      const len=hypot(cx,cz),nx=len?cx/len:2*side-1,nz=len?cz/len:0;
+      const tilt=.13;
+      const dot=p=>p[0]*nx+p[2]*nz+(p[1]-1.29)*tilt;
+      let high=-1,low=1;
+      for(const p of coat)if(p[1]>1.158)high=max(high,dot(p));
+      for(let j=9;j<=18;j++)for(const p of arm[j].ring)low=min(low,dot(p));
+      const load=press(high-low+margin,.01);
+      if(load<1e-6)continue;
+      // Retain a positive slope through a deep contact. A hard clamp
+      // would fold adjacent triangles together inside the bent elbow.
+      const split=high-.57*load;
+      const reach=split+margin+.38*max(0,split+margin-low);
+      layers.push({nx,nz,dot,limit:split-.22*max(0,high-split)});
+      for(let j=1;j<arm.length;j++){
+        const w=smooth((j-2)/7);
+        if(!w)continue;
+        for(const p of arm[j].ring){
+          const k=w*smooth((p[1]-1.118)/.14)*.73*press(reach-dot(p),.025);
+          p[0]+=nx*k;p[2]+=nz*k;
+        }
+      }
+    }
+    // A cuff can pass across the front, so the armhole plane alone is
+    // insufficient. Build horizontal supports of the compressed coat in
+    // overlapping 40 mm strips. Adjacent heights share a continuous field.
+    const L=16,D=24,base=.756,pitch=.02;
+    const normals=polar(L),field=new Float64Array(L*D).fill(-1);
+    const touches=[];
+    for(const p of coat){
+      const y=p[1],row=Math.round((y-base)/pitch);
+      if(row<0||row>=D)continue;
+      let x=p[0],z=p[2];
+      for(const layer of layers){
+        const k=.82*press(layer.dot(p)-layer.limit,.022)*smooth((y-1.053)/.119);
+        x-=k*layer.nx;z-=k*layer.nz;
+      }
+      const from=max(0,row-1)*L,to=min(D-1,row+1)*L;
+      for(let i=0;i<L;i++){
+        const n=normals[i],d=x*n[0]+z*n[1];
+        for(let r=from+i;r<=to+i;r+=L)if(field[r]<d)field[r]=d;
+      }
+    }
+    for(const arm of panels){
+      for(let j=12;j<arm.length;j++)for(const p of arm[j].ring){
+        const [x,y,z]=p;
+        if(y>=1.206||y<base||abs(x)>.32||abs(z)>.29)continue;
+        const h=(y-base)/pitch,r=Math.floor(h),f=h-r;
+        let gap=-2,axis=0;
+        for(let i=0;i<L;i++){
+          const n=normals[i],k=r*L+i;
+          const d=x*n[0]+z*n[1]-field[k]*(1-f)-field[k+L]*f;
+          if(d>gap){gap=d;axis=i}
+          if(gap>.012)break;
+        }
+        if(gap>=.012)continue;
+        const [nx,nz]=normals[axis];
+        const depth=press(.005-gap,.007)*smooth((1.206-y)/.064);
+        p[0]+=.74*depth*nx;p[2]+=.74*depth*nz;
+        // Share the reaction with a patch of fabric rather than denting
+        // a single nearest vertex. Keep one peak per support and height.
+        if(depth>.0002){
+          const cell=axis+r*L,prev=touches.find(t=>t.cell===cell);
+          if(!prev||depth>prev.depth){
+            const a={cell,x:x-gap*nx,y,z:z-gap*nz,nx,nz,depth};
+            if(prev)Object.assign(prev,a);else touches.push(a);
+          }
+        }
+      }
+    }
+    // Test the two turned edges as parts of their sleeves. A separating
+    // plane follows the wrists, including the case of one passing behind
+    // the other. Reject disjoint bounds before looking for a contact.
+    function extreme(arm,nx,ny,nz,sign){
+      let d=2;
+      for(let j=9;j<arm.length;j++)for(const p of arm[j].ring)
+        d=min(d,sign*(nx*p[0]+ny*p[1]+nz*p[2]));
+      return d;
+    }
+    function cuffs(){
+      let gap=-2,axis;
+      for(const normal of [[1,0,0],[.8,0,.6],[.8,0,-.6],[.8,.6,0],[.8,-.6,0],[0,0,1],[0,0,-1],[0,1,0],[0,-1,0]]){
+        const [nx,ny,nz]=normal;
+        const a=extreme(panels[0],nx,ny,nz,-1),b=extreme(panels[1],nx,ny,nz,1);
+        if(a+b>=.012)return;
+        if(a+b>gap){gap=a+b;axis={nx,ny,nz,mid:(b-a)*.5}}
+      }
+      const {nx,ny,nz,mid}=axis;
+      for(let i=0;i<2;i++){
+        const sign=2*i-1,arm=panels[i];
+        for(let j=9;j<arm.length;j++)for(const p of arm[j].ring){
+          const penetration=.003-sign*(nx*p[0]+ny*p[1]+nz*p[2]-mid);
+          const k=.7*sign*press(penetration+.215*(.006-gap),.006)*smooth((j-9)/6);
+          p[0]+=k*nx;p[1]+=k*ny;p[2]+=k*nz;
+        }
+      }
+    }
+    cuffs();
+    // Local skylight occlusion follows the bent sleeve after collision.
+    // Estimate its varying cross section from the actual solved cloth.
+    // Compare against a chain of tapered segments in the yoke frame.
+    const arcs=[];
+    for(const arm of panels){
+      let start;
+      for(let j=6;j<arm.length;j+=3){
+        const ring=arm[j].ring,n=ring.length-1;
+        let x=0,y=0,z=0,r2=0;
+        for(let i=0;i<n;i++){
+          const p=ring[i];x+=p[0];y+=p[1];z+=p[2];
+          r2+=p[0]*p[0]+p[1]*p[1]+p[2]*p[2];
+        }
+        x/=n;y/=n;z/=n;
+        const r=Math.sqrt(max(0,r2/n-x*x-y*y-z*z));
+        if(start){
+          const dx=x-start.x,dy=y-start.y,dz=z-start.z;
+          arcs.push({start,dx,dy,dz,dr:r-start.r,inv:1/max(1e-7,dx*dx+dy*dy+dz*dz),
+            bottom:min(y-r,start.y-start.r)-.079,top:max(y+r,start.y+start.r)+.079});
+        }
+        start={x,y,z,r};
+      }
+    }
+    function occlusion(x,y,z,rgb){
+      let shade=0;
+      for(const a of arcs){
+        if(y<a.bottom||y>a.top)continue;
+        const {start,dx,dy,dz,inv,dr}=a;
+        const u=x-start.x,v=y-start.y,w=z-start.z;
+        const t=sat((u*dx+v*dy+w*dz)*inv);
+        const d2=(u-dx*t)**2+(v-dy*t)**2+(w-dz*t)**2;
+        const r=start.r+dr*t;
+        if(d2<(r+.078)**2)shade=max(shade,smooth((r+.078-Math.sqrt(d2))/.086));
+      }
+      // Identical offsets keep both fabric coordinates intact.
+      const k=min(max(0,rgb[0]-12),shade*(9+9*shade));
+      rgb[0]-=k;rgb[1]-=k;rgb[2]-=k;
+    }
+    function chest(p,rgb){
+      const y=p[1]-ty;
+      if(rgb)occlusion(p[0]*c+p[2]*s-tx,y,p[2]*c-p[0]*s-tz,rgb);
+      if((y<1.053&&!touches.length)||y>1.52)return p;
+      const pt=[p[0]*c+p[2]*s-tx,y,p[2]*c-p[0]*s-tz];
+      const w=smooth((y-1.053)/.119)*(1-smooth((y-1.395)/.107));
+      for(const {nx,nz,dot,limit} of layers){
+        const k=.82*press(dot(pt)-limit,.022)*w;
+        if(!k)continue;
+        p[0]-=k*(c*nx-s*nz);p[2]-=k*(s*nx+c*nz);
+      }
+      let peak=0,dx=0,dz=0;
+      for(const t of touches){
+        const d2=(pt[0]-t.x)**2+(y-t.y)**2+(pt[2]-t.z)**2;
+        if(d2>.0064)continue;
+        const k=.26*t.depth*(1-d2/.0064)**2;
+        if(k>peak){peak=k;dx=k*t.nx;dz=k*t.nz}
+      }
+      p[0]-=c*dx-s*dz;p[2]-=s*dx+c*dz;
+      return p;
+    }
+    return chest;
+  }
+
+  function wrapCoat(g,knees,lean,bank,detail,m,t,phase,run,turn,jump,twist,spine,cloth=null,shirt=null){
     g.sink.section?.('hips');
     shell(g,28,[[.917,.082,.077,'#1c2033',.018],[.948,.138,.091,'#1c2033',.01],
       [.987,.145,.092,'#1c2033',.008],[1.038,.14,.082,'#1c2033',.005],
@@ -1109,7 +1496,8 @@
     }));
     const frame=detail?64:40;
     const spread=spine.balance?0:smooth((max(arc[0].rise,arc[1].rise)-.05)/.15);
-    const drag=.009*sin(phase-1.3)*m+.006*turn+.002*sin(t*1.73);
+    const simulated=!!cloth?.sample;
+    const drag=simulated?0:.009*sin(phase-1.3)*m+.006*turn+.002*sin(t*1.73);
     const float=(jump?.swing||0)*.012;
     const crossSection=[
       // Upper body, waist to the turned-up collar.
@@ -1120,36 +1508,74 @@
     // One long fold hangs from the fastening. A second, softer valley
     // opens below the other armhole. Their feet trail the hip rotation.
     const bell=x=>Math.exp(-x*x);
-    const follow=.063*m*sin(phase-1.1)+.028*turn;
+    // Use the slip between hem and chest to steer the long folds.
+    // Their tops stay put at the fastening and the underarm seam.
+    const drift=a=>(cloth?.sample?.(a,.852)?.[0]||0)-(cloth?.sample?.(a,1.292)?.[0]||0);
+    const biasTurn=simulated?Math.tanh((drift(.47)+drift(-.37))/.036):0;
+    const follow=simulated ? .084*biasTurn : .063*m*sin(phase-1.1)+.028*turn;
+    const flute=(d,r)=>.67*bell((d+1.26*r)/(1.65*r))-bell(d/r);
     function shaping(l,b,v){
+      if(v<=-.53)return 0;
       const drop=smooth((v+.53)/.412),tail=smooth((v-.035)/.931);
       const path=l-follow*tail;
-      const flute=(d,r)=>.67*bell((d+1.26*r)/(1.65*r))-bell(d/r);
-      const fall=path-.354+.205*v+.066*sin(2.74*v+.278);
-      const lap=flute(fall,.107+.018*tail)*(.47+.57*smooth((v+.22)/.89));
-      const slack=flute(-path-.532+.156*v-.074*sin(3.82*v+.1),.119)*(.45+.55*bell((v-.013)/.41));
-      const shoulder=flute(-path-.72+.126*v,.104)*bell((v+.21)/.402);
-      const center=flute(path+.163-.085*cos(v*4.5),.11)*bell((v-.713)/.329);
-      const seam=flute(path-.752+.224*v,.094)*bell((v-.369)/.62);
-      const bias=flute(v+.373-.273*(.436-l),.058)*bell((l-.194)/.446);
-      const chest=1.07*lap+.94*slack+.72*shoulder+.86*center+.82*bias+.67*seam;
-      const tension=spine.balance?
-        .96*flute(v+.462*l-.485-.097*l*l,.084)*bell((l-.21)/.69)+
-        .88*flute(path+.31+.42*(v-.52),.105)*bell((v-.823)/.27):0;
-      // A pair of unequal flutes below the rear yoke replaces the rigid
-      // flare. They open as the leading thigh pulls on the front panel.
-      const yoke=flute(path-.045*cos(v*3.8),.111);
-      const back=.74*yoke+(.54+.34*tail)*flute(-path-.46-.13*v,.128)+
-        .62*flute(path-.488-.11*v,.145);
-      return drop*(smooth((b+.04)/.604)*(chest+tension)+smooth((-b+.07)/.56)*back);
+      let folds=0;
+      if(b>-.04){
+        const fall=path-.363+.208*v+.059*sin(3.02*v+.256);
+        const lap=flute(fall,.101+.037*tail)*(.52+.62*smooth((v+.22)/.89));
+        const slack=flute(-path-.532+.156*v-.074*sin(3.82*v+.1),.119)*(.45+.55*bell((v-.013)/.41));
+        const shoulder=flute(-path-.72+.126*v,.104)*bell((v+.21)/.402);
+        const center=flute(path+.198-.112*cos(v*4.43),.119)*bell((v-.758)/.334);
+        const seam=flute(path-.752+.224*v,.094)*bell((v-.369)/.62);
+        const bias=flute(v+.373-.273*(.436-l),.058)*bell((l-.194)/.446);
+        const dart=flute(v+.173+.274*l-.146*l*l,.067)*bell((l-.095)/.348);
+        const release=flute(path+.458+.177*v-.092*sin(v*6.1),.093)*bell((v-.317)/.28);
+        const gather=flute(path+.553+.148*tail,.095)*bell((v-.757)/.292);
+        const chest=1.18*lap+.84*slack+.84*shoulder+1.08*center+.56*bias+.73*seam+
+          .81*dart+.90*gather+.59*release;
+        const tension=spine.balance?
+          .96*flute(v+.462*l-.485-.097*l*l,.084)*bell((l-.21)/.69)+
+          .88*flute(path+.31+.42*(v-.52),.105)*bell((v-.823)/.27):0;
+        folds=smooth((b+.04)/.604)*(chest+tension);
+      }
+      if(b<.07){
+        // A pair of unequal flutes below the rear yoke replaces the rigid
+        // flare. They open as the leading thigh pulls on the front panel.
+        const yoke=flute(path-.045*cos(v*3.8),.111);
+        const back=.74*yoke+(.54+.38*tail)*flute(-path-.46-.13*v,.128)+
+          .68*flute(path-.488-.11*v,.145)+.67*tail*tail*flute(path-.241-.027*v,.118);
+        folds+=smooth((.07-b)/.56)*back;
+      }
+      return drop*folds;
     }
-    function surface(a,v,pad=0,fold=shaping(sin(a),cos(a),v)){
+    const cut=shirt?.cut||coats[0];
+    function rawSurface(a,v,pad=0,fold=shaping(sin(a),cos(a),v)){
       // Smooth the centreline as the two vent edges pass over a raised
       // thigh. A fractional power alone kinks at the centre of the cut.
       const l=sin(a),b=cos(a),z=-Math.sign(b)*abs(b)**.823;
       const u=spine.balance?Math.sign(l)*abs(l)**.853:l*(l*l+.018)**(-.0735);
       const rolled=max(0,z)*smooth((v-.67)/.33);
       pad+=(spine.balance?.0078:.0165)*fold*(1-.33*rolled);
+      // Evaluate every piece in its undeformed cut, before resting the
+      // front and back over the thighs. Never sample by world height.
+      const d=v>-.414 && cloth?.sample?.(a,1.207-v*(v<0 ? .313/.636 : .393));
+      let shiftX=0,shiftY=0,shiftZ=0;
+      if(d){
+        // Retain the full fall at the centre. Near the side seams the
+        // hanging sleeve and fingers hold the cloth against the hip.
+        const arm=smooth((abs(l)-.64)/.318);
+        const hand=spine.balance?smooth((u+.12)/.684):smooth((-spine.x-.002)/.019);
+        const palm=hand*smooth((v-.181)/.274)*smooth((l-.128)/.187)*smooth((b+.18)/.338);
+        const cuff=arm*(.49+.43*hand)*smooth((b+.626)/.69);
+        const press=max(cuff,.978*palm);
+        const free=smooth((v+.414)/.455)*(1-press)*(spine.balance ? .22+.54*smooth(-u) : 1);
+        // At the rear, air can lift the turned edge clear of the body
+        // while the upper panel still sits under the long lengths of hair.
+        const back=smooth((z-.32)/.536)*(1-smooth((v-.54)/.358));
+        const inward=arm*smooth(-u*d[0]/.007)*smooth((v-.63)/.226);
+        shiftX=d[0]*free*(1-.57*back)*(1-.60*arm)*(1-.86*inward);
+        shiftY=d[1]*free;
+        shiftZ=d[2]*free*(1-.914*back);
+      }
       // When leaning over the bag the loaded-side panel drops almost
       // vertically behind the hands. The opposite panel rides the thigh.
       const hang=spine.balance?smooth((u+.052)/1.052)*(.094*smooth((v+.36)/.45)+
@@ -1164,8 +1590,8 @@
         // Keep the centre back clear of the spine down to the yoke.
         const backEase=spine.balance?0:.016*smooth((.688-k)/.568)*smooth((z+.031)/.827);
         const depth=((chest+pad)*(1-q)*z+q*(-b*(d+pad)))+bias*(spine.balance?q:1)+backEase;
-        return [x*cos(angle)-depth*sin(angle)+(.079+.356*q)*bank+spine.x*rib,
-          1.207+.313*k+rib*(spine.y+spine.drop*u+.011*abs(l)**2),x*sin(angle)+depth*cos(angle)-(.26+.74*q)*lean];
+        return [x*cos(angle)-depth*sin(angle)+(.079+.356*q)*bank+spine.x*rib+shiftX,
+          1.207+.313*k+rib*(spine.y+spine.drop*u+.011*abs(l)**2)+shiftY,x*sin(angle)+depth*cos(angle)-(.26+.74*q)*lean+shiftZ];
       }
       const lo=smooth((v-.048)*2.07),r=smooth((v-.173)/.90);
       const w=smooth(.5+.74*u),right=arc[0],left=arc[1];
@@ -1189,7 +1615,7 @@
       const lift=rise*(.235+.21*fore-.213*back)+.006*side-.011*back;
       const easeOut=smooth((v-.61)/.42);
       const billow=Math.exp(-((v-.746)**2)/.014);
-      const pleat=.003*sin(6*a+.29*sin(2*t-v*2.2)+v*2.4)+.0018*cos(9*a+.7*v+.09*t);
+      const pleat=.003*sin(6*a+.29*biasTurn+v*2.4)+.0018*cos(9*a+.7*v);
       // Little pressure hollows under the hanging forearms, released
       // as the arms pass forward. Keep the centre and rear panels loose.
       const hollow=spine.balance?0:.013*(1-m)*bell((v-.46)/.18)*smooth((abs(l)-.66)/.22)*smooth((b+.12)/.36);
@@ -1210,7 +1636,7 @@
         .016*smooth((v-.29)/.66)*smooth((b-.13)/.473);
       const ease=spine.balance?0:.017*(1-lo)+.008*lo;
       const drapeBack=relief*(.029+.008*bell((v-.32)/.32)-.023*smooth((v-.46)/.54));
-      const h=.122+.028*lo+.004*billow+pleat*lo-.007*back*(1-r)+.014*easeOut+ease*fore+drapeBack;
+      const h=.122+.028*lo+cut.room*lo*(spine.balance?0:1)*(.44+.56*back)+.004*billow+pleat*lo-.007*back*(1-r)+.014*easeOut+ease*fore+drapeBack;
       const hem=v*v*(.6+.4*v);
       const tension=spine.balance?1:smooth((run-.12)/.57);
       // Below the leading knee, let the last few centimetres drop back
@@ -1218,8 +1644,14 @@
       const curl=.024*m*(1-tension)*smooth((front-.09)/.20)*smooth((v-.742)/.258)*
         smooth((fore-.16)/.394)*bell((abs(u)-.692)/.311);
       const rim=spine.balance?0:.007*fore*smooth((v-.871)/.129)*(1-.87*spread)+curl;
-      const x=(f+pad-rim)*u+(.249+.188*tension)*r*dx*abs(u)+hem*drag+.079*bank*(1-lo)+hang;
-      const up=lift+float+.008*run*m+.003*fore**12+.009*sin(a*3+.77)+.003*l-.010*fold*(1-.58*rolled);
+      const x=(f+pad-rim)*u+(.249+.188*tension)*r*dx*abs(u)+hem*drag+.079*bank*(1-lo)+hang+shiftX;
+      // Heavier ridges hang lower, while the return beside each pocket
+      // and the short side of the wrap sit just above the lowest fold.
+      const sag=spine.balance?0:(1-.66*spread)*(
+        .013*bell((u+.19)/.431)*fore-.007*bell((u+.56)/.196)*fore+
+        .017*bell((u+.24)/.414)*back-.009*bell((u-.61)/.296)*back);
+      const up=lift+float+.008*run*m+.003*fore**12+.009*sin(a*3+.77)+.003*l-
+        (.010+(spine.balance?0:.006)*fore)*fold*(1-.58*rolled)-sag;
       // Distribute lift over the panel, keeping the same hem height and
       // letting the last centimetre of the turned edge hang down.
       const drape=hem+1.5*spread*v*v*(1-v)*smooth((up-.024)/.086);
@@ -1228,14 +1660,17 @@
       const kick=back**1.45*smooth((v-.192)/.804);
       const flare=kick*(spine.balance?.33:1-.53*spread);
       const drop=spine.balance?0:(.039+.004*l+.012*relief)*(1-.68*spread);
-      const y=1.207-.354*v+up*drape+.041*flare*(.58+.42*hem)-drop*v*(.58+.42*v);
+      const y=1.207-.354*v+cut.short*v*(1-.17*back)+up*drape+.041*flare*(.58+.42*hem)-drop*v*(.58+.42*v);
       const free=spine.balance?1:smooth((max(abs(nearZ),abs(farZ))-.144)/.234);
       const limit=(.193+.122*free+.182*max(tension,spread)*free)*r+.027*lo;
       const tail=(.004+.008*m)*back*hem+.03*flare*(.74+.26*v)-.003*rolled*smooth((v-.93)/.07);
       const reach=z<0?max(0,front-.01):max(0,rear-.022);
       const rollIn=spine.balance?0:.022*fore*smooth((v-.844)/.156)*(1-spread)+curl;
       const depth=z*(h+pad+limit*reach-rollIn)+tail+.38*contact*fore;
-      let yy=y,zz=depth+.003*lo-.26*lean*(1-lo);
+      let yy=y+shiftY,zz=depth+.003*lo-.26*lean*(1-lo)+shiftZ;
+      // The underlap is folded back toward the shorts. Catch inward
+      // pressure at the turn so that the lining clears the leading leg.
+      if(!spine.balance)zz-=fore**4*hem*(.004*spread+.61*max(0,shiftZ));
       // Project the short front and back panels onto the rounded section
       // of each moving thigh. The normal rotates upward when a knee rises.
       // A slanted support plane stays continuous at the top of a fast jump.
@@ -1251,7 +1686,10 @@
         // Above the thigh the projection must fade to zero. A clamped
         // value here would drag the back waist down on a high knee.
         const fade=smooth((.132-across)/.051)*smooth(abs(z)/.59)*smooth((projected+.095)/.19)*smooth(v/.31);
-        const push=roundMax(0,section+pad-Y*ny-Z*nz,.034)*fade;
+        // When a valley runs across the thigh, its bottom is supported
+        // rather than letting the folded lining sink through the shorts.
+        const support=section+roundMax(-.006,pad,.007);
+        const push=roundMax(0,support-Y*ny-Z*nz,.034)*fade;
         yy+=push*ny;zz+=push*nz;
       }
       if(spine.balance){
@@ -1275,25 +1713,56 @@
     const wool=material(g,'melton'),rows=[-.636,-.602,-.561,-.512,-.446,-.384,-.323,-.264,
       -.207,-.157,-.1,-.05,0,.058,.12,.19,.26,.32,.405,.485,.565,.64,.70,.75,.80,
       .84,.875,.902,.917,.929,.955,.98,.995,1];
-    const front=v=>.606-(spine.balance?.527:.577)*smooth((v+.443)/1.8)+.018*cos(4*v);
+    // Keep the interior of the turned edge dark without clipping the
+    // fractional yarn coordinates stored in the colour differences.
+    function melton(shade,u,v){
+      const value=max(12,shade);
+      return woolColor(cut,value,u,v);
+    }
+    const front=v=>cut.cream?.545-.432*smooth((v+.426)/1.258):.606-(spine.balance?.527:.577)*smooth((v+.443)/1.8)+.018*cos(4*v);
     const vent=v=>(spine.balance?.038:.062)*smooth((v-.62)/.417);
     const sideAt=(s,v,pad=0)=>surface(front(v)+s*vent(v),v,pad);
-    let prev,shade;
+    const shellRows=[];
     for(const v of rows){
       const ring=[],tone=[],a0=front(v),split=vent(v);
       for(let i=0;i<=frame;i++){
         const t=i/frame,a=a0+split+(2*PI-2*split)*t,u=sin(a),b=cos(a);
-        const crease=shaping(u,b,v),p=surface(a,v,v===1?-.004:v>.98?-.001:0,crease);
-        ring.push(g.p(...p));
+        const crease=shaping(u,b,v),p=rawSurface(a,v,v===1?-.004:v>.98?-.001:0,crease);
+        ring.push(p);
         const fold=cos(7*a+v*1.69)-.5*sin(12*a+.9*v)+.3*sin(4*a-.4*v);
         const shadow=v<-.345?11*smooth((-v-.345)/.21):v===1?22:v===.995?6:0;
-        const neckShadow=8*bell((v+.413-.074*u)/.145)*max(0,b);
+        const collar=bell((v+.416-.077*u)/.143)*max(0,b);
+        const neckShadow=9*collar+(worn.scarf.id==='none'?0:
+          12*bell((v+.507+.042*u)/.117)*(1-.5*abs(u)));
         const roll=bell((t-.008)/.013)*(7+23*smooth((v+.418)/.296))-bell((t-.041)/.027)*5;
         const cast=spine.balance?max(0,b)*14*bell((v-.389-.21*u)/.174):0;
         const light=104-cast-11*abs(u)**3+3*b+fold*(1.4+max(0,v))+
-          36*crease-neckShadow-roll+
+          42*crease-neckShadow-roll+
           2*sin(7*v-.6*u)-shadow-(i===0?9:i===frame?-4:0)-(v===.917?12:v===.929?-3:0);
-        tone.push([light,light+3+.375*t,light+10+.375*(v+.636)/1.636]);
+        tone.push(melton(light,t,(v+.636)/1.636));
+      }
+      shellRows.push({ring,tone});
+    }
+    // Evaluate both raglan sleeves and the torso at the same instant.
+    // The facings, placket and pocket lips share the outer panel's map.
+    const opening=(t,da)=>[-((cut.cream?.955:1.021)-.23*t+.023*sin(PI*t)+da),
+      cut.cream?.251+.312*t+.054*da:.268+.331*t+.091*da];
+    if(shirt?.pocket)pocketArm(g,shirt,rawSurface,opening);
+    const contact=shirt?.panels&&fitWool(g,shirt,shellRows);
+    function surface(...args){
+      const p=rawSurface(...args);
+      return contact?contact(p):p;
+    }
+    if(shirt?.pocket){
+      const {N}=shirt.pocket,c=cos(shirt.yaw-g.yaw),s=sin(shirt.yaw-g.yaw);
+      const normal=[N[0]*c-N[2]*s,0,N[2]*c+N[0]*s];
+      shirt.pocket.lip=(t,da,r)=>surface(...opening(t,da)).map((v,i)=>v+r*normal[i]);
+    }
+    let prev,shade;
+    for(const {ring,tone} of shellRows){
+      for(let i=0;i<=frame;i++){
+        const p=ring[i];
+        ring[i]=g.p(...(contact?contact(p,tone[i]):p));
       }
       if(prev)for(let i=0;i<frame;i++){
         g.sink.add(prev[i],prev[i+1],ring[i+1],shade[i],shade[i+1],tone[i+1],wool.kind);
@@ -1310,7 +1779,7 @@
         for(let j=0;j<=width;j++){
           const [p,value,U,V]=cut(i/length,j/width,i,j);
           ring.push(g.p(...p));
-          dye.push([value,value+3+.375*U,value+10+.375*V]);
+          dye.push(melton(value,U,V));
         }
         if(last)for(let j=0;j<width;j++){
           g.sink.add(last[j],last[j+1],ring[j+1],shade[j],shade[j+1],dye[j+1],wool.kind);
@@ -1329,11 +1798,11 @@
       for(const v of rows){
         const p=sideAt(s,v),q=sideAt(s,v,-.009);
         q[0]-=.0016*s;q[2]+=.003;
-        if(edge)ink.quad(edge,p,q,back,'#323443');
+        if(edge)ink.quad(edge,p,q,back,cut.cream?'#897668':'#323443');
         edge=p;back=q;
       }
       const line=rows.slice(4).map(v=>sideAt(s,v,.0014));
-      seam(line,u=>s>0?.00145:.0012+.00045*u,s>0?'#343442':'#747683');
+      seam(line,u=>s>0?.00145:.0012+.00045*u,cut.cream?(s>0?'#957f72':'#e6d6c4'):s>0?'#343442':'#747683');
     }
     // The front panel crosses the fastening and turns back on itself.
     // The lower corner hangs free of the underlap when taking a step.
@@ -1343,10 +1812,11 @@
       const v=rows[i],[da,r,shade]=wrap[j];
       const a=front(v)-vent(v)+da;
       const pad=r*(.29+.71*smooth((v+.507)/.271))*(spine.balance?1:1+.19*smooth((v-.34)/.5));
+      const crease=shaping(sin(a),cos(a),v);
       const cast=spine.balance?14*bell((v-.389-.21*sin(a))/.174):0;
       const value=shade-2-cast-11*smooth((-v-.336)/.212)+2.8*sin(7*v-.6*sin(a))+
-        36*shaping(sin(a),cos(a),v)-(v===.917?12:v===.929?-3:0)-(v===1?21:0);
-      return [surface(a,v,pad),value,.948+(da+.236)/6.28,(v+.636)/1.636];
+        42*crease-(v===.917?12:v===.929?-3:0)-(v===1?21:0);
+      return [surface(a,v,pad,crease),value,.948+(da+.236)/6.28,(v+.636)/1.636];
     });
     // Wool folds away from the neck and reveals the dark underside.
     // It meets the standing collar under the scarf, above the button.
@@ -1356,7 +1826,7 @@
     facing(26,turnback.length-1,(t,u,i,j)=>{
       const [f,r,shade]=turnback[j],round=smooth(t/.34)*smooth((1-t)/.307);
       const a=-.811+1.435*t+.093*(f-.8);
-      const v=-.592+.024*t+f*(.096+.104*t+.058*sin(PI*t))*(.79+.21*round);
+      const v=-.592+.024*t+f*((cut.cream?.072*round:0)+.096+.104*t+.058*sin(PI*t))*(.79+.21*round);
       // Tuck the lining a little deeper into the two collar ends so
       // the return stays beneath the outer sheet when the roll tapers.
       const inset=j>6 && round===0 ? .006 : .004;
@@ -1372,28 +1842,49 @@
         [-.139,.008,104],[-.211,.006,98],[-.23,.003,88],[-.236,-.001,82]];
       facing(18,welt.length-1,(t,u,i,j)=>{
         const [da,r,tone]=welt[j],end=smooth(t/.085)*smooth((1-t)/.085);
-        const a=s*(1.021-.23*t+.023*sin(PI*t)+da);
-        const v=.268+.331*t+.091*da;
-        const raised=r*(.31+.69*end)-.004*(1-end)-.003*(1-t);
-        return [surface(a,v,raised),tone-12*(1-end)-6*t+15*shaping(sin(a),cos(a),v),
+        if(s<0&&shirt?.pocket){
+          const pull=smooth(t/.29)*smooth((1-t)/.29);
+          const [d,h,dye]=[[-.074,.014,48],[-.019,.019,43],[.006,.021,44],
+            [.017,.022,62],[.02,.025,94],[.012,.026,115],[-.028,.024,104],
+            [-.144,.017,101],[-.19,.005,89],[-.211,-.001,78]][j];
+          const lip=shirt.pocket.lip(t,d*(.86+.14*pull),h*(.24+.76*pull)-.006*(1-end));
+          return [lip,dye-9*(1-end)-5*t,
+            .41+.041*u,.38+.239*t];
+        }
+        const a=s*((cut.cream?.955-.23*t:1.021-.23*t)+.023*sin(PI*t)+da);
+        const v=cut.cream?.251+.312*t+.054*da:.268+.331*t+.091*da;
+        const raised=r*(cut.cream?.78:.93)*(.23+.77*end)-.005*(1-end)-.002*(1-t);
+        const crease=shaping(sin(a),cos(a),v);
+        return [surface(a,v,raised,crease),tone-9*(1-end)-6*t+15*crease+7*end*(j===5?1:0),
           .41+.041*u,.38+.239*t];
       });
     }
-    const button=surface(front(-.326)-.124,-.326,.009);
-    const head=g.local(...button,.274+twist*.71);
-    const horn=material(head,'paint');
-    horn.ell(0,-.002,.004,.019,.019,.008,'#30303d',18,6);
-    horn.ell(0,0,-.002,.0178,.0178,.006,'#242430',20,6);
-    horn.ell(0,0,-.006,.0138,.0138,.0032,'#42434e',18,5);
-    for(const s of both){
-      for(const d of both)horn.ell(.0035*s,.0035*d,-.009,.0016,.0016,.001,'#171821',6,4);
-      horn.beam([.0035*s,-.0035,-.0098],[.0035*s,.0035,-.0098],.00084,.00084,'#737281',5,false);
+    function fastening(a,v,r,brass){
+      const button=surface(a,v,.008);
+      const before=surface(a-.068,v),after=surface(a+.068,v);
+      const slant=Math.atan2(after[2]-before[2],after[0]-before[0]);
+      const head=g.local(...button,slant,r/.019);
+      const horn=material(head,'paint');
+      horn.ell(0,-.002,.004,.019,.019,.008,brass?'#a18161':'#30303d',16,5);
+      horn.ell(0,0,-.002,.0178,.0178,.006,brass?'#563c36':'#242430',16,5);
+      horn.ell(0,0,-.006,.0138,.0138,.0032,brass?'#805947':'#42434e',14,4);
+      for(const s of both){
+        for(const d of both)horn.ell(.0035*s,.0035*d,-.009,.0016,.0016,.001,'#221d23',5,3);
+        horn.beam([.0035*s,-.0035,-.0098],[.0035*s,.0035,-.0098],.00084,.00084,brass?'#d2b18a':'#737281',5,false);
+      }
     }
+    if(cut.cream){
+      for(const v of [-.237,-.045,.269]){
+        for(const s of both)fastening(s*(.32-.039*v),v,.014,true);
+      }
+    }else fastening(front(-.326)-.124,-.326,.019,false);
   }
 
-  function dress(g,knees,lean,m,t,bank,detail,land,phase,run,turn,twist,facing,jump,spine){
-    wrapCoat(g,knees,lean,bank,detail,m,t,phase,run,turn,jump,twist,spine);
+  function dress(g,knees,lean,m,t,bank,detail,land,phase,run,turn,twist,facing,jump,spine,fabric=null,plan=null){
     const q=g.local(.435*bank+spine.x,spine.y,-lean,twist);
+    q.cut=worn.coat;
+    if(plan)q.panels=both.map(s=>plan(q,s,true));
+    wrapCoat(g,knees,lean,bank,detail,m,t,phase,run,turn,jump,twist,spine,fabric,q);
     q.sink.section?.('neck');
     shell(q.mat('paint'),42,[[1.486,.064,.069,'#d6a398'],[1.545,.048,.051,'#c8968b'],
       [1.582,.045,.047,'#d3a598'],[1.616,.046,.052,'#a87b77'],
@@ -1402,6 +1893,18 @@
         if(i===2)p[1]=Math.min(1.612,1.607-.038*u+.011*v);
         if(i===2||i===3)p[0]+=.002*(1+max(0,-u));
       });
+    if(worn.scarf.id==='none'){
+      // With the scarf off the turned edge of the knitted inner layer
+      // takes over around the neck. Keep the rim below the chin.
+      const neck=q.mat('paint');
+      shell(neck,64,[[1.473,.083,.09,'#373444'],[1.514,.072,.075,'#494553'],
+        [1.529,.072,.077,'#363440'],[1.531,.078,.081,'#262638'],
+        [1.552,.076,.076,'#514956'],[1.559,.069,.069,'#5c5562'],
+        [1.561,.061,.064,'#6c6270'],[1.554,.046,.046,'#282638']],(p,u,v,i)=>{
+          p[1]+=.006*u+.003*sin(5*u+v+i*.17)+.007*v;
+          p[2]-=.004;
+        });
+    }
     q.sink.section?.('neckEnd');
     return q;
   }
@@ -1427,7 +1930,7 @@
         const z=-(.109+.011*b+.026*k+.006*sin(PI*k))*b-.009*k-.014*corner*k;
         ring.push(q.p(x,y,z));
         const gray=73+33*k-6*front+6*sin(2*a+.6)-(row===20?27:row===19?-4:row===17?6:0);
-        tone.push([gray,gray+3+.375*j/N,gray+10+.375*k]);
+        tone.push(woolColor(q.cut,gray,j/N,k));
       }
       if(prev)for(let i=0;i<N;i++){
         q.sink.add(prev[i],prev[i+1],ring[i+1],colors[i],colors[i+1],tone[i+1],cloth.kind);
@@ -1509,7 +2012,8 @@
 
   // A wool scarf wraps twice at the neck. The outside band crosses the
   // front obliquely and continues into one free, lightly fringed tail.
-  function winterScarf(q,t,m,stride,detail,turn=0,soaring=false,facing=0,motion,armLift=0,arm){
+  function winterScarf(q,t,m,stride,detail,turn=0,soaring=false,facing=0,motion,armLift=0,arm,carry=false){
+    if(worn.scarf.id==='none')return;
     // Four seams trace the broad wool shapes: the low point, a turned
     // edge, the crossover and the inside roll touching the neck. Rows are
     // at 22.5 degree intervals from the centre of the chest to the back.
@@ -1535,6 +2039,7 @@
       [.148,.144,'#522533'],[.148,.148,'#5a2b39'],[.143,.142,'#5a2b39'],
       [.131,.133,'#5b2b3a'],[.109,.111,'#592a39'],[.085,.088,'#47232f'],
       [.043,.048,'#422330']];
+    if(worn.scarf.id==='fjord')for(const f of folds)f[2]=scarfDye(f[2]);
     const wool=q.mat('paint'),count=detail?104:52,cloth=[];
     const profile=[drape[15],...drape,drape[0],drape[1]];
     for(let j=0;j<count;j++){
@@ -1586,6 +2091,7 @@
         p[2]*u+h[2]*w+b[2]*s-lift*cos(a)];
     }
     function pleat(color,path,lift=.0015,width=4){
+      color=scarfDye(color);
       let prev;
       const n=(path.length-1)*(detail?8:4);
       if(!detail)width=Math.ceil(width*.62);
@@ -1638,7 +2144,8 @@
     const deploy=sat(motion?.deploy??(soaring?1:0));
     const folded=1-deploy;
     const seated=folded*(1-smooth(m/.65+.18*armLift)),active=1-seated;
-    const drop=.71*((arm?.shoulder[1]??1.449)-1.449)+.010*armLift+.029*m*(1-m)-.014*seated-.008*active;
+    const restDrop=carry?0:seated*(1-smooth(armLift*2));
+    const drop=.71*((arm?.shoulder[1]??1.449)-1.449)+.010*armLift+.029*m*(1-m)-.014*seated-.007*restDrop-.008*active;
     const knot=[.168-.004*deploy,1.53+drop*folded+.014*deploy*folded,.008+.014*deploy];
     const tuck=-.68-.17*deploy;
     const spine=[knot],rolls=[tuck],N=40,ds=.858/N;
@@ -1663,7 +2170,7 @@
     // shorten the shoulder arc in one step.
     const carryLift=armLift*folded;
     const arc=.033*seated+.027*active+.005*deploy+.003*carryLift;
-    const pad=.117*seated+.127*active+.008*m*folded-.013*deploy+.023*carryLift;
+    const pad=.117*seated-.006*restDrop+.127*active+.008*m*folded-.013*deploy+.023*carryLift;
     for(let j=1;j<=N+3;j++){
       const v=(j-.5)/N,free=smooth((v-.08)/.35),away=smooth((v-.12)/.37);
       const side=read('side',v,flow?.side??0),back=read('back',v,flow?.back??m);
@@ -1679,7 +2186,7 @@
       const lateral=away*(.095*max(0,back)+.84*side+.12*lift+.053*turn);
       const guard=smooth((.39-a[0])/.14)*smooth((.56-abs(a[2]))/.16);
       // The rising sleeve carries the first fold outside the swept hair.
-      const dx=(.74*seated+.868*active+.552*deploy)*spill+.011*deploy*free*max(0,back)+lateral+guard*max(0,-lateral);
+      const dx=(.74*seated-.076*restDrop+.868*active+.552*deploy)*spill+.011*deploy*free*max(0,back)+lateral+guard*max(0,-lateral);
       const dy=-(.53*seated+.545*active)*spill-(1-spill)*cos(wind);
       const dz=(folded*(.69*seated+.492*active)+.50*deploy)*spill+sin(wind);
       const yaw=-facing*free,c=cos(yaw),s=sin(yaw),scale=1/Math.hypot(dx,dy,dz);
@@ -1708,11 +2215,20 @@
       spine.push([a[0]+ds*tx,a[1]+ds*ty,a[2]+ds*tz]);
       // The pressed fold opens gradually. Its edges may untwist
       // without imposing a lateral curve on the centre of the scarf.
-      rolls.push(tuck*(1-free)+free*(-.426+.214*smooth((v-.15)/.78)+.42*side-.18*back+.23*lift));
+      // The fold leaving the shoulder untwists down the free part.
+      // A small trailing torsion follows local flow and flexion only.
+      // Its centre line and gravity constraint remain untouched.
+      const loose=smooth((v-.42)/.49)*(1-deploy);
+      const twist=loose*(.48*seated+.22*(side-read('side',v-.17,side))+
+        .14*read('bend',v,0)-.13*lift);
+      rolls.push(tuck*(1-free)+free*(-.426+.214*smooth((v-.15)/.78)+.42*side-.18*back+.23*lift)+twist);
     }
     // A cross-section perpendicular to the tangent keeps the knot broad
     // around the bend. The two faces share a rounded dark selvage.
     function at(v,w,inside=0){
+      // The blue wrap ends higher. Trim along the same simulated centre
+      // line so that changing it never moves the shoulder or the hair.
+      if(worn.scarf.id==='fjord')v*=.806;
       const f=v*N,i=Math.floor(f);
       const a=spine[i],b=spine[i+1],u=f-i;
       const roll=rolls[i]+(rolls[i+1]-rolls[i])*u;
@@ -1720,7 +2236,9 @@
       const dx=high[0]-low[0],dy=high[1]-low[1],dz=high[2]-low[2];
       const r=Math.hypot(dx,dy)||1,l=Math.hypot(r,dz),x=-dy/r,y=dx/r;
       const width=.032+.008*smooth(v/.35)+.0035*smooth((v-.53)/.445);
-      const crease=.005*w*w+.0029*sin(w*5.44+2.7*v)+inside*(.006-.003*w**8);
+      const valley=smooth((v-.32)/.4)*seated;
+      const crease=.005*w*w+.0029*sin(w*5.44+2.7*v)
+        +valley*(.0038*sin(3.7*w+4.1*v)+.0022*w*w)+inside*(.006-.003*w**8);
       const side=width*w*cos(roll)-crease*sin(roll),depth=width*w*sin(roll)+crease*cos(roll);
       return [a[0]+u*(b[0]-a[0])+x*side-y*dz/l*depth,
         a[1]+u*(b[1]-a[1])+y*side+x*dz/l*depth,
@@ -1735,15 +2253,15 @@
       const row=ribs.map(w=>at(v,w)),lining=ribs.map(w=>at(v,w,1));
       const shade=v<.2?'#692839':v<.46?'#75293a':'#862c3c';
       if(prev)for(let j=0;j<ribs.length-1;j++){
-        const stripe=v===.865||v===.892;
+        const stripe=worn.scarf.id==='fjord'?(v===.822||v===.885||v===.94):(v===.865||v===.892);
         const tint=stripe?'#d49581':j===0||j===ribs.length-2?'#682539':j===1?'#863044':j===6?'#932f46':shade;
-        q.quad(prev[j],row[j],row[j+1],prev[j+1],tint);
+        q.quad(prev[j],row[j],row[j+1],prev[j+1],scarfDye(tint));
         const inside=stripe?'#c28576':j===0||j===ribs.length-2?'#552335':
           j===2?'#8b3042':j===5||j===6?'#822939':v<.25?'#65283a':'#76283a';
-        q.quad(underside[j+1],lining[j+1],lining[j],underside[j],inside);
-        if(v===1)q.quad(row[j],lining[j],lining[j+1],row[j+1],'#582132');
+        q.quad(underside[j+1],lining[j+1],lining[j],underside[j],scarfDye(inside));
+        if(v===1)q.quad(row[j],lining[j],lining[j+1],row[j+1],scarfDye('#582132'));
       }
-      if(prev)for(const j of [0,ribs.length-1])q.quad(prev[j],underside[j],lining[j],row[j],'#5e2336');
+      if(prev)for(const j of [0,ribs.length-1])q.quad(prev[j],underside[j],lining[j],row[j],scarfDye('#5e2336'));
       prev=row;underside=lining;
     }
     for(let i=0;i<15;i++){
@@ -1752,10 +2270,10 @@
       const w=i/7-1,root=at(1,w),knot=at(1.017,w);
       const end=at(1.05,w+.039*sin(i*3.34));
       const x=end[0]-knot[0],y=end[1]-knot[1]-.021,z=end[2]-knot[2];
-      const length=(.048+.007*sin(i*2.23))/Math.hypot(x,y,z);
+      const length=((worn.scarf.id==='fjord'?.031:.048)+.007*sin(i*2.23))/Math.hypot(x,y,z);
       const tip=[knot[0]+length*x,knot[1]+length*y,knot[2]+length*z];
-      q.beam(root,knot,.0031,.0039,collar,5,false);
-      q.beam(knot,tip,.0037,.0012,i%3?'#8f2d37':'#782739',5,false);
+      q.beam(root,knot,.0031,.0039,scarfDye(collar),5,false);
+      q.beam(knot,tip,.0037,.0012,scarfDye(i%3?'#8f2d37':'#782739'),5,false);
     }
   }
   // A small rotation at the base of the skull. Face, ears, the drawn
@@ -1855,22 +2373,49 @@
       headX:.006-.002*shin,headYaw:.251+.009*rib-.004*air,headTilt:.297-.011*shin+.004*release};
   }
 
+  // Set the left flat slightly ahead of the loaded foot. Both soles
+  // follow the actual bank independently of the fitting-room camera.
+  function pocketStance(t,ground={x:0,z:0}){
+    const sway=.074+.004*sin(.91*t),sit=.009,hipTurn=.049;
+    const flat=(x,z,yaw)=>{
+      const c=cos(yaw),s=sin(yaw),cross=ground.x*c+ground.z*s,rise=ground.z*c-ground.x*s;
+      const cant=-Math.atan(cross),base=Math.atan2(.007,.199);
+      const tilt=base+Math.atan2(rise,Math.hypot(1,cross));
+      const height=(.122*cos(base)-.014*sin(base))*Math.hypot(1,cross,rise);
+      const ankle=[x,ground.x*x+ground.z*z+height+.0008-.003,z];
+      return {x,z,y:ankle[1]-.124,yaw,tilt,cant,ankle,support:true};
+    };
+    const feet=[flat(.031,.052,-.121),flat(-.089,-.16,.015)];
+    // Keep pressure on the back heel. Turn the forward thigh inward
+    // from the hip before bending the knee to clear the loaded leg.
+    const limits=both.map((s,i)=>{
+      const f=feet[i],x=sway+s*.083,z=sit-s*.034;
+      f.hip=[x,0,z];
+      return f.ankle[1]+Math.sqrt(.894**2-(x-f.x)**2-(z-f.z)**2);
+    });
+    feet[0].hip[1]=limits[0];feet[1].hip[1]=limits[1]-.018;
+    const rollHip=(feet[1].hip[1]-feet[0].hip[1])*.5,bob=limits[0]+rollHip-.998;
+    return {sway,sit,rollHip,hipTurn,bob,feet};
+  }
+
   function voyager(mesh,phase,m,t,soaring,aura,pose){
     const balance=pose?.camera?.balance===1?balancePose(t,pose.camera.footing):null;
-    if(balance){
+    const pocket=!balance&&(pose?.camera?.pocket===true||pose?.camera?.pocket===1);
+    const stance=balance||(pocket?pocketStance(t,pose.camera.footing):null);
+    if(stance){
       pose={...pose,grounded:true,lean:0,land:0,bank:0,steps:null};
       soaring=false;m=0;aura=0;
     }
     // The feet stay anchored while the hip settles after a landing.
     const detail=pose?.detail!==false;
-    const deploy=balance?0:pose?.motion?.deploy??(soaring?1:0);
-    const source=pose?.motion?.outgoing;
+    const deploy=stance?0:pose?.motion?.deploy??(soaring?1:0);
+    const source=pocket?null:pose?.motion?.outgoing;
     const fade=1-deploy;
     const bank=pose?.bank||0,land=source?source.land*fade:pose?.land||0,steps=source||pose?.steps;
     const run=steps?.run||0,turn=(steps?.turn||0)*.154;
     const air=steps?.air||0;
     const jump=source?source.jump:soaring?null:steps?.jump;
-    const keys=jump?.keys,sit=balance?.sit??((keys?.sit||0)*fade);
+    const keys=jump?.keys,sit=stance?.sit??((keys?.sit||0)*fade);
     const walk=.18*deploy+fade*(steps?steps.walk*(1.-air):m);
     const lean=balance?balance.lean:.093*deploy+fade*((.02+.056*run)*walk+.25*(pose?.lean||0)+
       (keys?keys.lean:.28*land+(jump?.039*jump.load+.046*jump.tuck+.021*jump.drive:0)));
@@ -1891,11 +2436,11 @@
     // Only transfer the last part of the weight after the turn has settled.
     // A running reversal crosses zero speed with both feet still in motion.
     const restLoad=settled*(1-ease(Math.abs(turn)*2))*(1-ease(run*2));
-    const rollHip=balance?balance.rollHip:.0076*settled+.0023*restLoad-(.005-.0009*run)*load*cos(beat-.96);
-    const sway=balance?balance.sway:settled*(.042+.0035*sin(.942*t))+restLoad*(.017+.001*sin(.942*t))+fade*(steps?steps.sway:.025*stride)+.004*sin(t*1.58)+.285*bank-fade*(keys?jump.lead*keys.shift:0);
-    let bob=balance?balance.bob:.0032*breath+(.0168-.0025*breath)*settled+fade*(steps?steps.heave:.042*abs(swing)-.049*walk)-land;
+    const rollHip=stance?stance.rollHip:.0076*settled+.0023*restLoad-(.005-.0009*run)*load*cos(beat-.96);
+    const sway=stance?stance.sway:settled*(.042+.0035*sin(.942*t))+restLoad*(.017+.001*sin(.942*t))+fade*(steps?steps.sway:.025*stride)+.004*sin(t*1.58)+.285*bank-fade*(keys?jump.lead*keys.shift:0);
+    let bob=stance?stance.bob:.0032*breath+(.0168-.0025*breath)*settled+fade*(steps?steps.heave:.042*abs(swing)-.049*walk)-land;
     if(jump)bob-=fade*.68*jump.load*steps.heave;
-    const hipTurn=balance?balance.hipTurn:.091*settled+.015*restLoad+(.102-.012*run)*stride-fade*(jump?jump.lead*(keys?keys.hip:.086*jump.swing):0);
+    const hipTurn=stance?stance.hipTurn:.091*settled+.015*restLoad+(.102-.012*run)*stride-fade*(jump?jump.lead*(keys?keys.hip:.086*jump.swing):0);
     const sprint=steps&&!soaring&&(pose?.grounded||jump)?ease((run-.025)/.18):0;
     // Allow both feet to influence the hip across the edges of a step.
     // This prevents a step down on the exact frame the heel strikes.
@@ -1962,7 +2507,7 @@
     }
     mesh.sink.section?.('coat');
     const g=material(mesh,'fabric');
-    const knees=both.map((s,i)=>leg(g,s,sway,bob,stride,swing,walk,soaring,balance?.feet[i]||steps?.feet[i],run,jump?0:air,steps?.velocity||0,hipTurn,sit,max(soft,sprint),pose?.grounded?sprint:push,rollHip,pose?.grounded&&!soaring?0:deploy));
+    const knees=both.map((s,i)=>leg(g,s,sway,bob,stride,swing,walk,soaring,stance?.feet[i]||steps?.feet[i],run,jump?0:air,steps?.velocity||0,hipTurn,sit,max(soft,sprint),pose?.grounded?sprint:push,rollHip,pose?.grounded&&!soaring?0:deploy));
     if(pose?.camera)pose.camera.soles=knees.flatMap(leg=>leg.patch);
     const pelvis=g.local(sway,bob,sit,hipTurn);
     // The shoulders are still turning away when she looks over to us.
@@ -1974,31 +2519,41 @@
       y:.008+.0018*breath-.30*load*(bob+.034+.019*run)+.0035*load*sin(2*beat-.95-.97*run),
       drop:-.014*settled+(.0055+.0016*run)*load*cos(beat-1.28)
     };
+    if(pocket){spine.x+=.019;spine.drop-=.014;}
     // Closing just above the snow can engage the planted-foot solver
     // before the arm sweep finishes. Let the spine absorb that brief
     // reach correction without moving a boot or changing flight speed.
     if(deploy>0&&pose?.grounded&&!soaring&&!balance)
       spine.y+=.64*ease(deploy*7)*((steps?.heave||0)-land-bob);
     const twist=balance?balance.twist:-hipTurn-.162*easeBack-(.093+.034*run)*cos(beat-.13+.33*run)*walk+.114*turn+facing+fade*(keys?jump.lead*keys.twist:0);
-    const q=dress(pelvis,knees,lean,walk,t,bank,detail,land,beat,run,turn,twist,facing,jump,spine);
     const armPhase=beat-.082+.785*run;
-    const armSwing=cos(armPhase)*walk;
     const foreSwing=cos(armPhase-.125-.045*run)*walk;
-    const arms=both.map(s=>balance?carry(q,s,spine.drop,t):sleeve(q,s,armSwing,walk,t,soaring,aura,run,jump,bank,settled,spine.drop,foreSwing,deploy));
+    const plan=(q,s,fit)=>{
+      if(pocket&&s<0){
+        if(fit){q.pocket={t,drop:spine.drop,fabric:pose?.motion?.woolSleeves};return null;}
+        const arm=q.pocket.arm;
+        woolSleeve(q,s,arm.shoulder,arm.elbow,arm.wrist,0,false,q.pocket.fabric,.22);
+        return arm;
+      }
+      return balance?carry(q,s,spine.drop,t,pose?.motion?.woolSleeves,fit):
+        sleeve(q,s,cos(armPhase)*walk,walk,t,soaring,aura,run,jump,bank,settled,spine.drop,foreSwing,deploy,pose?.motion?.woolSleeves,fit);
+    };
+    const q=dress(pelvis,knees,lean,walk,t,bank,detail,land,beat,run,turn,twist,facing,jump,spine,pose?.motion?.woolBody,plan);
+    const arms=both.map(s=>plan(q,s,false));
     if(balance)winterBag(q);
     const wind=.821*deploy+fade*(steps?steps.wind:m*.47);
     const lag=walk*cos(beat-.87);
     mesh.sink.section?.('cape');
     cape(q,t,wind,lag,aura,soaring,detail,arms);
     mesh.sink.section?.('scarf');
-    winterScarf(q,t,wind,lag,detail,turn,soaring,facing,pose?.motion,jump?.swing,arms[1]);
+    winterScarf(q,t,wind,lag,detail,turn,soaring,facing,pose?.motion,jump?.swing,arms[1],!!balance);
     const scale=.77;
     const acting=pose?.acting;
     const glance=quietMotion||acting?0:(1-walk)*(1-air)*max(0,cos(t*1.118-3.89))**3;
     const h=q.local(balance?balance.headX:-sway*.265+.157*bank,.004+.003*breath-.046*lean+1.59*(1-scale)-bob*.204,-.25*lean,
       balance?balance.headYaw+(acting?.headYaw??.059):.066*stride+(acting?.headYaw??.028*sin(t*1.35))-.34*bank+.129*turn+.088*easeBack-.206*glance-facing,scale);
     if(!quietMotion||acting)incline(h,(acting?.headPitch||0)-.098*glance+.005*breath-.048*run+.014*walk*cos(beat*2-.6),
-      balance?balance.headTilt:.036*glance-(acting?.headRoll||0)+.006*sin(1.37*t+.46)+.024*turn-.019*stride+.063*easeBack+.067*facing);
+      balance?balance.headTilt:.036*glance-(acting?.headRoll||0)+.006*sin(1.37*t+.46)+.024*turn-.019*stride+.063*easeBack+.067*facing-(pocket?.272:0));
     if(pose?.camera)pose.camera.crown=h.p(0,1.765,.006);
     mesh.sink.section?.('face');
     drawSnowFace(h,detail,acting);

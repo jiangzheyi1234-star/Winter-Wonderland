@@ -7,13 +7,16 @@ import re
 ROOT = Path(__file__).resolve().parent
 
 
-def render(portrait=False, lake=False, motion=False, outfit=False):
+def render(portrait=False, lake=False, motion=False, outfit=False, pocket=False):
     page = (ROOT / 'index.html').read_text(encoding='utf-8')
+    if pocket:
+        outfit = True
     if motion or outfit:
         if portrait or lake or (motion and outfit):
             raise ValueError('Choose one starting camera')
         view = 'outfit' if outfit else 'motion'
-        page = page.replace('<html lang="zh-CN">', f'<html lang="zh-CN" data-view="{view}">', 1)
+        look = ' data-look="pocket"' if pocket else ''
+        page = page.replace('<html lang="zh-CN">', f'<html lang="zh-CN" data-view="{view}"{look}>', 1)
         if f'data-view="{view}"' not in page:
             raise ValueError(f'{view} entry point unavailable')
     elif portrait or lake:
@@ -55,10 +58,11 @@ if __name__ == '__main__':
     parser.add_argument('--portrait', action='store_true', help='Open with the reversible portrait camera')
     parser.add_argument('--lake', action='store_true', help='Open in the clean, temporary lakeside portrait')
     parser.add_argument('--motion', action='store_true', help='Open in the non-saving movement rehearsal')
+    parser.add_argument('--pocket', action='store_true', help='Start the outfit view with one hand in the coat pocket')
     parser.add_argument('--outfit', action='store_true', help='Open in the reversible full-body outfit view')
     args = parser.parse_args()
     output = args.output
     if output.suffix.lower() != '.html' or output.resolve() == ROOT / 'index.html':
         raise SystemExit('Choose an HTML file other than the source index.html')
-    output.write_text(render(args.portrait, args.lake, args.motion, args.outfit), encoding='utf-8')
+    output.write_text(render(args.portrait, args.lake, args.motion, args.outfit, args.pocket), encoding='utf-8')
     print('Exported', output, output.stat().st_size, 'bytes')

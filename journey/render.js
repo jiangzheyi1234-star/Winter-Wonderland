@@ -313,7 +313,10 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
       }else if(m==18){
         // Brushed double-face melton. Both coordinates are attached to
         // the pattern pieces, so the granular fibre never swims over a fold.
-        vec2 uv=((color.gb-color.rr)*255.-vec2(3.,10.))/.375;
+        vec2 code=(color.gb-color.rr)*255.;
+        float ivory=1.-step(-5.,code.x);
+        vec2 uv=(code-mix(vec2(3.,10.),vec2(-15.,-32.),ivory))/.375;
+        float shade=color.r-ivory*(88./255.);
         vec2 nap=uv*vec2(271.,198.);
         float footprint=max(length(dFdx(nap)),length(dFdy(nap)));
         float fibres=noiseAt(nap)*.47+noiseAt(nap.yx*2.22)*.29+noiseAt(nap*.41)*.24;
@@ -325,13 +328,21 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         // Broad fill from the snow, a clean turn under each fold and one
         // small warm edge. Steer the cutoff by the sewn-in shade value:
         // even on the lit side valleys remain legible as the camera moves.
-        float fold=clamp((color.r-.41)*3.5,-.37,.21);
+        float fold=clamp((shade-.41)*3.5,-.37,.21);
         float key=nl*.62+n.y*.33+.31*dot(n,vec3(.79,.45,-.36));
         float sun=smoothstep(-.42,.63,key+.18*fold)*(.65+.35*vis);
         float cut=smoothstep(-.105,.059,key+.83*fold+.17*(vis-1.));
         float slope=smoothstep(.25,.84,n.y);
         vec3 dye=mix(vec3(.784,.794,.833),vec3(1.156,1.11,1.062),sun*.57+.262*cut+.113*top+.054*slope);
-        c=(vec3(color.r,color.r+.009,color.r+.016)+p*.67)*dye;
+        vec3 base=mix(vec3(shade,shade+.009,shade+.016),vec3(.877,.807,.724)*pow(max(.01,shade/.411),.83),ivory);
+        // Brushed wool: a soft band on grazing shoulders, cooler reflected
+        // snow on the underside. Keep the facing plane matte even at sunset.
+        float velvet=pow(clamp(edge,0.,1.),2.7)*smoothstep(-.35,.66,key+.22*fold);
+        float valley=1.-smoothstep(-.34,-.045,fold);
+        c=(base+p*(.5+.26*sun))*dye;
+        c+=vec3(.061,.058,.055)*velvet;
+        c+=vec3(.004,.012,.026)*max(0.,-n.y)*(.86-.55*sun);
+        c*=1.-vec3(.065,.046,.022)*valley;
         c*=1.-.094*smoothstep(.59,.97,edge);
         float glow=smoothstep(.145,.68,nl+.35*n.y)*(.43+.57*vis);
         c+=vec3(.133,.092,.069)*glow*(.69*rim+.31*smoothstep(.42,.9,edge)+.25*slope);
