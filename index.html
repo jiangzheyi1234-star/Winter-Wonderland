@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#253955">
 <meta name="description" content="天刚放晴。与雪铃狐从白桦湾出发，沿着星镜湖的倒影，去星霜城许个愿吧。">
 <title>星铃物语 · 雪晴 | 雪衣</title>
+<link rel="canonical" href="./">
 <link rel="icon" href="./journey/mark.svg">
 <link rel="stylesheet" href="./journey/field.css">
 <link rel="stylesheet" href="./journey/dress.css">
@@ -86,6 +87,7 @@
  <canvas id="sky"></canvas><canvas id="world"></canvas><canvas id="effects"></canvas><div id="vignette"></div>
  <div id="hud">
   <div id="closet" hidden>
+   <button id="leavePractice" type="button" aria-label="返回冒险" title="返回冒险"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
    <button id="closetToggle" aria-expanded="false" aria-controls="closetPanel">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.8 6a2.4 2.4 0 1 1 3.6 2.1c-.9.53-1.4.95-1.4 2v.82M12 11l9.3 5.65c.94.57.6 2.15-.57 2.15H3.27c-1.17 0-1.51-1.58-.57-2.15Z"/></svg>
     <span id="closetCaption">换装衣橱</span><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 5.5 7 10l4.5-4.5"/></svg>
@@ -213,6 +215,16 @@
  </section>
  <section id="guide" hidden>
   <div id="notes"><button id="quest" title="星铃线索"><svg><use href="#chime"/></svg><span id="progress">星铃 0 / 3</span></button><button id="festive" aria-label="标记圣诞树"><svg><use href="#fir"/></svg><span>点亮圣诞树</span><i>›</i></button><button id="buddy" aria-label="更换同行伙伴" title="切换伙伴"><img id="avatar" alt=""><span><small>同行伙伴</small><b id="friend">雪铃狐</b></span><svg><use href="#paw"/></svg></button></div>
+  <div class="actions">
+   <button id="dressGuide">装扮</button>
+   <button id="outfit">换装模式</button>
+   <button id="closeup">人物近景</button>
+   <button id="practiceGuide">动作练习</button>
+   <button id="trackingShot">侧面跟拍</button>
+   <button id="home">回到村口</button>
+   <button id="full">全屏</button>
+   <button id="clean">隐藏界面</button>
+  </div>
   <div id="graphics">
     <label for="detail">画面精细度 <span class="edition">雪衣</span></label>
     <select id="detail" aria-describedby="detailHelp">
@@ -222,6 +234,8 @@
     </select>
     <small id="detailHelp">自动根据设备表现调节画面分辨率。</small>
   </div>
+  <details>
+  <summary>玩法与操作</summary>
   <p><b>白桦湾</b>　沿着湖里的尖塔倒影向西北走，就能到星霜城。轻点左上角「返回村口」或按 G 就能去镇上，再按一次 G 回湖边。</p>
   <p>走近圣诞树下的红礼盒，唤醒一颗会陪你旅行的小星星。遇到精灵时，跟它合奏或分享星莓就能结伴。</p>
   <p><b>月光冰阶</b>　落地后按 T 或点「唤起冰阶」，跟随星鹿和雪灵来到村口，沿冰阶缓缓升空。再次点击可停步或继续，用 W / S 或摇杆前后走，左右平移。到达星月台后可自由走动，点击「漫步下阶」返回，或按 F 直接飞走。</p>
@@ -235,8 +249,9 @@
     <p><b>M</b> 地图　<b>B</b> 图鉴　<b>N</b> 音乐　<b>R</b> 回村</p>
   </div>
   <p class="mobile">用左摇杆移动，向外拉疾跑。滑动画面转动镜头，双指捏合拉近拉远。点雪花施放魔法，点羽翼飞行，用箭头升降。点左上角的罗盘可以标记地点。</p>
-  <p class="small" id="storage">位置、伙伴和星铃进度自动保存在当前浏览器。按 P 隐藏界面，仍可环视和缩放。轻点画面即可恢复。</p>
-  <div class="actions"><button id="dressGuide">装扮</button><button id="outfit">换装模式</button><button id="closeup">人物近景</button><button id="trackingShot">侧面跟拍</button><button id="home">回到村口</button><button id="full">全屏</button><button id="clean">隐藏界面</button></div>
+  <p>按 P 隐藏界面，仍可环视和缩放。轻点画面即可恢复。</p>
+  </details>
+  <p class="small" id="storage">冒险进度自动保存在当前浏览器。</p>
  </section>
  <section id="present" hidden>
   <div class="giftstar">✦</div><p id="parcelText"></p>

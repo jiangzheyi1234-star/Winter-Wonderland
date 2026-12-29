@@ -58,7 +58,7 @@ def assemble(dest):
     for path in ("village.html", "storybook.html", "realm/index.html", "castle/index.html"):
         out = dest / path
         out.parent.mkdir(exist_ok=True)
-        url = ("../" if "/" in path else "./") + "?v=" + version
+        url = "../" if "/" in path else "./"
         out.write_text(
             '<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
             f'<title>星铃物语</title><meta http-equiv="refresh" content="0;url={url}">'

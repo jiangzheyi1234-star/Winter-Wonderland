@@ -112,10 +112,10 @@ async function visit(browser,phone,offline=false){
     });
     assert.deepEqual(hidden,[],tag+' controls clipped or covered');
   };
-  const ready=async()=>{
+  const ready=async(selector='#closetToggle')=>{
     await page.waitForFunction(()=>document.body?.dataset.ready==='yes',null,{timeout:45000});
     assert.equal(await page.evaluate(()=>document.body.dataset.renderer),'webgl2');
-    await loc('#closetToggle').waitFor({state:'visible'});
+    await loc(selector).waitFor({state:'visible'});
     await frame(80);
   };
   const change=async(key,value,coat,scarf)=>{
@@ -163,7 +163,14 @@ async function visit(browser,phone,offline=false){
       await page.keyboard.press('Space');await panel.waitFor({state:'visible'});
       await state('oat','fjord');
     }
-    await page.reload({waitUntil:'load',timeout:45000});await ready();
+    await page.reload({waitUntil:'load',timeout:45000});
+    await ready(url.protocol==='file:'?'#closetToggle':'#menu');
+    if(url.protocol!=='file:'){
+      // Reloading the shared address returns to exploration. Reopen the
+      // wardrobe from the guide and check the same saved garments.
+      assert.equal(await loc('#menu').isVisible(),true);
+      await pick('#menu');await pick('#outfit');await frame(800);
+    }
     await state('oat','fjord');await open();await selected('oat','fjord');await shot('restored');
     await camera('shoes','oat','fjord');await camera('front','oat','fjord');
     await pick('#leaveLook');await frame(60);

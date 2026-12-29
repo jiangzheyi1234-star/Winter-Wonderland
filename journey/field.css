@@ -55,7 +55,7 @@ dialog button:not(.current):hover,#meeting button:hover{background:#315e7a}
 #detail{color:#fffbef;background:#214766;font:inherit;min-width:110px;border-radius:8px;border:1px solid #285576;padding:5px 12px;cursor:pointer}
 #graphics .edition{display:inline-block;margin-left:4px;color:#38637b;font-size:12px;font-weight:500;letter-spacing:.1em}
 #detailHelp{grid-column:1 / -1;font-size:12px;color:#566d7d}
-#guide>.desktop{border-top:1px solid #dcd4ba;margin-top:15px;padding-top:5px}
+#guide .desktop{border-top:1px solid #dcd4ba;margin-top:15px;padding-top:5px}
 .small,#region p{font-size:13px;color:#597080}
 .actions{flex-wrap:wrap;gap:7px;justify-content:center;margin-top:14px}
 #chart{display:block;border-radius:14px;width:min(100%,53dvh);margin:auto;cursor:crosshair}
@@ -263,9 +263,15 @@ body.looking #notice{top:auto;bottom:10%}
 #place{padding:1px 9px 3px 1px;isolation:isolate}
 #place:before{content:"";position:absolute;z-index:-1;inset:-8px -12px -8px -7px;background:radial-gradient(ellipse closest-side,#13284369,#13274100 127%);filter:blur(5px)}
 #guide p{margin:8px 0;line-height:1.7}
-#guide>.desktop{margin-top:10px}
-#guide>.desktop p{margin:5px 0}
-#guide .actions{margin-top:10px}
+#guide .desktop{margin-top:10px}
+#guide .desktop p{margin:5px 0}
+#guide .actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 16px}
+#guide .actions button{padding:9px 2px;border-radius:8px;min-height:40px}
+#guide .actions button:nth-child(n+5){background:#e8edf0;color:#25435c;border-color:transparent}
+#guide .actions button:hover{filter:brightness(.92)}
+#guide summary{padding:13px 0 5px;color:#215171;font-weight:600;cursor:pointer}
+@media(max-width:510px){#guide .actions{grid-template-columns:1fr 1fr}}
+
 @media(min-width:800px) and (max-height:820px){
  dialog:has(#guide:not([hidden])){width:min(590px,89vw);padding:20px 26px}
  #guide p{margin-block:6px;line-height:1.64}
@@ -314,6 +320,12 @@ body.portrait-mode nav{opacity:1;pointer-events:auto}
    reserve a strip below the shoes for the same controls. */
 /* Wardrobe and camera controls stay independent, even at 320px. */
 #closet{position:absolute;top:var(--top);left:var(--left);pointer-events:auto;z-index:2;color:#fff9ee}
+#leavePractice{display:none}
+.rehearsal.tracking #hud #leavePractice{
+  display:inline-flex;vertical-align:middle;margin-right:5px;width:42px;height:42px;
+  background:#233950c9;border:1px solid #fff7;color:#fff
+}
+#hud #leavePractice svg{width:20px;height:20px;stroke-width:1.7}
 #hud #closetToggle{min-height:44px;gap:9px;padding:0 16px 0 14px;font-weight:550;letter-spacing:.09em;
   border:1px solid #fff9ec8c;background:#192538df;box-shadow:0 5px 22px #13233938}
 #closetToggle svg:last-child{width:14px;height:14px;opacity:.8}

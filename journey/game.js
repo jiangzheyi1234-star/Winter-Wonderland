@@ -16,6 +16,14 @@
   const query=new URLSearchParams(location.search);
   const launch=query.get('view')??document.documentElement.dataset.view;
   const rehearsal=launch==='motion';
+  // Keep the requested view for this visit, but sharing or reloading the
+  // public address always starts from the same game. Leave file exports alone.
+  const entry=new URL(location.href);
+  for(const key of ['view','look','style','scene','v'])entry.searchParams.delete(key);
+  if(/^https?:$/.test(entry.protocol)){
+    entry.pathname=entry.pathname.replace(/\/index\.html$/,'/');
+    if(entry.href!==location.href)history.replaceState(history.state,'',entry);
+  }
   let slow=false,example=-1,jumpPulse=false;
   await window.alpineReady;
   const env=buildValley(),ctrl=createTravelerControl(env),{p,rig,skyway}=ctrl;
@@ -594,8 +602,24 @@
     if(rehearsal){closet.hidden=false;frameTake('jump');clearTimeout(timeout);$('notice').textContent='';return;}
     notify(touch?'向上推摇杆前进 · 在指南中结束跟拍':'按 W 前进，按住 Shift 疾跑 · J 结束跟拍',2450);
   }
-  // A separate, non-saving practice entrance. The buttons provide the
-  // same input as the keyboard. Physics, contact and acting stay live.
+  // Recreate the field when changing modes so practice never saves over
+  // the journey. Wardrobe selections are shared by both modes.
+  function switchPractice(){
+    if(!rehearsal){
+      field.save();
+      if(state.unsaved){notify('无法保存当前进度，已留在冒险中');dismiss();return;}
+    }
+    const target=new URL(entry);
+    if(!rehearsal)target.searchParams.set('view','motion');
+    else if(document.documentElement.dataset.view)target.searchParams.set('view','adventure');
+    if(target.href===location.href)location.reload();
+    else location.replace(target);
+  }
+  $('practiceGuide').onclick=$('leavePractice').onclick=switchPractice;
+  if(rehearsal){
+    $('practiceGuide').textContent='返回冒险';
+    $('storage').textContent='练习不会改变冒险进度。';
+  }
   function setTempo(half){
     slow=half;$('halfSpeed').setAttribute('aria-pressed',String(half));
   }

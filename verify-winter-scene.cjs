@@ -152,6 +152,7 @@ async function verify(browser, mode) {
       await page.goto(direct.href);
       await ready();
       await el('portraitBar').waitFor({state:'visible'});
+      assert.equal(page.url(),base,'A legacy view should show the shared game address');
       await page.keyboard.press('4');
       const selected=el('portraitBar').locator('[aria-pressed=true]');
       assert.equal(await selected.getAttribute('data-mood'),'awe');
@@ -162,7 +163,7 @@ async function verify(browser, mode) {
       await page.keyboard.press('Escape');
       await el('portraitBar').waitFor({state:'hidden'});
       console.log('Verified direct portrait entry, expression and saved orbit with software rendering.');
-      // Leave the portrait query behind before loading the encounter fixture.
+      // Reopen the main view before loading the encounter fixture.
       await page.goto(base);
       await ready();
       await reloadAt(page,1.1,33.1);
@@ -359,7 +360,7 @@ async function verify(browser, mode) {
       const res=await fetch(base+path);
       assert.equal(res.status,200);
       const html=await res.text(),url=html.match(/location\.replace\("([^"]+)"\)/)[1];
-      assert.equal(new URL(url,base+path).pathname,new URL(base).pathname);
+      assert.equal(new URL(url,base+path).href,new URL(base).href);
       assert.doesNotMatch(html,/<canvas|<iframe|<script src/i);
     }
     console.log('Verified old bookmarks all point to a single game.');
