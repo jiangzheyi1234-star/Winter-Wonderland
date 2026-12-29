@@ -8,15 +8,15 @@ for(const part of ['drawing','skyway','footwork','leap','control'])require('../j
 const source=fs.readFileSync(path.join(__dirname,'../journey/traveler.js'),'utf8')
   .replace("g.sink.section?.(s<0?'rightLeg':'leftLeg');",
     "return {hip:g.p(...hip),knee:g.p(...knee),ankle:g.p(...heel)};")
-  .replace('const pelvis=g.local(sway,bob,sit,hipTurn);',
-    'return knees;const pelvis=g.local(sway,bob,sit,hipTurn);');
-assert.ok(source.includes('ankle:g.p(...heel)')&&source.includes('return knees;const pelvis='),
+  .replace('if(pose?.camera)pose.camera.soles=',
+    'return knees;if(pose?.camera)pose.camera.soles=');
+assert.ok(source.includes('ankle:g.p(...heel)')&&source.includes('return knees;if(pose?.camera)'),
   'Update the test probes after changing the leg or pelvis solver');
 Function(source)();
 const {max,min,hypot,abs,round,ceil}=Math;
 const d=(a,b)=>hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 const g=artist().local(0,0,0);
-const maxLength=.452+.448; // The thigh and shin lengths in traveler.js.
+const maxLength=snowWardrobeRig.thigh+snowWardrobeRig.shin;
 const totals={cases:0,samples:0,over:0,planted:0,slip:0,air:0,reach:0};
 const seen=new Set();
 function check(hz,mode,grade=0,delay=.063,sprint=true){

@@ -1,4 +1,35 @@
-# 星铃物语 · 雪晴 | 冬笺
+# 星铃物语 · 雪晴 | 雪衣
+
+## 湖畔装扮
+
+进入装扮后默认是「自然」。双脚随湖岸坡度落地，肩胯轻微反向转动。「插袋」会交叠脚踝，「提包」是单脚站立。三种姿态都保留眼神和呼吸变化。垂手时手腕随外套的宽度调整，掌心朝向腿侧。单手插袋时另一只手留在衣摆外，双手提包时手指合拢握住提手。
+
+在雪景中按 **U**，或打开随身衣橱点「装扮」。也能直接打开 `index.html?view=dress`。桌面右侧和手机底部是同一个试穿窗口。
+
+1. 选择一套搭配，或按外套、裤装、鞋履、围巾分别试穿。拖动人物可以环视，支持滚轮和双指缩放。
+2. 点「插袋」观察手臂和羊毛的牵拉，点「提包」看重心变化，也能看背面、近景、鞋履。风的开关控制发梢和围巾。
+3. 点「看原搭配」临时比较，再点「看试穿」继续。点爱心可单独收藏当前组合。「我的收藏」可以重穿或移除收藏。
+4. 点「穿上这套」写入当前穿搭。返回或按 Esc 放弃试穿，收藏仍保留。衣橱原有的即穿模式不变。
+
+试穿与收藏只保存在浏览器本地。离线文件的存储范围由浏览器决定，跨文件或跨设备可能不共享。原地按 U 试穿后回到原来的地点。运动练习可恢复镜头和半速设置，进入试衣间时正在播放的动作会停止。
+
+```sh
+python -B export-offline.py --dress dressing-room.html
+node test/pocket.cjs --all --samples 2
+node test/dressing.cjs
+node test/eyeline.cjs
+node test/stance.cjs --all
+node test/relaxed-arms.cjs --samples 24
+node test/cuffs.cjs --samples 15 --extra
+node test/wool-sleeve.cjs --all
+node test/hands.cjs --samples 64 --strict
+node test/pose.cjs --strict --cycle 3
+node test/outfit.cjs --modes front --arms --strict
+```
+
+浏览器检查需要 Playwright 和 Chrome。改动衣服或姿态后，用 `node studio/rig/plates.cjs` 从游戏里重新拍摄三张套装图。
+
+本地打开 `index.html` 即可进入雪景。下方线上链接指向已发布版本，可能和本地版本不同。
 
 [在白桦湾看她浅笑](https://jiangzheyi1234-star.github.io/Winter-Wonderland/?view=portrait&scene=lake)　·　[开始旅程](https://jiangzheyi1234-star.github.io/Winter-Wonderland/)　·　[看她抬头望雪](https://jiangzheyi1234-star.github.io/Winter-Wonderland/?view=portrait)
 
@@ -6,7 +37,13 @@
 
 角色、建筑和近景均为实时三维模型。三张原创远山绘景由内置图像生成工具生成，原图、提示词及封装方法见 [绘景记录](studio/paintings/PROMPTS.md)。
 
-## 冬笺 · 换装模式
+## 初绒 · 全身骨架
+
+角色采用 VRoid Studio 旧版 **Base_Female** 的骨架、身体网格和蒙皮权重。原有步态、跳跃、展翼和试衣动作驱动同一组关节。试穿灰绒打底时，布面跟随腿部蒙皮。宽松衣裤按各自版型保留余量，围巾和发束继续使用原有的动态解算。脸部表情与手部细节仍由同一来源的定制模型绘制。
+
+本版适配衣橱里的单品。新款仍需制作版型并标定接缝。构建方式、数据来源和验证命令见 [全身骨架说明](studio/rig/README.md) 和 [第三方许可](THIRD_PARTY_NOTICES.md)。
+
+## 换装模式
 
 [打开换装衣橱](https://jiangzheyi1234-star.github.io/Winter-Wonderland/?view=wardrobe)　·　[插袋试穿](https://jiangzheyi1234-star.github.io/Winter-Wonderland/?view=wardrobe&look=pocket)　·　[试跑、跳跃和展翼](https://jiangzheyi1234-star.github.io/Winter-Wonderland/?view=motion)
 

@@ -7,14 +7,14 @@ import re
 ROOT = Path(__file__).resolve().parent
 
 
-def render(portrait=False, lake=False, motion=False, outfit=False, pocket=False, wardrobe=False):
+def render(portrait=False, lake=False, motion=False, outfit=False, pocket=False, wardrobe=False, dress=False):
     page = (ROOT / 'index.html').read_text(encoding='utf-8')
-    if pocket or wardrobe:
+    if pocket or wardrobe or dress:
         outfit = True
     if motion or outfit:
         if portrait or lake or (motion and outfit):
             raise ValueError('Choose one starting camera')
-        view = 'wardrobe' if wardrobe else 'outfit' if outfit else 'motion'
+        view = 'dress' if dress else 'wardrobe' if wardrobe else 'outfit' if outfit else 'motion'
         look = ' data-look="pocket"' if pocket else ''
         page = page.replace('<html lang="zh-CN">', f'<html lang="zh-CN" data-view="{view}"{look}>', 1)
         if f'data-view="{view}"' not in page:
@@ -40,9 +40,10 @@ def render(portrait=False, lake=False, motion=False, outfit=False, pocket=False,
     if not scripts:
         raise ValueError('No game modules found')
     page = page.replace('</body>', '\n'.join(scripts) + '\n</body>')
-    css = (ROOT / 'journey/field.css').read_text(encoding='utf-8')
-    page = page.replace('<link rel="stylesheet" href="./journey/field.css">',
-                        f'<style>\n{css}\n</style>')
+    for name in ('field', 'dress'):
+        css = (ROOT / f'journey/{name}.css').read_text(encoding='utf-8')
+        page = page.replace(f'<link rel="stylesheet" href="./journey/{name}.css">',
+                            f'<style>\n{css}\n</style>')
     icon = b64encode((ROOT / 'journey/mark.svg').read_bytes()).decode('ascii')
     page = page.replace('./journey/mark.svg', 'data:image/svg+xml;base64,' + icon)
     if re.search(r'(?:href|src)="\./journey/', page):
@@ -61,9 +62,10 @@ if __name__ == '__main__':
     parser.add_argument('--pocket', action='store_true', help='Start the outfit view with one hand in the coat pocket')
     parser.add_argument('--wardrobe', action='store_true', help='Start in the full-length fitting room with all four garment slots open')
     parser.add_argument('--outfit', action='store_true', help='Open in the reversible full-body outfit view')
+    parser.add_argument('--dress', action='store_true', help='Open the dressing room with live preview and favourites')
     args = parser.parse_args()
     output = args.output
     if output.suffix.lower() != '.html' or output.resolve() == ROOT / 'index.html':
         raise SystemExit('Choose an HTML file other than the source index.html')
-    output.write_text(render(args.portrait, args.lake, args.motion, args.outfit, args.pocket, args.wardrobe), encoding='utf-8')
+    output.write_text(render(args.portrait, args.lake, args.motion, args.outfit, args.pocket, args.wardrobe, args.dress), encoding='utf-8')
     print('Exported', output, output.stat().st_size, 'bytes')

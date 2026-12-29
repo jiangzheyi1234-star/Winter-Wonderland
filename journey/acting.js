@@ -18,7 +18,7 @@ window.createSnowActing=function createSnowActing(seed){
   const rest={smile:.22,joy:.045,surprise:0,shy:0,sad:0,focus:0,open:.018,blush:.12,
     gazeX:0,gazeY:0,headYaw:0,headPitch:0,headRoll:0};
   const moods={
-    soft:{...rest,smile:.42,joy:.16,blush:.35,gazeY:-.018,headRoll:.089,headPitch:.037},
+    soft:{...rest,smile:.42,joy:.16,blush:.35,gazeY:-.018,headRoll:.022,headPitch:.024},
     joy:{...rest,smile:.98,joy:.94,open:.34,blush:.59,headPitch:.043,headRoll:.061},
     awe:{...rest,smile:.105,surprise:.94,open:.69,blush:.21,gazeX:.11,gazeY:.27,
       headYaw:-.035,headPitch:.088,headRoll:-.017},
@@ -42,10 +42,11 @@ window.createSnowActing=function createSnowActing(seed){
     nextBlink=clock+2.12+random()*1.36;
     joyAt=clock+13+random()*9;
   }
-  function reset(){
+  function reset({fitting=false}={}){
     rng=seed>>>0;clock=carryAge=breathAngle=lag=hold=0;blinkAt=-10;
     schedule();
     Object.assign(pose,moods[mode]||rest,{breath:.5,blinkL:0,blinkR:0,portrait:0});
+    if(fitting)pose.headRoll=0;
     Object.assign(lead,pose);
     return pose;
   }
@@ -74,7 +75,7 @@ window.createSnowActing=function createSnowActing(seed){
     if(!(dt>0&&Number.isFinite(dt)))return pose;
     const auto=mode==='auto',calm=!!input.calm;
     const walk=unit(input.walk),run=unit(input.run),air=unit(input.air),flight=unit(input.flight);
-    const near=unit(input.near),portrait=unit(input.portrait);
+    const near=unit(input.near),fitting=!!input.fitting,portrait=unit(input.portrait);
     const still=(1-max(walk*.83,run,air,flight)),close=portrait*still;
     // Use the retimed Blender pose. A roof can shorten a jump, a valley
     // can extend it, and the eyes must still anticipate the actual strike.
@@ -198,13 +199,16 @@ window.createSnowActing=function createSnowActing(seed){
         target.headPitch+=.009*(target.breath-.5);
         target.open+=(.012+.041*run)*target.breath;
       }else target.breath=.5;
+      // Fitting uses the smile and gaze of a close-up, without its staged
+      // shoulder turn. The hair and the face read the same head signal.
+      if(fitting)target.headRoll=calm?0:.009*dx+.006*(target.breath-.5);
       for(const k of keys){
         const gain=k==='gazeX'||k==='gazeY'?eyes:k.startsWith('head')?head:k==='blush'?cheeks:expression;
         follow(k,target[k],gain);
       }
       follow('breath',target.breath,expression);
       // A shoulder turn follows the eyes, easing away on the first step.
-      follow('portrait',calm?0:close,calm?1:1-exp(-h*(close>.5?10:16)));
+      follow('portrait',calm||fitting?0:close,calm?1:1-exp(-h*(close>.5?10:16)));
     }
     return pose;
   }

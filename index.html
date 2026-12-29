@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#253955">
 <meta name="description" content="天刚放晴。与雪铃狐从白桦湾出发，沿着星镜湖的倒影，去星霜城许个愿吧。">
-<title>星铃物语 · 雪晴 | 冬笺</title>
+<title>星铃物语 · 雪晴 | 雪衣</title>
 <link rel="icon" href="./journey/mark.svg">
 <link rel="stylesheet" href="./journey/field.css">
+<link rel="stylesheet" href="./journey/dress.css">
 <script defer src="./journey/music.js"></script>
 <script defer src="./journey/drawing.js"></script>
 <script defer src="./journey/render.js"></script>
@@ -32,6 +33,10 @@
 <script defer src="./journey/leap.js"></script>
 <script defer src="./journey/control.js"></script>
 <script defer src="./journey/acting.js"></script>
+<script defer src="./journey/gl-matrix.js"></script>
+<script defer src="./journey/base-body.js"></script>
+<script defer src="./journey/welt-fit.js"></script>
+<script defer src="./journey/humanoid.js"></script>
 <script defer src="./journey/rig.js"></script>
 <script defer src="./journey/face.js"></script>
 <script defer src="./journey/features.js"></script>
@@ -51,6 +56,8 @@
 <script defer src="./journey/sleigh.js"></script>
 <script defer src="./journey/field.js"></script>
 <script defer src="./journey/garment-icons.js"></script>
+<script defer src="./journey/dress-plates.js"></script>
+<script defer src="./journey/dressing.js"></script>
 <script defer src="./journey/game.js"></script>
 </head>
 <body>
@@ -83,13 +90,14 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.8 6a2.4 2.4 0 1 1 3.6 2.1c-.9.53-1.4.95-1.4 2v.82M12 11l9.3 5.65c.94.57.6 2.15-.57 2.15H3.27c-1.17 0-1.51-1.58-.57-2.15Z"/></svg>
     <span id="closetCaption">换装衣橱</span><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 5.5 7 10l4.5-4.5"/></svg>
    </button>
+   <button id="dressOpen" aria-haspopup="dialog" aria-controls="dressRoom" title="装扮 · U"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2c0 7-2 9-8 10 6 1 8 3 8 10 1-7 3-9 9-10-6-1-8-3-9-10Zm9 0v6m-3-3h6"/></svg>装扮</button>
    <section id="closetPanel" aria-label="衣橱" hidden>
     <div role="group" aria-labelledby="styleLabel"><span id="styleLabel">套装</span><div id="styleItems"></div></div>
     <div role="group" aria-labelledby="coatLabel"><span id="coatLabel">外套</span><div id="coatItems"></div></div>
     <div role="group" aria-labelledby="pantsLabel"><span id="pantsLabel">裤装</span><div id="pantsItems"></div></div>
     <div role="group" aria-labelledby="shoesLabel"><span id="shoesLabel">鞋履</span><div id="shoesItems"></div></div>
     <div role="group" aria-labelledby="scarfLabel"><span id="scarfLabel">围巾</span><div id="scarfItems"></div></div>
-    <button id="tryAtLake" hidden>湖畔全身试穿</button>
+    <div id="closetActions"><button id="tryAtLake" hidden>湖畔全身试穿</button></div>
     <div id="fittingNote" role="status" aria-live="polite"></div>
    </section>
   </div>
@@ -125,7 +133,7 @@
   <button id="route" hidden><svg><use href="#pin"/></svg><span></span>　×</button>
 
   <div id="hint"></div>
-  <div id="practice" role="group" aria-label="冬笺动作练习">
+  <div id="practice" role="group" aria-label="雪衣动作练习">
     <button id="jumpOnce" type="button">跳跃<kbd>空格</kbd></button>
     <button id="runTake" type="button" title="从标记点演示一次助跑、起跳和急停">跑跳</button>
     <button id="hairTake" type="button" title="从后侧近看转身、迈步和急停时的发梢">看发梢</button>
@@ -145,6 +153,39 @@
   <div id="callout"><button id="interact" hidden><kbd>E</kbd><span></span></button></div>
  </div>
 </main>
+<section id="dressRoom" role="dialog" aria-modal="true" aria-labelledby="dressTitle" hidden>
+  <div id="dressScene">
+    <div class="dressTools">
+      <button id="dressExit" aria-label="返回，放弃未确认的试穿" title="返回 · Esc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>返回</button>
+      <button id="dressCompare" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M9 6H4v12h5m6 0h5V6h-5"/></svg><span id="dressCompareText">看原装</span></button>
+      <button id="dressWind" aria-pressed="false" aria-label="无风" title="切换无风与湖风"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h10a3 3 0 1 0-3-3M2 12h17a2.5 2.5 0 1 0-2-4M4 16h10a2.8 2.8 0 1 1-3 3"/></svg></button>
+    </div>
+    <div id="dressLens" role="group" aria-label="姿态和视角">
+      <button data-pose="front">自然</button><button data-pose="pocket">插袋</button><button data-pose="balance">提包</button>
+      <i aria-hidden="true"></i>
+      <button data-pose="back">背面</button><button data-pose="close">近景</button><button data-pose="shoes">看鞋</button>
+    </div>
+  </div>
+  <section id="dressBoard" aria-label="试衣间">
+    <header>
+      <div id="dressNote" role="status"></div>
+      <h2 id="dressTitle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2c0 7-2 9-8 10 6 1 8 3 8 10 1-7 3-9 9-10-6-1-8-3-9-10Zm9 0v6m-3-3h6"/></svg>装扮</h2>
+      <button id="dressLibrary" aria-pressed="false" aria-controls="dressBook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.8 4.2 13C-2.2 6.1 6.2-.4 12 6.4 17.8-.4 26.2 6 19.8 13Z"/></svg><span id="dressLibraryText">我的收藏</span><span id="dressCount"></span></button>
+    </header>
+    <section id="dressShop">
+      <h3>冬日套装</h3>
+      <div id="dressStyles" role="group" aria-label="冬日套装"></div>
+      <div id="dressTabs" role="group" aria-label="选择类别"></div>
+      <div id="dressGoods"></div>
+    </section>
+    <div id="dressBook" hidden></div>
+    <footer>
+      <button id="dressReset" title="还原进入时的搭配" aria-label="还原搭配"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v6h6M4.5 10A8.2 8.2 0 1 1 5 17"/></svg></button>
+      <button id="dressPin"></button>
+      <button id="dressApply"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>穿上这套</button>
+    </footer>
+  </section>
+</section>
 <section id="meeting" hidden>
  <img id="portrait" alt="">
  <div class="talk">
@@ -173,7 +214,7 @@
  <section id="guide" hidden>
   <div id="notes"><button id="quest" title="星铃线索"><svg><use href="#chime"/></svg><span id="progress">星铃 0 / 3</span></button><button id="festive" aria-label="标记圣诞树"><svg><use href="#fir"/></svg><span>点亮圣诞树</span><i>›</i></button><button id="buddy" aria-label="更换同行伙伴" title="切换伙伴"><img id="avatar" alt=""><span><small>同行伙伴</small><b id="friend">雪铃狐</b></span><svg><use href="#paw"/></svg></button></div>
   <div id="graphics">
-    <label for="detail">画面精细度 <span class="edition">冬笺</span></label>
+    <label for="detail">画面精细度 <span class="edition">雪衣</span></label>
     <select id="detail" aria-describedby="detailHelp">
       <option value="auto">自动</option>
       <option value="fine">高清</option>
@@ -185,6 +226,7 @@
   <p>走近圣诞树下的红礼盒，唤醒一颗会陪你旅行的小星星。遇到精灵时，跟它合奏或分享星莓就能结伴。</p>
   <p><b>月光冰阶</b>　落地后按 T 或点「唤起冰阶」，跟随星鹿和雪灵来到村口，沿冰阶缓缓升空。再次点击可停步或继续，用 W / S 或摇杆前后走，左右平移。到达星月台后可自由走动，点击「漫步下阶」返回，或按 F 直接飞走。</p>
   <p><b>人物近景</b>　打开近景后选择下方的神态，或按数字 1–7。选「自然」时，旅人会抬头看雪，再转回来看你。拖动可环绕，捏合或滚轮可变焦。</p>
+  <p><b>装扮</b>　按 U 进入湖畔试衣间，可搭配单品、收藏和比较。点「穿上这套」保存，点「返回」放弃试穿。</p>
   <p><b>全身穿搭</b>　点衣架或按 I 分别选择外套、裤装、鞋履和围巾，自动记住搭配。选「湖畔全身试穿」可查看全身。选「插袋」看侧身，选「迎风」看提包姿势。拖动环视，双指或滚轮变焦。点画面可收起或显示镜头栏，退出后回到原处。</p>
   <div class="desktop">
     <p><b>WASD</b> 移动　<b>Shift</b> 疾跑　<b>空格</b> 跳跃</p>
@@ -194,7 +236,7 @@
   </div>
   <p class="mobile">用左摇杆移动，向外拉疾跑。滑动画面转动镜头，双指捏合拉近拉远。点雪花施放魔法，点羽翼飞行，用箭头升降。点左上角的罗盘可以标记地点。</p>
   <p class="small" id="storage">位置、伙伴和星铃进度自动保存在当前浏览器。按 P 隐藏界面，仍可环视和缩放。轻点画面即可恢复。</p>
-  <div class="actions"><button id="outfit">换装模式</button><button id="closeup">人物近景</button><button id="trackingShot">侧面跟拍</button><button id="home">回到村口</button><button id="full">全屏</button><button id="clean">隐藏界面</button></div>
+  <div class="actions"><button id="dressGuide">装扮</button><button id="outfit">换装模式</button><button id="closeup">人物近景</button><button id="trackingShot">侧面跟拍</button><button id="home">回到村口</button><button id="full">全屏</button><button id="clean">隐藏界面</button></div>
  </section>
  <section id="present" hidden>
   <div class="giftstar">✦</div><p id="parcelText"></p>
@@ -208,6 +250,6 @@
  </section>
  <form id="wish" hidden><p>把心愿轻轻说给冰宫听。</p><input maxlength="48" aria-label="心愿" placeholder="我希望……" autocomplete="off" required><p class="small">放飞后不保存愿望。</p><button type="submit">放飞星光</button></form>
 </dialog>
-<div id="load"><img src="./journey/mark.svg" alt=""><strong>星铃物语</strong><small>雪晴　·　冬笺</small></div>
+<div id="load"><img src="./journey/mark.svg" alt=""><strong>星铃物语</strong><small>雪晴　·　雪衣</small></div>
 <noscript>请在浏览器中允许 JavaScript 运行。</noscript>
 </body></html>

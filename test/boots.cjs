@@ -23,10 +23,10 @@ const text=fs.readFileSync(load('traveler'),'utf8');
 const src=text.replace('const foot=g.local(X,lift,Z,angle);',
     '$&probe(s,g.p(...heel),foot.yaw,tilt);')
   .replace(/shell\(foot,\s*\d+,/g,'g.sink.section?.(s<0?"rightFoot":"leftFoot");$&')
-  .replace('const pelvis=g.local(sway,bob,sit,hipTurn);','return knees;$&');
+  .replace('if(pose?.camera)pose.camera.soles=','return knees;$&');
 assert.equal((src.match(/"rightFoot"/g)||[]).length,2,'Refresh the two foot-shell labels');
-assert.ok(src.includes('probe(s,g.p(...heel)')&&src.includes('return knees;const pelvis='),
-  'Refresh the ankle and pelvis probe locations');
+assert.ok(src.includes('probe(s,g.p(...heel)')&&src.includes('return knees;if(pose?.camera)'),
+  'Refresh the ankle and sole probe locations');
 const boots=[{},{}],g=artist(),parts={};
 Function('probe',src)((s,origin,yaw,tilt)=>{
   const b=boots[s<0?0:1];b.origin=origin;b.c=cos(yaw);b.s=sin(yaw);b.tilt=tilt;

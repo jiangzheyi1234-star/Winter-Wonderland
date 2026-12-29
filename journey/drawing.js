@@ -1,4 +1,8 @@
 // Small colored-mesh toolkit. Models face local -Z, Y is up.
+// Studio tools also evaluate instrumented copies of traveler.js in memory.
+// Load their pose dependency before they install the instrumentation.
+if(typeof module!=='undefined'&&module.exports&&typeof require==='function'&&!window.createSnowHumanoid)
+  require('./humanoid.js');
 (() => {
   'use strict';
   const {sin,cos,PI,abs,hypot,min,max}=Math, raw=new Map();

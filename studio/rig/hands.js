@@ -44,14 +44,16 @@
   }
   function pose(grip,fan,rest){
     // Relax the index first; the ring and little finger retain the curl.
-    chain(1,.57+1.09*grip-.46*fan-.025*rest,.006+.047*grip-.079*fan-.022*rest,.328);
-    chain(4,.76+1.16*grip-.56*fan-.052*rest,.012+.012*grip-.023*fan-.003*rest,.356);
-    chain(7,.91+1.14*grip-.64*fan,-.018-.011*grip+.043*fan+.016*rest,.368);
-    chain(10,1.08+1.10*grip-.76*fan+.04*rest,-.007-.016*grip+.089*fan+.048*rest,.381);
+    chain(1,.57+1.09*grip-.46*fan-.025*rest,.006+.047*grip-.079*fan+.032*rest,.328);
+    chain(4,.76+1.16*grip-.56*fan-.052*rest,.012+.012*grip-.023*fan+.006*rest,.356);
+    chain(7,.91+1.14*grip-.64*fan,-.018-.011*grip+.043*fan+.010*rest,.368);
+    chain(10,1.08+1.10*grip-.76*fan-.039*rest,-.007-.016*grip+.089*fan-.002*rest,.381);
     // Oppose the thumb to the palm before closing its distal joint.
-    joint(13,0,.238+.207*grip-.124*fan+.025*rest,.353+.075*grip-.163*fan+.056*rest);
-    joint(14,13,.073+.073*grip+.010*rest,.158+.035*grip-.084*fan+.038*rest);
-    joint(15,14,.057+.054*grip+.034*rest,.143+.063*grip-.065*fan+.089*rest);
+    // In repose, bring the thumb pad closer to the index finger without
+    // tightening the knuckles. Keep the opposition used for a grip.
+    joint(13,0,.238+.207*grip-.124*fan-.068*rest,.353+.075*grip-.163*fan+.016*rest);
+    joint(14,13,.073+.073*grip-.031*rest,.158+.035*grip-.084*fan+.142*rest);
+    joint(15,14,.057+.054*grip+.004*rest,.143+.063*grip-.065*fan+.172*rest);
   }
   // The gathered handles rest across the middle phalanges. A single
   // running curl leaves the fingers floating below the leather. These

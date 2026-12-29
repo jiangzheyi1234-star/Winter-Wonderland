@@ -1,0 +1,188 @@
+/* Lake fitting room. The actual scene remains interactive behind the panel. */
+#hud #dressOpen{
+  padding:0 17px;min-height:42px;margin-left:7px;vertical-align:middle;
+  font-weight:600;letter-spacing:.1em;color:#663444;background:#fff4e7;
+  border:1px solid #fff;box-shadow:0 3px 15px #24354a26
+}
+#hud #dressOpen svg{width:18px;height:18px;stroke-width:1.5}
+#closetToggle{vertical-align:middle}
+#closetActions{display:flex;align-items:end;gap:6px}
+#closetActions:has(#tryAtLake[hidden]){display:none}
+#closetActions #tryAtLake,#hud #closetActions #dressOpen{
+  flex-direction:row;min-height:0;flex:1;padding:0;margin-left:0;gap:4px;font-size:13px
+}
+#hud #closetActions #dressOpen{height:auto;align-self:stretch;margin-top:10px}
+#closetActions #tryAtLake{flex:1.45}
+@media(max-height:500px),(max-width:700px){
+  #hud #dressOpen{min-height:36px;padding:0 10px;font-size:13px}
+  #hud #closetActions #dressOpen{margin-top:6px}
+}
+body.dressing #hud,body.dressing #notice{display:none!important}
+#dressRoom{
+  --ink:#303749;--fig:#8a3c52;--warm:#ad8555;--rule:#56423925;
+  --edge:clamp(20px,3vw,60px);--board:clamp(362px,33.8vw,474px);
+  --gap:clamp(12px,2.15vh,25px);
+  position:fixed;inset:0;z-index:3;pointer-events:none;
+  color:var(--ink);font:500 14px/1.4 "PingFang SC","Microsoft YaHei",sans-serif;
+  background:linear-gradient(90deg,#20365106,transparent 38%,#27355314)
+}
+#dressRoom button{
+  pointer-events:auto;background:none;border:0;box-shadow:none;color:inherit;
+  border-radius:0;line-height:1.25;letter-spacing:.045em;
+  transition:box-shadow .17s,background .17s,color .17s,transform .17s
+}
+#dressRoom button:focus-visible{outline:3px solid #c17948;outline-offset:2px}
+#dressRoom button:hover{filter:none}
+#dressRoom button:disabled{cursor:default;opacity:.48}
+#dressRoom button:disabled:active{transform:none}
+#dressRoom svg{flex:none;width:19px;height:19px;stroke-width:1.7}
+#dressScene{position:absolute;inset:0 calc(var(--edge) + var(--board)) 0 0}
+.dressTools{position:absolute;top:var(--top);left:var(--left);display:flex;align-items:center;gap:10px}
+#dressRoom .dressTools button,#dressLens{
+  border-radius:28px;background:#202c40c9;backdrop-filter:blur(17px);
+  color:#fffaf3;border:1px solid #fff9eb99;
+  box-shadow:0 6px 22px #19223620,inset 0 1px 0 #fff1
+}
+#dressRoom .dressTools button{height:42px;padding:0 17px;gap:7px}
+#dressRoom .dressTools button:disabled{display:none}
+#dressRoom .dressTools button:hover{background:#1c2438eb}
+#dressRoom .dressTools button[aria-pressed=true]{color:#653144;background:#fff4e7}
+#dressRoom #dressWind{width:42px;padding:0}
+#dressLens{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
+#dressNote:empty,#dressNote:not(:empty) + #dressTitle{display:none}
+#dressNote{color:var(--fig);font-size:14px;font-weight:600;letter-spacing:.03em}
+#dressTitle{white-space:nowrap}
+#dressLens{bottom:var(--bot);display:flex;align-items:center;padding:5px;gap:1px;pointer-events:auto}
+#dressLens i{height:16px;width:1px;background:#fff5;margin:0 6px}
+#dressRoom #dressLens button{height:37px;padding:0 clamp(9px,1.13vw,19px);border-radius:22px}
+#dressRoom #dressLens button:hover{background:#fff2}
+#dressRoom #dressLens button[aria-pressed=true]{color:#592b36;background:#fff4e2}
+#dressBoard{
+  pointer-events:auto;position:absolute;top:50%;right:var(--edge);transform:translateY(-50%);
+  width:var(--board);display:flex;flex-direction:column;gap:var(--gap);
+  padding:clamp(20px,3.1vh,34px) clamp(20px,2vw,32px);
+  border:1px solid #fffdf2;border-radius:25px;overflow:hidden;
+  box-shadow:0 18px 56px #1d30482b,inset 0 0 0 4px #ffffff65;
+  background:radial-gradient(ellipse at bottom right,#f4e5d873,transparent 66%),linear-gradient(148deg,#fffdf8fa,#f8f6f2f2);
+  backdrop-filter:blur(20px)
+}
+#dressBoard header,#dressBoard footer,#dressTitle,#dressTabs{display:flex;align-items:center}
+#dressBoard header{justify-content:space-between;min-height:34px}
+#dressTitle{gap:10px;letter-spacing:.13em;font:600 clamp(25px,3.3vh,33px)/1.2 "Songti SC","SimSun",serif}
+#dressRoom #dressTitle svg{width:27px;height:27px;color:var(--fig);stroke-width:1.4}
+#dressRoom #dressLibrary{font-size:13px;color:#774255;gap:5px;min-height:34px}
+#dressRoom #dressLibrary:hover{color:#af5265}
+#dressRoom #dressLibrary svg{width:16px;height:16px}
+#dressCount:empty{display:none}
+#dressBoard h3{font-size:13px;font-weight:550;letter-spacing:.13em;display:flex;gap:13px;align-items:center;margin-bottom:11px;color:#77645d}
+#dressBoard h3:after{content:"";height:1px;background:var(--rule);flex:1}
+#dressStyles,.dressItems{display:flex;gap:clamp(7px,.78vw,13px)}
+#dressBoard .dressStyle,#dressBoard .dressPiece{
+  position:relative;min-width:0;flex:1;flex-direction:column;
+  overflow:hidden;border-radius:12px;gap:0;
+  background:#eae6e273;box-shadow:0 0 0 1px #4a36441b;
+  font-size:clamp(13px,1vw,15px);color:#423d48
+}
+#dressBoard .dressStyle{background:#fcfbf8}
+#dressBoard .dressStyle img{display:block;width:100%;height:clamp(120px,20.5vh,195px);object-fit:cover;object-position:50% 16%}
+#dressBoard .dressStyle span{display:flex;height:35px;align-items:center}
+#dressBoard .dressStyle[aria-pressed=true],#dressBoard .dressPiece[aria-pressed=true]{
+  color:var(--fig);font-weight:600;background:#f9e7e4;box-shadow:0 0 0 2px #9d5162
+}
+#dressBoard :is(.dressStyle,.dressPiece):hover{box-shadow:0 0 0 2px #ad775d;transform:translateY(-2px)}
+#dressBoard svg.dressTick{display:none}
+#dressBoard [aria-pressed=true] svg.dressTick{
+  display:block;position:absolute;right:5px;top:5px;
+  color:white;stroke-width:2;fill:none;width:18px;height:18px;
+  background:var(--fig);border-radius:100%;padding:2px;box-shadow:0 0 0 1.5px #fff8ed
+}
+#dressTabs{margin:var(--gap) 0 calc(.78 * var(--gap));border-bottom:1px solid var(--rule)}
+#dressTabs .dressTab{flex:1;position:relative;color:#6a6364;height:40px;letter-spacing:.08em;font-size:15px}
+#dressTabs [data-category=all]{display:none}
+#dressTabs .dressTab:hover,#dressTabs .dressTab[aria-pressed=true]{color:var(--fig);font-weight:bold}
+#dressTabs .dressTab[aria-pressed=true]::after{content:"";position:absolute;inset:auto 20% -1px;height:3px;border-radius:2px;background:var(--fig)}
+#dressBoard .dressPiece{height:clamp(88px,13.8vh,134px);gap:5px;font-size:13px;white-space:nowrap}
+#dressBoard .dressPiece svg:not(.dressTick){width:72%;height:58%;stroke:none;filter:drop-shadow(0 4px 3px #322e431c)}
+#dressBoard footer{gap:10px;padding-top:var(--gap);border-top:1px solid var(--rule)}
+#dressBoard footer button{width:44px;height:44px;border:1px solid #cfc2bb;background:#fffaf3af;border-radius:24px}
+#dressBoard footer button:not(:disabled):hover{background:#fffbf8}
+#dressBoard #dressPin{color:var(--fig)}
+#dressBoard #dressPin[aria-pressed=true] svg,#dressBoard .removeLook svg{fill:currentColor}
+#dressBoard #dressApply{flex:1;font-size:16px;letter-spacing:.14em;color:#fffaf4;border:1px solid #793346;background:#853b51;box-shadow:0 4px 10px #72334c29}
+#dressBoard #dressApply:not(:disabled):hover{background:#743449}
+#dressBook{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;touch-action:pan-y;height:clamp(282px,49vh,478px)}
+.dressEmpty{height:100%;display:grid;justify-items:center;align-content:center;gap:7px;color:#73636a}
+#dressBoard .dressEmpty svg{width:32px;height:32px;color:#b58484;stroke-width:1.1;margin-bottom:6px}
+.savedRow{display:flex;align-items:center;border-bottom:1px solid var(--rule);gap:5px}
+#dressBook .savedLook{padding:12px 5px;justify-content:start;text-align:left;gap:10px;border-radius:10px;flex:1}
+#dressBook .savedLook[aria-pressed=true]{color:var(--fig);background:#f0dedd94}
+#dressBook .removeLook{width:37px;height:42px;color:var(--fig)}
+.savedPieces{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+#dressBook .savedPieces svg{width:30px;height:30px;stroke:none}
+.savedName small{display:block;font-size:12px;color:#79676e;margin-top:6px}
+
+@media(max-aspect-ratio:1/1),(max-height:610px),(max-width:810px){
+  #dressRoom{--gap:10px;--edge:12px;--board:clamp(250px,42vw,352px)}
+  #dressBoard{padding:13px 15px;border-radius:20px;max-height:calc(100dvh - 18px)}
+  #dressTitle{font-size:21px;gap:6px}
+  #dressRoom #dressTitle svg{width:21px;height:21px}
+  #dressBoard header,#dressRoom #dressLibrary{min-height:28px}
+  #dressBoard h3{display:none}
+  #dressShop{display:flex;flex-direction:column}
+  #dressTabs{order:-1;margin:0 0 var(--gap)}
+  #dressTabs .dressTab{height:32px;font-size:13px}
+  #dressTabs [data-category=all]{display:flex}
+  #dressRoom .dressTools{gap:6px;left:10px;top:10px}
+  #dressRoom .dressTools button{height:35px;font-size:12px;padding:0 10px;gap:4px}
+  #dressRoom #dressWind{width:35px}
+  #dressLens{bottom:10px;padding:4px}
+  #dressRoom #dressLens button{height:32px;font-size:13px;padding:0 10px}
+  #dressLens i{margin:0 2px}
+  #dressNote{font-size:12px}
+  #dressStyles,.dressItems{gap:7px}
+  #dressBoard .dressStyle span{height:26px;font-size:12px}
+  #dressBoard .dressStyle img{height:calc(var(--card) - 26px);width:100%;object-position:50% 6%}
+  #dressBoard .dressPiece,#dressBoard .dressStyle{height:var(--card);font-size:12px}
+  #dressBoard{--card:clamp(90px,calc(100dvh - 212px),148px)}
+  #dressBoard footer{gap:8px}
+  #dressBoard footer button{height:38px;width:38px}
+  #dressBoard #dressApply{font-size:14px}
+  #dressBook{height:calc(43px + var(--card))}
+  #dressBook .savedPieces svg{width:22px;height:22px}
+  #dressBook .savedLook,#dressBook .savedName small{font-size:12px;letter-spacing:0}
+}
+@media(max-aspect-ratio:1/1){
+  #dressRoom{--cardH:clamp(88px,16.5dvh,151px);--dock:calc(var(--cardH) + 184px + env(safe-area-inset-bottom))}
+  #dressBoard{--card:var(--cardH);width:min(100%,540px);top:auto;bottom:0;right:50%;transform:translateX(50%);border-radius:22px 22px 0 0;padding:12px 17px calc(13px + env(safe-area-inset-bottom))}
+  #dressScene{inset:0 0 var(--dock)}
+  #dressRoom .dressTools{top:max(10px,env(safe-area-inset-top))}
+  #dressLens{width:min(94%,395px)}
+  #dressRoom #dressLens button{flex:1;padding:0}
+  #dressBoard .dressStyle img{object-position:50% 13%}
+}
+@media(min-aspect-ratio:1.001/1) and (max-width:900px){
+  #dressLens{width:calc(100% - 16px);max-width:365px}
+  #dressRoom #dressLens button{flex:1;padding:0 3px;font-size:12px}
+}
+@media(max-height:365px),(max-width:609px) and (orientation:landscape){
+  #dressRoom{--gap:5px;--edge:7px}
+  #dressBoard{padding:8px}
+  #dressBoard .dressPiece{font-size:11px}
+  #dressTabs .dressTab,#dressBoard .dressStyle span{font-size:12px}
+  #dressBoard footer{padding-top:6px}
+  #dressBook{height:calc(37px + var(--card))}
+  #dressRoom .dressTools button{height:32px;padding:0 8px}
+  #dressRoom #dressLens button{height:28px}
+}
+
+#dressTitle:focus{outline:none}
+@media(max-aspect-ratio:1/1),(max-width:750px){
+  .dressTools{width:calc(100% - 20px);pointer-events:none}
+  #dressRoom .dressTools #dressExit{margin-right:auto}
+  #dressRoom .dressTools #dressCompare{width:35px;padding:0}
+  #dressCompareText{display:none}
+}
+@media(max-height:660px) and (min-aspect-ratio:1.001/1) and (min-width:811px){
+  #dressRoom{--gap:10px}
+  #dressBoard{padding-top:16px;padding-bottom:16px}
+}

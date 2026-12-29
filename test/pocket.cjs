@@ -12,14 +12,35 @@ const {intersects}=require(path.join(root,'test/intersections.cjs'));
 global.window=global;
 const load=s=>require(path.join(root,'journey',s+'.js'));
 for(const s of ['drawing','acting','skyway','footwork','leap','control','rig','face','features','locks',
-  'wool-cache','wool-body','wool-sleeve','motion','traveler'])load(s);
+  'wool-cache','oat-cache','wool-body','wool-sleeve','motion','traveler'])load(s);
 if(!o.flat)for(const s of ['trees','town','citadel','isles','starfir','festival','snow','shore','icegarden','valley'])load(s);
 const env=o.flat?{height:()=>0}:buildValley();
 const {x:X,z:Z,yaw,footing}=snowOutfitStage(env),cy=Math.cos(yaw),sy=Math.sin(yaw),base=env.height(X,Z);
 const {min,max,floor,hypot}=Math,mm=x=>Math.round(x*1e6)/1000;
 const g=artist(),marks={};
 g.onSection((name,n)=>marks[name]=n);
-let data,surface,label,poses=0;
+let data,surface,label,poses=0,fittings=0;
+const fit=window.fitSnowPocket;
+let maxLoad=0;
+window.fitSnowPocket=(pattern,opening,...rest)=>{
+  const loaded=fit(pattern,opening,...rest);
+  const [a,v]=opening(.48,0);
+  const delta=(u,y)=>loaded(u,y).map((x,i)=>x-pattern(u,y)[i]);
+  const norm=v=>Math.hypot(...v);
+  const load=delta(a,v);
+  assert(load[1]<-.001&&norm(load)<.03,'Missing pocket load');
+  assert(norm(delta(a+.164,v))>.0001,'Load did not reach the adjacent fabric');
+  assert(norm(delta(a+Math.PI,v))<1e-9,'Unexpected motion outside the patch');
+  // A discontinuity just before the hem creates a hard line in the lining.
+  let last=delta(a,.96);
+  for(let i=1;i<=41;i++){
+    const d=delta(a,.96+.001*i);
+    assert(norm(d.map((x,k)=>x-last[k]))<.00035,'Discontinuous hem');
+    last=d;
+  }
+  maxLoad=Math.max(maxLoad,norm(load));fittings++;
+  return loaded;
+};
 const pt=(id,k=0)=>data.subarray(id*18+k*6,id*18+k*6+3);
 const dist=(a,b)=>hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
 function triangle(id){
@@ -62,7 +83,7 @@ function foot(start,end){
 function check(p,t,outfit,detail,pocket){
   label=[...Object.values(outfit),detail?'fine':'low',t].join('/');
   snowWardrobe.wear(outfit);g.reset();
-  const camera={pocket,footing};
+  const camera={outfit:true,pocket,footing};
   drawTraveler(g.local(0,.003,0),p.phase,p.move,t,0,false,0,{...p,detail,camera});
   ({data,surface}=g.build());
   const {rightLeg,rightShorts,rightBoot,leftLeg,leftShorts,leftBoot,hips,top,neck,neckEnd,cape}=marks;
@@ -99,13 +120,13 @@ function check(p,t,outfit,detail,pocket){
   poses++;
 }
 const ctrl=createTravelerControl({height:()=>0,blocked:()=>false,garden:{distance:()=>100}});
-const p=ctrl.p,actor=createSnowActing();p.acting=actor.pose;actor.set('soft');actor.reset();
+const p=ctrl.p,actor=createSnowActing();p.acting=actor.pose;actor.set('soft');actor.reset({fitting:true});
 const motion=createTravelerMotion(p);
 let tick=0;
 for(let i=0;i<samples;i++){
   const t=.85+12*i/samples;
   for(;tick<Math.round(t*fps);tick++){
-    ctrl.step(1/fps,{});actor.tick(1/fps,{walk:0,run:0});motion.tick(1/fps);
+    ctrl.step(1/fps,{});actor.tick(1/fps,{portrait:true,fitting:true,walk:0,run:0});motion.tick(1/fps);
   }
   const items=snowWardrobe.items;
   for(const {id:coat} of items.coat)for(const {id:scarf} of items.scarf)
@@ -113,4 +134,5 @@ for(let i=0;i<samples;i++){
       for(const {id:shoes} of o.all?items.shoes:items.shoes.slice(0,1))
         for(const detail of [true,false])check(p,t,{coat,pants,shoes,scarf},detail,i%2?true:1);
 }
-console.log(JSON.stringify({poses,fps,samples,footing,groundMm:[mm(ground),mm(gap)],weltVertexMm:[mm(nearest),mm(widest)]}));
+assert.equal(fittings,poses,'Expected a fresh fit per pose');
+console.log(JSON.stringify({poses,fittings,maxLoadMm:mm(maxLoad),fps,samples,footing,groundMm:[mm(ground),mm(gap)],weltVertexMm:[mm(nearest),mm(widest)]}));

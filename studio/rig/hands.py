@@ -99,8 +99,11 @@ def dye(xyz,normal,pivots,bones):
     warmth=np.clip(.85*knuckle+.78*tips,0,1)
     colors=(np.array([204.,155.,147.])+light[:,None]*[34.,49.,41.]
         +warmth[:,None]*[5.,-10.,-7.]+nails[:,None]*[10.,15.,17.])
-    # Cool sleeve occlusion stays on the hand, independent of arm yaw.
-    colors-=(1-smooth(-18,16,x))[:,None]*[39.,38.,32.]
+    # The loose sleeve shades the wrist and fades across the palm.
+    # Use the same wrist origin and scale as fit(). Keep the rosy tips.
+    length=.886*(x+19.)
+    colors-=[13.,12.,9.]
+    colors-=(1-smooth(1,72,length))[:,None]*[52.,46.,36.]
     return np.rint(np.clip(colors,0,255)).astype('u1')
 
 def fit(xyz,pivots,tri):

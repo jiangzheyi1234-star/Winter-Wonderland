@@ -327,6 +327,8 @@
   function showCloset(open){
     const travel=!rig.outfit&&!(rehearsal&&sideSaved);
     if(travel)closet.hidden=!open;
+    if(travel&&open)$('closetActions').append($('dressOpen'));
+    else if(toggle.nextElementSibling!==$('dressOpen'))toggle.after($('dressOpen'));
     body.classList.toggle('quick-dress',open&&travel);
     drawer.hidden=!open;
     tryAtLake.hidden=!(travel&&open);
@@ -349,6 +351,7 @@
       note='已记住这套搭配';
     }catch{note='仅在本次游玩中保留'}
     $('fittingNote').textContent=note;
+    return note;
   }
   try{clothes.wear(JSON.parse(localStorage.getItem(keyClothes)))}catch{}
   for(const [id,name,pieces] of styles){
@@ -413,9 +416,9 @@
     if(!ctrl.place(x,z)){notify('湖畔暂时无法落脚');return;}
     p.yaw=yaw;motion?.reset();
     portrait();rig.lakeVisit=origin;
-    strip.hide();expression.set('soft');expression.reset();
+    strip.hide();expression.set('soft');expression.reset({fitting:true});
     rig.portraitTurn=0;
-    rig.yaw=p.yaw+PI-8*PI/180;rig.tilt=0;rig.distance=3.185;
+    rig.yaw=p.yaw+PI;rig.tilt=0;rig.distance=3.185;
     rig.outfit={view:'',zoom:0,target:0,yaw:rig.yaw,tilt:0,footing,shoes:false,low:0};
     chooseLook(raised===true?'balance':raised==='pocket'?'pocket':raised==='shoes'?'shoes':'front');
     if(rig.outfit.shoes){rig.outfit.low=1;rig.outfit.zoom=rig.outfit.target;}
@@ -431,7 +434,7 @@
       o.balance=Number(view==='balance');
       o.pocket=view==='pocket';
       o.shoes=view==='shoes';
-      const delta=p.yaw+PI+(view==='back'?148:o.pocket?-19:o.shoes?-24:o.balance?-3:-8)*PI/180-rig.yaw;
+      const delta=p.yaw+PI+(view==='back'?148:o.pocket?0:o.shoes?-24:o.balance?-3:-6)*PI/180-rig.yaw;
       o.yaw=rig.yaw+atan2(sin(delta),cos(delta));
       o.tilt=0;o.target=view==='close'?1:o.shoes?.58:0;
     }
@@ -464,7 +467,7 @@
   }
   function outfitCamera(){
     const w=stage.clientWidth,h=stage.clientHeight,{zoom:t,balance}=rig.outfit;
-    const yaw=rig.yaw,c=cos(yaw),s=sin(yaw),dist=rig.distance;
+    const yaw=rig.yaw,dist=rig.distance;
     const narrow=clamp((.82-w/h)*2.2);
     // Keep the precise shoe-to-crown framing on small phones as well.
     const extra=rig.outfit.drawer||0;
@@ -496,12 +499,28 @@
     const available=max(120,w-lateral-(portrait?0:extra*114));
     const highFocal=min((1-inset)*h*lens,available*(widthLens+(2.75-widthLens)*t));
     const footFocal=min((h-lower)*(3.13+1.58*t),available*4.65);
-    const focal=highFocal+(footFocal-highFocal)*low;
-    const pan=panBase+(portrait?0:(lateral-64*extra)*.5*dist/focal);
+    let focal=highFocal+(footFocal-highFocal)*low;
+    let pan=panBase+(portrait?0:(lateral-64*extra)*.5*dist/focal);
     // A steep downward camera shift magnifies the crown on small phones.
-    const shift=inset*h*.5-max(0,inset-.34)*68*(1-low);
+    let shift=inset*h*.5-max(0,inset-.34)*68*(1-low);
+    if(dressing.active){
+      const area=dressing.scene,W=area.clientWidth,H=area.clientHeight;
+      // Pitching up to clear a phone's bottom sheet magnifies the
+      // ankles. Reserve extra clearance when the remaining view is short.
+      const fill=portrait?clamp((H-265)/212):1;
+      const usable=max(104,H-min(108,H*.21)-46*(1-fill));
+      const fit=min(usable*(1.47+.21*t),(W-18)*(balance?1.42:2.25));
+      focal=fit*(1-low)+low*min(usable*(3+1.55*t),W*4.1);
+      pan=panBase*(portrait?.38:.65)+(W-w)*.5*dist/focal;
+      shift=(h-H)*.5+min(18,H*.045)-4*(1-fill);
+    }
+    // Moving the model off centre for a side panel also changes the
+    // viewing direction. Orbit by the lateral shift so the same angle
+    // shows the same stance on a phone and on a wide display.
+    const orbit=dressing.active?yaw-atan2(pan,dist):yaw;
+    const c=cos(orbit),s=sin(orbit);
     return {x:p.x-dist*s-pan*c,y:p.y+eye,z:p.z+dist*c-pan*s,
-      yaw,pitch:atan2(aim-eye,dist)-atan2(shift,focal),focal,
+      yaw:orbit,pitch:atan2(aim-eye,dist)-atan2(shift,focal),focal,
       macro:.23+.77*t,outfit:true,outfitZoom:t,balance,pocket:!!rig.outfit.pocket,footing:rig.outfit.footing};
   }
   $('outfit').onclick=()=>{outfit();if(rig.outfit)showCloset(true)};
@@ -516,6 +535,55 @@
     if(!b||!t||e.touches.length||!b.contains(document.elementFromPoint(t.clientX,t.clientY)))return;
     e.preventDefault();b.click();b.blur();
   },{passive:false});
+  // Temporarily reuse the lake visit. Keep the old fitting camera and
+  // shared preview intact until the player explicitly commits the outfit.
+  let returnLook;
+  const dressing=createDressingRoom({
+    clothes,styles,look:chooseLook,
+    preview(){syncClothes();wake()},
+    air:motion?()=>{$('stillAir').click();return $('stillAir').getAttribute('aria-pressed')==='true'}:null,
+    enter(){
+      release();wake();
+      returnLook={open:!drawer.hidden,tracking:!!sideSaved,shot:rig.rehearsal,slow,
+        portrait:!!previous,lake:!!rig.lakeVisit,expression:expression.mode,clean:body.classList.contains('clean'),
+        camera:{yaw:rig.yaw,tilt:rig.tilt,distance:rig.distance},
+        still:$('stillAir').getAttribute('aria-pressed')==='true'};
+      if(rig.outfit){
+        returnLook.frame={outfit:{...rig.outfit},...returnLook.camera};
+      }else outfit();
+      if(!rig.outfit)return false;
+      showCloset(false);body.classList.remove('clean');
+      clearTimeout(timeout);$('notice').textContent='';
+      return true;
+    },
+    leave(commit){
+      release();wake();
+      const note=syncClothes(commit);
+      if(returnLook.frame){
+        Object.assign(rig,returnLook.frame);
+        const o=rig.outfit;
+        for(const b of looks)b.setAttribute('aria-pressed',String(b.dataset.look===(o.balance?'balance':o.pocket?'pocket':o.view)));
+        if(returnLook.still!==($('stillAir').getAttribute('aria-pressed')==='true'))$('stillAir').click();
+        showCloset(returnLook.open);
+        if(commit)$('fittingNote').textContent=note;
+      }else{
+        restoreOrbit();
+        if(returnLook.tracking){
+          profile();
+          if(returnLook.shot){frameTake(returnLook.shot);setTempo(returnLook.slow)}
+          Object.assign(rig,returnLook.camera);
+        }else if(returnLook.portrait){
+          if(returnLook.lake)lakePortrait();else portrait();
+          expression.set(returnLook.expression);expression.reset();strip.sync(returnLook.expression);
+          Object.assign(rig,returnLook.camera);
+        }
+        if(!commit&&returnLook.open)showCloset(true);
+        if(commit)notify(note);
+      }
+      body.classList.toggle('clean',returnLook.clean);
+      returnLook=null;
+    }
+  });
   function profile(){
     dismiss();watchStar=false;
     if(sideSaved){restoreOrbit();return;}
@@ -645,6 +713,10 @@
   }
   window.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey)return;
+    if(dressing.active){dressing.key(e);return;}
+    if(e.code==='KeyU'&&!panel.open&&!meeting){
+      e.preventDefault();if(!e.repeat)dressing.open();return;
+    }
     if(e.code==='Space'&&e.target.closest?.('#portraitBar button,#practice button,#outfitBar button,#closet button,#quickDress'))return;
     if(panel.open){
       if((e.code==='KeyM'&&!$('region').hidden)||(e.code==='KeyB'&&!$('catalog').hidden)||(e.code==='KeyH'&&!$('guide').hidden))dismiss();
@@ -713,7 +785,7 @@
     // Keep the wardrobe visible while orbiting or pinching. A single
     // outside tap dismisses only the drawer, never the camera controls.
     if(pt?.closingDrawer&&pt.d<7&&rig.outfit)showCloset(false);
-    if(pt&&!pt.closingDrawer&&pt.d<7){
+    if(pt&&!pt.closingDrawer&&pt.d<7&&!dressing.active){
       if(rig.outfit)body.classList.toggle('clean');
       else if(body.classList.contains('clean'))body.classList.remove('clean');
       else if(state.near)encounter(state.near);
@@ -771,7 +843,7 @@
       const viewer=previous?clamp(-1.14*sin(angle),-.48,.48)*clamp((cos(angle)-.19)*2.15):0;
       expression.tick(dt,{portrait:!!previous,viewer,walk:p.move,run:p.steps?.run,air:p.steps?.air,jump:p.steps?.jump,
         near:!!state.near,flight:p.flying,spell:spellLook,calm,
-        carry:!!rig.outfit?.balance});
+        fitting:!!rig.outfit,carry:!!rig.outfit?.balance});
       motion?.tick(dt);
       spellLook=0;
     }
@@ -1175,6 +1247,7 @@
   refresh();field.tick(0,0);
   // Open the same reversible camera as V without changing the saved pose.
   if(rehearsal)firstMark();
+  else if(launch==='dress')dressing.open();
   else if(launch==='outfit'||launch==='wardrobe'){
     const look=query.get('look')??document.documentElement.dataset.look;
     outfit(look==='shoes'||look==='pocket'?look:look==='balance');

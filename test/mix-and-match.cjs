@@ -60,11 +60,11 @@ function verify(mode,detail){
   const ctrl=createTravelerControl({height:()=>0,blocked:()=>false,garden:{distance:()=>100}});
   const p=ctrl.p,actor=createSnowActing();p.acting=actor.pose;actor.set('soft');actor.reset();
   const motion=createTravelerMotion(p),active=mode==='run'||mode==='leap',carry=mode==='carry';
-  const camera=mode==='pocket'?{pocket:true,footing}:carry?{balance:1,footing}:null;
+  const camera=active?null:{outfit:true,pocket:mode==='pocket',balance:Number(carry),footing};
   wardrobe.wear(initial);
   for(let i=0;i<132;i++){
     ctrl.step(1/120,{forward:active?1:0,sprint:active,jump:mode==='leap'&&i>95&&i<120});
-    actor.tick(1/120,{walk:p.move,run:p.steps.run,air:p.steps.air,jump:p.steps.jump,carry});
+    actor.tick(1/120,{walk:p.move,run:p.steps.run,air:p.steps.air,jump:p.steps.jump,carry,portrait:!active,fitting:!active});
     motion.tick(1/120);
   }
   if(mode==='leap')assert(!p.grounded);

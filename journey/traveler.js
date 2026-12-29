@@ -3,6 +3,10 @@
   'use strict';
   const {sin,cos,PI,abs,max}=Math, both=[-1,1];
   const ink='#20213e';
+  // The offline page and the modelling/test scripts share the very same rig.
+  if(!window.createSnowHumanoid&&typeof require==='function')require('./humanoid.js');
+  const avatar=window.createSnowHumanoid?.();
+  window.snowWardrobeRig=avatar;
   // Each item describes a cut or accessory, independent of a camera or
   // saved adventure. All jackets fit the same shoulder and wrist anchors.
   const coats=[
@@ -386,6 +390,13 @@
     const U=elbow.map((p,i)=>p-shoulder[i]),V=wrist.map((p,i)=>p-elbow[i]);
     const weight=1-(U[0]*V[0]+U[1]*V[1]+U[2]*V[2])/Math.max(.0001,Math.hypot(...U)*Math.hypot(...V));
     const length=.345+.15*weight;
+    // Wool slips over the heel of a resting palm. Bending the elbow to
+    // put a hand in the pocket or lift the bag takes up most of the ease.
+    const quiet=q.settle||0;
+    const down=Math.min(1,max(0,(-V[1]/Math.hypot(...V)-.35)/.55));
+    const swing=.72*down*down*(3-2*down)*max(0,1-.88*weight);
+    const hang=held||tucked?0:q.fitting?1:(quiet+(1-quiet)*swing)*(1-deploy);
+    const easeLength=q.cut?.flight?.069:q.cut?.cream?.080:.085;
     const sections=[
       // distance from elbow, breadth, depth, dye
       [-1.164,.029,.036,90],[-1.123,.047,.053,94],
@@ -498,28 +509,35 @@
         const crumple=cuff*gate*(.59*hill((seamLine-.3)/.255)-hill(seamLine/.225));
         const ripple=gate*cuff*(.0046*v*(v*v-3*u*u)+.003*(u*u-v*v));
         const shift=.010*crumple+ripple+.14*displacement;
-        const A=u*(w+wr+lowerWidth+shift)*(tucked?1-.12*cuff:1),B=v*(d+wr+.56*lowerWidth+shift)*(held?1-.37*cuff:tucked?1-.21*cuff:1-.088*cuff);
+        const A=u*(w+wr+lowerWidth+shift)*(tucked?1-.12*cuff:1-hang*cuff*(.096+.087*outer));
+        const B=v*(d+wr+.56*lowerWidth+shift)*(held?1-.37*cuff:tucked?1-.21*cuff:1-(.088+.079*hang)*cuff);
         const fall=(held?.031:.017)*hill((a-.127)/.351)*(.57+.43*outside);
         // The upper lip rests on the wrist. The underside folds back
         // under the forearm as it comes across the chest.
         const bias=held?.014*v-.011+.003*s:.009*v-.024+.001*s;
         const yoke=hill((a+.64)/.242)*(.006*v+.008*outside);
-        const slope=(held?.017:-.011)*outside*Math.min(1,max(0,(a-.327)/.27))+cuff*bias+yoke;
+        const along=Math.min(1,max(0,(a-.036)/.73));
+        const lengthen=along*along*(3-2*along);
+        const extra=held?.003:hang*(easeLength-.003*outside-.002*s-.008*v+.004*u*v);
+        const slope=(held?.017:-.011)*outside*Math.min(1,max(0,(a-.327)/.27))+cuff*bias+yoke-lengthen*extra;
         // The cloth compresses on the inward half of a hanging cuff.
         // Flatten the seam into the underarm without pinching the outside.
         const ease=Math.min(1,max(0,(a+.52)/.73));
         const pressIn=max(0,-outside);
         const seamPad=.025*Math.exp(-((a-.055)**2)/.157)+.019*cuff+lowerWidth;
-        const gap=.281+seamPad-s*x;
+        const gap=.281-(s<0?.025:0)*(q.settle||0)+seamPad-s*x;
         const support=max(0,gap)+max(0,.021-abs(gap))**2/.084;
         const clearing=held||tucked?0:(1-deploy)*Math.min(.081,support)*ease;
         // Distribute pressure across the full opening so the lining
         // retains its thickness even with an arm resting on the hip.
         const fitCuff=cuff*(.415-.583*outside*w/.077-.086*pressIn);
-        const clearance=clearing*((1-cuff)*pressIn*(.53+.47*pressIn)+fitCuff);
+        const clearance=clearing*((1-cuff)*pressIn*(.53+.47*pressIn)+fitCuff*(1-.68*hang*lengthen));
 
-        let xx=x+rx*A+bx*B-X*slope+s*clearance;
-        let yy=y+ry*A+by*B-fall-Y*slope;
+        // As a hand settles the outer lip of the cuff hangs below the
+        // inner half supported by the ribbing. Keep its rolled return.
+        const hangLip=(q.settle||0)*cuff*(s<0?1:.4)*outer*(1-.7*hang);
+        let xx=x+rx*A+bx*B-X*slope+s*(clearance-.019*hangLip);
+        let yy=y+ry*A+by*B-fall-Y*slope-.016*hangLip;
         if(held)yy-=.008*hill((a-.473)/.115)*outer*back;
         // Lay the high side into the yoke. The crown slopes away from the
         // neck instead of sitting as a second, spherical shoulder.
@@ -534,7 +552,7 @@
         }
         const capFall=hill((a+.71)/.33)*outer*(1-deploy);
         xx-=s*.005*capFall;yy-=.006*capFall;
-        let zz=z+rz*A+bz*B-Z*slope;
+        let zz=z+rz*A+bz*B-Z*slope-.008*hangLip;
         if(travel){
           // Resolve the proxy in the current arm frame. Limit inward
           // travel at the torso, while the outer wool remains loose.
@@ -612,12 +630,16 @@
     // folds slide. The last two rings stay sewn to the anatomical wrist.
     const middle=V.reduce((d,x,i)=>d+x*(rim[i]-elbow[i]),0)/V.reduce((d,x)=>d+x*x,0);
     const offset=rim.map((x,i)=>x-elbow[i]-middle*V[i]);
+    // The hidden start of the lining travels with the outer turn-back.
+    // Leave the last two rings on the same seam when the elbow lifts.
+    const lap=folded?0:Math.min(1,max(0,(middle-.89)/.22));
     let last;
     for(const [t,breadth,depth,color] of [
-      [held?.81:.658,.036,.039,inner],[held?.844:.77,.037,.043,inner],[held?.878:.842,.041,.045,hem],
-      [.919,.038,.042,'#48494d'],[.974,.035,.038,'#44454a'],[1.033,.032,.035,hem],
-      [1.061,.028,.031,'#383b43'],[1.078,.023,.026,inner]]){
-      const join=middle-(held?.033:.081);
+      [held?.81:.658+.148*lap,.036,.039,inner],[held?.844:.77+.074*lap,.037,.043,inner],
+      [held?.878:.842+.036*lap,.041,.045,hem],
+      [.919,.035,.039,'#45454a'],[.974,.031,.035,'#404146'],[1.033,.028,.031,'#414248'],
+      [1.061,.026,.029,'#3b3b42'],[1.078,.023,.026,'#34343c']]){
+      const join=held?middle-.033:Math.min(.90,middle)-.081;
       const end=Math.min(1,max(0,(t-join)/(1.055-join)));
       const follow=(held?1.015:.855)*(1-end*end*(3-2*end));
       const fit=1-(held?.307:.358)*follow;
@@ -656,6 +678,23 @@
       ax:side*x,ay:side*y,az:side*z,bx,by,bz,phase:-(side>0?4:5)*PI/9*deploy};
   };
 
+  // Place the bare hand alongside the actual cut. One hand hangs by
+  // the side seam, the other falls further forward over the free leg.
+  // Choose slack in the elbow before deriving height from the arm span.
+  function freeWrist(q,s,shoulder,rock,breath){
+    const lead=s<0,pocket=!!q.pocket;
+    const cut=q.cut,room=cut?.flight?-.024:cut?.cream?.002:0;
+    const side=(lead?.232:.248)+room+(pocket?.009:0)+.002*sin(rock-.49);
+    const fore=(lead?.111:pocket?.076:.043)+.006*sin(rock-.56)+.003*sin(breath-.83);
+    const flex=(lead?.41:.336)+.018*sin(breath-.64)+.014*sin(rock-.53);
+    const u=avatar.armLength,v=avatar.forearmLength;
+    const radius2=u*u+v*v+2*u*v*cos(flex);
+    const dx=s*side-shoulder[0],dz=-fore-shoulder[2];
+    const height=shoulder[1]-Math.sqrt(max(0,radius2-dx*dx-dz*dz));
+    const pole=[s*(lead?.31:.33),0,1];
+    return avatar.reachArm(shoulder,[s*side,height,-fore],pole);
+  }
+
   // A tailor's continuous outline runs from the shoulder through the
   // elbow and cuff to the palm. Hands have a thumb and four curled fingers.
   function sleeve(q,s,stride,m,t,soaring,aura,run=0,jump=null,bank=0,stand=0,drop=0,foreStride=stride,deploy=soaring?1:0,fabric=null,fit=false){
@@ -667,8 +706,9 @@
     const breath=2.27*at-.29*s,rock=1.12*at+.78*s+.27*sin(.72*at);
     const settle=sin(rock)+.34*sin(breath-.43);
     const pull=-stride*s*(1-.72*spread);
-    const root=1.449+s*drop;
-    const shoulder=[.18*s,root,.006];
+    const rest=repose*(1-deploy)*(1-(jump?.keys?.blend??jump?.swing??0));
+    const root=1.449+s*drop+rest*(-.002+.0015*sin(breath-.06));
+    const shoulder=[.18*s,root,.006-.002*rest*sin(breath-.21)];
     // Two joint angles maintain the reach of both sleeves as the arm
     // swings. Keep the wrist relaxed at rest and bent in toward the hip.
     // The forearm trails the upper arm through each reversal. Preserve
@@ -679,18 +719,14 @@
     // Relax the trailing arm and bend the other wrist as the weight settles.
     // Let one arm fall beside the supporting hip. The other hand hangs
     // slightly ahead of the wool, following the knee at rest.
-    up+=(s*.078-.079+.015*sin(t*1.27-.4*s))*stand;
-    down+=(.122-s*.077+.013*sin(t*1.27-.4*s-.48))*stand;
-    up+=repose*(.036*s+.015*sin(breath-.17)+.011*sin(rock));
-    down+=repose*(-.051*s+.022*sin(rock-.43)-.013*sin(breath-.48));
-    // With the weight on one foot, let the opposite forearm fold
-    // forward and turn the palm in. The elbow settles before the wrist.
+    // The upper arm settles first, followed by the forearm. Both swing
+    // about the same resting shoulder, with different breathing phases.
     const freeArm=repose*.5*(1+s),rearArm=repose*.5*(1-s);
-    up+=freeArm*(.052+.027*sin(rock-.24))+.028*rearArm;
-    down+=freeArm*(.293+.048*sin(rock-.81))-.071*rearArm;
-    const drift=.004*sin(2.1*t+s)+.013*run-.008*stand;
+    up+=stand*(-.054+.063*s)+repose*(.017*sin(breath-.21)+.025*sin(rock-.11));
+    down+=stand*(.205-.022*s)+repose*(.009*sin(breath-.73)+.021*sin(rock-.56));
+    const drift=.004*sin(2.1*at+s)+.013*run-.008*stand;
     let open=0,reach=0,wristPitch=down*(.777-.32*stand);
-    wristPitch+=repose*(.064-.026*s+ .009*sin(breath-.52)+.036*sin(rock-.68)+.018*sin(breath-.81));
+    wristPitch+=repose*(.128-.018*s+.016*sin(rock-.68)+.014*sin(breath-.81));
     if(jump?.keys){
       // The forward hand and the opposite knee share the drive, but the
       // elbow folds first and the hand finishes its arc several frames later.
@@ -724,21 +760,45 @@
     const out=.245*sin(open)-width*(1-cos(open)),project=cos(open)-width/.245*sin(open);
     let elbow=[
       s*(.278+.017*max(0,pull)+drift+.103*spread+out-(.045-.007*s)*stand-.012*stroll+
-        repose*(.004*s+.003*settle)-.006*freeArm),
+        repose*(.004*s+.002*settle)-.016*freeArm),
       root-(.243-.042*spread)*cos(up)*project,.006+.248*sin(up)*project];
     // The forearm inside a turn follows the bank of the chest. Give
     // the hand room to pass outside the hip when the pelvis counterturns.
     const pass=elbow[2]-(.249-.134*spread)*sin(down)*cos(reach);
-    const room=max(0,-s*bank)*(1.23-.39*run)+.185*abs(bank)+.008*m+
+    // The rear hand clears the extra ease of a flared hem. A jacket
+    // cut above the hips leaves this part of the swing unobstructed.
+    const easeHem=q.cut?.cropped?0:(q.cut?.room||0);
+    const room=.75*easeHem*m*max(0,pull)+max(0,-s*bank)*(1.23-.39*run)+.185*abs(bank)+.008*m+
       .017*run*Math.exp(-pass*pass/.022);
     const tuck=stroll*max(0,Math.min(1,(.023-pass)*7));
     let wrist=[
       s*(.28+.023*m+.007*pull+drift-.006*run+room-(.039-.013*s)*stand-.027*tuck+.296*spread+out+.249*sin(reach)+
-        repose*(.012-.001*s+.004*sin(rock-.49))+.002*freeArm),
+        repose*(.009-.001*s+.003*sin(rock-.49))-.004*freeArm),
       elbow[1]-(.249-.15*spread)*cos(down)*cos(reach),elbow[2]-(.249-.134*spread)*sin(down)*cos(reach)];
-    if(q.pocket&&s>0){
-      elbow[0]-=.011;elbow[2]-=.009;
-      wrist[0]-=.014;wrist[2]-=.023;
+    // Keep each link at its anatomical length at rest. As she walks
+    // out of the pose, the original running and jumping arcs take over.
+    if(q.fitting){
+      ({elbow,wrist}=freeWrist(q,s,shoulder,rock,breath));
+    }else if(rest>0){
+      // Keep the unloaded side close to the trouser seam, with a soft
+      // elbow behind the upper arm. Relax the wrist as the hand settles.
+      const easy=rest*(.96+.08*sin(rock-.39));
+      if(s<0){
+        elbow[0]+=.007*easy;
+        elbow[2]+=.014*easy;
+        wrist[0]-=.003*easy;
+        wrist[2]+=.014*easy;
+        wristPitch-=.187*easy;
+      }else{
+        elbow[0]-=.006*easy;
+        wrist[0]-=.002*easy;
+        wrist[2]+=.024*easy;
+        wristPitch-=.107*easy;
+      }
+      for(const [point,parent,length] of [[elbow,shoulder,.251],[wrist,elbow,.248]]){
+        const dx=point[0]-parent[0],dz=point[2]-parent[2];
+        point[1]+=rest*(parent[1]-Math.sqrt(max(0,length*length-dx*dx-dz*dz))-point[1]);
+      }
     }
     // Blend directions about each joint separately, retaining bone length.
     // Lead with the elbow, and let the wrist and fingers follow the arc.
@@ -753,22 +813,37 @@
       elbow=arc(elbow.map((x,i)=>x-shoulder[i]),[s*.25,1.318-root,.093],u).map((x,i)=>x+shoulder[i]);
       wrist=fore.map((x,i)=>x+elbow[i]);
     }
+    avatar.arm(q,s,shoulder,elbow,wrist,false);
     if(fit)return sleevePanel(q,s,shoulder,elbow,wrist,deploy,false,fabric);
     woolSleeve(q,s,shoulder,elbow,wrist,deploy,false,fabric,repose);
     // A charcoal underlayer ends at the wrist. Leave the fingers bare.
     const dir=[s*(.792*spread-.072+.055*stand+sin(reach)+.018*sin(t*1.57+s)
-      +repose*(-.078+.061*s+.031*sin(rock-.89))+.013*freeArm),
+      +repose*(-.035+.031*s+.017*sin(rock-.89))+.011*freeArm-.015*rearArm),
       -(1-.42*spread)*cos(wristPitch)*cos(reach),-sin(wristPitch)*cos(reach)];
+    // A free palm follows the forearm with a small release toward
+    // gravity. Blend away on the first stride, before the take-off keys.
+    const relaxed=rest*rest;
+    if(relaxed>0){
+      const axis=wrist.map((x,i)=>(x-elbow[i])/avatar.forearmLength);
+      const follow=q.fitting?.64:.73;
+      const hang=[axis[0]*.38-.023*s,axis[1]*follow+follow-1,axis[2]*follow];
+      for(let i=0;i<3;i++)dir[i]+=relaxed*(hang[i]-dir[i]);
+    }
     // In the airborne beat the fingers open after take-off and curl again
     // as the elbows take up the landing. The running hand stays loose.
     const lift=jump?.keys?.blend??jump?.swing??0;
     const hand=v-.22*v*(1-v);
     const fan=hand*.90+(1-hand)*Math.min(1,.63*spread+lift*(.35+.55*open)+repose*(.093-.034*s+.019*sin(rock-1.06)));
     if(hand>0)dir.forEach((value,i)=>{dir[i]+=([.954*s,-.286,.087][i]-value)*hand;});
-    const release=repose*(.111+.008*s+.024*sin(rock-1.29)+.009*sin(breath-1.34));
+    const release=repose*(.105+.008*s+.017*sin(rock-1.29)+.008*sin(breath-1.34));
     const grip=(1-hand)*max(0,(.063+.145*m+.553*run+.066*pull-.021*s*stand+.137*stand+.051*stroll-release+.102*freeArm+.044*rearArm)*(1-.65*lift-.61*spread));
-    const palmTurn=repose*(.098+.205*s+.073*sin(rock-.82)+.034*sin(breath-1.14));
-    window.drawSnowHand(material(q,'paint'),s,elbow,wrist,dir,deploy,grip,fan,false,palmTurn,repose);
+    // The thumb edges face forward on both hands. The fingers open
+    // independently of wrist angle, without losing the little-finger curl.
+    const palmTurn=repose*(.42-.245*s+.032*sin(rock-.82)+.018*sin(breath-1.14));
+    const hold=grip+relaxed*(.052+.012*s+.009*sin(breath-1.1)-grip);
+    const spreadFingers=fan+relaxed*(.139-.012*s+.013*sin(rock-.9)-fan);
+    avatar.hand(q,s,wrist,dir);
+    window.drawSnowHand(material(q,'paint'),s,elbow,wrist,dir,deploy,hold,spreadFingers,false,palmTurn,repose);
     // The lower edge is carried up by the forearm as the elbow flexes.
     // The falloff is zero during the entire walking cycle.
     const contact=(1-deploy)*Math.min(1,max(0,(down-.89)/.64));
@@ -786,7 +861,7 @@
     const a=quietMotion?0:PI*(t-.85)/12;
     const breath=6*a+.51*sin(a)+.18*sin(2*a)-.09*sin(3*a);
     const shift=sin(3*a)+.33*sin(4*a),rise=sin(breath-.4);
-    const bag=q.bagPose??={x:-.017+.004*shift,y:.971-.0016*rise,z:-.228-.002*sin(breath),
+    const bag=q.bagPose??={x:-.017+.004*shift,y:.939-.0016*rise,z:-.228-.002*sin(breath),
       yaw:.11+.016*shift,roll:.016+1.6*(drop+.014)-.006*rise,
       swing:.0014*sin(3*a-.24)+.0009*sin(4*a-.36)};
     const c=cos(bag.roll),r=sin(bag.roll),u=cos(bag.yaw),v=sin(bag.yaw);
@@ -799,16 +874,12 @@
     const knuckle=[bag.x+palm[0],bag.y+palm[1],bag.z+palm[2]];
     // Include the short length of wrist beyond the forearm in IK.
     const shoulder=[.173*s,1.431+s*drop,.006];
-    const axis=knuckle.map((x,i)=>x-shoulder[i]),span=Math.hypot(...axis);
     const pole=[s>0?.48:-.93,-.51,.76];
-    const dot=pole.reduce((sum,x,i)=>sum+x*axis[i],0)/(span*span);
-    const dirOut=pole.map((x,i)=>x-axis[i]*dot);
-    const reach=(.258**2-(.251*1.078)**2+span*span)/(2*span);
-    const elbow=axis.map((x,i)=>shoulder[i]+x*reach/span+
-      dirOut[i]*Math.sqrt(max(0,.258**2-reach**2))/Math.hypot(...dirOut));
-    const wrist=between(elbow,knuckle,1/1.078);
+    const {elbow,wrist}=avatar.reachArm(shoulder,knuckle,pole,.258,.251,.078);
     const rest=[-.247*s,-.937,-.205];
+    avatar.arm(q,s,shoulder,elbow,wrist,true);
     if(fit)return sleevePanel(q,s,shoulder,elbow,wrist,false,true,fabric);
+    avatar.hand(q,s,wrist,rotate(...rest));
     woolSleeve(q,s,shoulder,elbow,wrist,false,true,fabric);
     window.drawSnowHand(material(q,'paint'),s,elbow,wrist,rotate(...rest),false,0,0,{rotate,rest});
     return {shoulder,elbow,wrist,open:0,contact:0,back:0};
@@ -826,16 +897,14 @@
     const lo=local(surface(a-.07,v)),hi=local(surface(a+.07,v));
     const dx=hi[0]-lo[0],dz=hi[2]-lo[2],l=Math.hypot(dx,dz);
     const T=[dx/l,0,dz/l],N=[dz/l,0,-dx/l];
-    const hand=p.map((x,i)=>x+.032*N[i]-.036*T[i]+(i===1?.021:0));
+    const hand=p.map((x,i)=>x+.0345*N[i]-.036*T[i]+(i===1?.021:0));
     const shoulder=[-.179,1.447-state.drop,.006];
-    const axis=hand.map((x,i)=>x-shoulder[i]),span=Math.hypot(...axis);
-    const pole=[-.72,-.31,.44+.026*sin(1.49*state.t)];
-    const dot=axis.reduce((r,x,i)=>r+x*pole[i],0)/(span*span);
-    const up=pole.map((x,i)=>x-dot*axis[i]);
-    const reach=(.251**2-(.248*1.078)**2+span*span)/(2*span);
-    const lift=Math.sqrt(max(0,.251**2-reach*reach))/Math.hypot(...up);
-    const elbow=shoulder.map((x,i)=>x+axis[i]*reach/span+lift*up[i]);
-    const wrist=between(elbow,hand,1/1.078);
+    // Sweep the elbow back before moving it away from the rib cage.
+    // Anchor the wrist to the welt while the shoulder follows the breath.
+    const pole=[-.56,-.31,.59+(quietMotion?0:.022*sin(1.49*state.t))];
+    const {elbow,wrist}=avatar.reachArm(shoulder,hand,pole,.251,.248,.078);
+    avatar.arm(q,-1,shoulder,elbow,wrist,true);
+    avatar.hand(q,-1,wrist,hand.map((v,i)=>v-wrist[i]));
     state.arm={shoulder,elbow,wrist,open:0,contact:0,back:0};
     Object.assign(state,{hand,N,local});
     q.panels[0]=sleevePanel(q,-1,shoulder,elbow,wrist,0,false,state.fabric);
@@ -1011,21 +1080,11 @@
         for(let i=0;i<3;i++)heel[i]+=(hip[i]-heel[i])*w;
       }
     }
-    const dx=heel[0]-hip[0],dy=heel[1]-hip[1],dz=heel[2]-hip[2];
-    const d=Math.max(.09,Math.hypot(dx,dy,dz));
-    const thighLength=.452,shinLength=.448;
-    const along=.5*(thighLength*thighLength-shinLength*shinLength+d*d)/d;
-    const flex=Math.sqrt(max(.000144,thighLength*thighLength-along*along));
-    const bx=(step?.hip && step.support ? .605 : .084)*handed-.36*sin(angle),bz=-cos(angle*.38);
-    const projection=(dx*bx+dz*bz)/(d*d);
-    const ux=bx-dx*projection,uy=-dy*projection,uz=bz-dz*projection;
-    const l=flex/(Math.hypot(ux,uy,uz)||1);
-    const knee=[hip[0]+dx*along/d+ux*l,hip[1]+dy*along/d+uy*l,hip[2]+dz*along/d+uz*l];
+    const pole=[(step?.kneeOut??(step?.hip && step.support ? .605 : .084))*handed-.36*sin(angle),0,-cos(angle*.38)];
 
     // Resolve the opposite knee before draping an inseam. The temporary
     // carrier is local to this figure and the right leg still draws first.
-    const long=layers.trousers;
-    const mate=long&&s>0?g.trouserMate:null;
+    const mate=s>0?g.trouserMate:null;
 
     const c=cos(tilt),a=sin(tilt);
     X=heel[0];lift=heel[1]-.124;Z=heel[2];
@@ -1039,7 +1098,8 @@
       }
     };
 
-    const bones=long?[hip,knee,heel]:null;
+    const knee=avatar.lower(s,hip,heel,angle,roll,pole);
+    const bones=[hip,knee,heel];
     if(layers.wide){
       // Bring the other shoe into the same frame as the cloth, including
       // the lifted toe and rolled heel of a pivoting stride.
@@ -1057,7 +1117,7 @@
       winterLeg(g,s,hip,knee,heel,angle,foot,roll,other,waist);
       flats(g,foot,roll,s);
     };
-    if(long&&s<0)g.trouserMate={draw,bones};
+    if(s<0)g.trouserMate={draw,bones};
     else{
       draw(mate?.bones);
       if(mate)g.trouserMate=null;
@@ -1568,9 +1628,7 @@
     return [r,r+(taupe?-24:17)+.375*u,r+(taupe?-46:36)+.375*v];
   }
 
-  // A continuous trouser leg replaces both the shorts and the visible
-  // stocking. The turned hem closes onto the same ankle as the flats.
-  function trouserLeg(g,s,frame,fold,kind,taupe,hip,knee,heel,mate,yaw,roll,wide){
+  function inseamFit(hip,knee,heel,mate,sole){
     // Use the nearest points of both articulated leg axes. This separator
     // follows a crossing stride in depth instead of forcing both knees apart.
     const mine=[hip,knee,heel],left=[],right=[];
@@ -1588,32 +1646,15 @@
       }
       return best;
     }
-    const up=[0,1.124,0];roll(up);
-    const U=up[0]*cos(yaw)-up[2]*sin(yaw),V=up[1]-.124,W=up[0]*sin(yaw)+up[2]*cos(yaw);
-    // Keep the opening clear of the boot shaft on a sharply rotated ankle.
-    const follow=wide?.58:.47;
-    function fit(p,f,u,v,w,d,z){
-      if(f>1.6){
-        // Ease into the exact 47% shoe-frame blend used by the first
-        // stocking ring, so even a pivot cannot expose it through the cuff.
-        const a=[u*(w-.003*v),.124+(2-f)*.448,z+v*d];roll(a);
-        const k=follow*smooth((f-1.6)/.245);
-        p[0]+=k*(heel[0]+a[0]*cos(yaw)-a[2]*sin(yaw)-p[0]);
-        p[1]+=k*(heel[1]+a[1]-.124-p[1]);
-        p[2]+=k*(heel[2]+a[0]*sin(yaw)+a[2]*cos(yaw)-p[2]);
-        // On a fast reversal the heel rolls underneath the returning cuff.
-        const h=(p[0]-heel[0])*U+(p[1]-heel[1])*V+(p[2]-heel[2])*W;
-        const lift=press((wide?-.007:.020)-h,.008)*smooth((f-1.6)/.22);
-        p[0]+=U*lift;p[1]+=V*lift;p[2]+=W*lift;
-      }
+    return (p,margin,f=0)=>{
       const far=closest(p,mate,right);
       if(far<.0169){
         const near=closest(p,mine,left),x=left[0]-right[0],y=left[1]-right[1],z=left[2]-right[2];
         const size=Math.sqrt(x*x+y*y+z*z)||1;
-        const shift=press((wide?.009:.003)-.5*(far-near)/size,.006)/size;
+        const shift=press(margin-.5*(far-near)/size,.006)/size;
         p[0]+=x*shift;p[1]+=y*shift;p[2]+=z*shift;
       }
-      if(wide&&f>1.07){
+      if(sole&&f>1.07){
         // A raised sole can pass the other shin well above the ankle.
         // Displace only fabric caught inside its swept volume.
         const dist2=closest(p,mate.sole,right);
@@ -1623,12 +1664,64 @@
           for(let j=0;j<3;j++)p[j]+=(p[j]-right[j])*bias;
         }
       }
+      return p;
+    };
+  }
+
+  // A continuous trouser leg replaces both the shorts and the visible
+  // stocking. The turned hem closes onto the same ankle as the flats.
+  function trouserLeg(g,s,frame,fold,kind,taupe,hip,knee,heel,mate,yaw,roll,wide){
+    const clear=inseamFit(hip,knee,heel,mate,wide);
+    const press=(x,r)=>x<=-r?0:x>=r?x:(x+r)**2/(4*r);
+    const up=[0,1.124,0];roll(up);
+    const U=up[0]*cos(yaw)-up[2]*sin(yaw),V=up[1]-.124,W=up[0]*sin(yaw)+up[2]*cos(yaw);
+    // Keep the opening clear of the boot shaft on a sharply rotated ankle.
+    const follow=wide?.58:.47;
+    function fit(p,f,u,v,w,d,z){
+      if(f>1.22){
+        // Ease into the exact 47% shoe-frame blend used by the first
+        // stocking ring, so even a pivot cannot expose it through the cuff.
+        const a=[u*(w-.003*v),.124+(2-f)*.448,z+v*d];roll(a);
+        const k=follow*(smooth((f-1.6)/.245)*(1-release)+smooth((f-1.22)/.625)*release);
+        p[0]+=k*(heel[0]+a[0]*cos(yaw)-a[2]*sin(yaw)-p[0]);
+        p[1]+=k*(heel[1]+a[1]-.124-p[1]);
+        p[2]+=k*(heel[2]+a[0]*sin(yaw)+a[2]*cos(yaw)-p[2]);
+        // On a fast reversal the heel rolls underneath the returning cuff.
+        const h=(p[0]-heel[0])*U+(p[1]-heel[1])*V+(p[2]-heel[2])*W;
+        const lift=press((wide?-.007:.020)-h,.008)*smooth((f-1.6)/.22);
+        p[0]+=U*lift;p[1]+=V*lift;p[2]+=W*lift;
+      }
+      clear(p,wide?.009:taupe?.005:.003,f);
       return g.p(...p);
     }
     const kneeY=knee[1];
     const circle=polar(32),n=circle.length;
     const bell=x=>Math.exp(-x*x);
     const smooth=x=>{x=Math.min(1,max(0,x));return x*x*(3-2*x)};
+    // Each longitudinal fold hangs between the thigh and the ankle. A
+    // pressed front has only a little play around the kneecap, while the
+    // back can bridge the hollow of the knee. Deep bends take up the slack.
+    const bendSize=Math.hypot(knee[0]-(hip[0]+heel[0])*.5,knee[1]-(hip[1]+heel[1])*.5,knee[2]-(hip[2]+heel[2])*.5);
+    const clearance=Math.hypot(knee[0]-mate[1][0],knee[1]-mate[1][1],knee[2]-mate[1][2]);
+    const free=smooth((clearance-.105)/.069);
+    const release=free*(1-.87*smooth((kneeY-.57)/.215))*(1-.81*smooth((bendSize-.146)/.114));
+    const capacity=wide?.094:taupe?.053:.029;
+    const hang=release*capacity/Math.hypot(capacity,.54*bendSize);
+    function suspended(f,w,d,z){
+      const point=frame([f,w,d,z]);
+      if(f<=.42||f>=1.856)return point;
+      const from=frame([.37,w,d,z]),to=frame([1.956,w,d,z]);
+      const t=(f-.37)/1.586;
+      const flow=hang*smooth((f-.42)/.34)*(1-smooth((f-1.61)/.246));
+      return (u,v,pad=0)=>{
+        const p=point(u,v,pad),a=from(u,v,pad),b=to(u,v,pad);
+        const back=(v+1)*.5;
+        const ease=flow*(wide?.63+.35*back:taupe?.37+.46*back:.26+.34*back);
+        for(let j=0;j<3;j++)p[j]+=ease*(a[j]+(b[j]-a[j])*t-p[j]);
+        return p;
+      };
+    }
+
     // RGB remains a useful diffuse colour in fallback renderers. The
     // small fractional parts encode U, V for the close-up weave.
     const ringColor=(v,i,f)=>pantYarn(taupe,v,i/n,(f+.06)/2.17,wide);
@@ -1650,11 +1743,11 @@
         const cuff=smooth((f-1.16)/.84),flare=max(0,f-.78);
         const joint=bell((f-1.04)/.176),step=smooth((f-.29)/.36);
         const ease=(.018*step+.001*(1-step)+.008*joint)*(1-.79*smooth((kneeY-.52)/.23)*(1-smooth((f-.85)/.38)));
-        const width=w+ease+(.077+.030*flare-w-ease)*fall+cut;
-        const depth=d+ease+(.084+.017*flare-d-ease)*fall+cut;
+        const width=w+ease+(.081+.026*flare-w-ease)*fall+cut;
+        const depth=d+ease+(.083+.018*flare-d-ease)*fall+cut;
         const bias=z+(.004-z)*fall;
         const X=inside?.030:width,Y=inside?.034:depth,Z=inside?.002:bias;
-        const point=frame([f,X,Y,Z]);
+        const point=suspended(f,X,Y,Z);
         const ring=[],tone=[];
         for(let i=0;i<n;i++){
           const [u,v]=circle[i],side=u*s,inner=max(0,-side),front=max(0,-v),back=max(0,v);
@@ -1667,7 +1760,7 @@
           const hollow=bell((f-1.025-.06*side)/.066)*back;
           const lip=bell((f-1.113+.043*side)/.05)*back;
           const drape=.013*line-.007*shadow-.012*pleat+.005*backLine+.003*cos(5*u+1.3*s+.86*f)*v;
-          const tuck=.008*wave-.005*fleck+(.38+.62*fold)*(.006*lip-.009*hollow);
+          const tuck=.008*wave-.005*fleck+(.17+.87*fold)*(.006*lip-.008*hollow);
           const allowance=(.70*ease+.0021)*inner**3*(1-fall)-.0011*step*max(0,side)**28;
           const pad=inside?0:(slack*drape+tuck)*fall-.004*inner*inner*(1-step)-allowance;
           const at=f+bend*(.009*v+.008*side+.004*sin(4*u+s));
@@ -1705,7 +1798,10 @@
       const space=taupe?.018:.011;
       const lift=smooth((kneeY-.52)/.23)*(1-smooth((f-.85)/.38));
       const ease=(space*step+.001*seat+knee*(taupe?.008:.005))*(1-.79*lift);
-      const point=frame([f,w+ease+.006*ankle,d+ease+.004*ankle,z]);
+      const loosen=taupe?.010:.006;
+      const kneeEase=loosen*bell((f-1.041)/.179)*release;
+      const lineWidth=w+ease+.006*ankle+kneeEase*.71,lineDepth=d+ease+.004*ankle+kneeEase;
+      const point=suspended(f,lineWidth,lineDepth,z+.65*kneeEase);
       const ring=[],tone=[];
       for(let i=0;i<n;i++){
         const outer=i===(s>0?0:16);
@@ -1724,15 +1820,15 @@
         const ridge=bell((f-.956+.051*side+.018*s)/.032)*face*max(0,.49+.5*side);
         const breakLine=bell((f-1.676+.026*side+.023*v)/.033)*(.6+.4*face);
         const stack=bell((f-1.742-.038*side+.021*v)/.036);
-        const tension=.77+.43*fold;
+        const tension=.32+.83*fold;
         const wrinkle=tension*(-.005*tuck+.005*lip+.004*saddle-.0046*front-.0044*diagonal+.0049*ridge)
           +.0037*breakLine-.0026*stack;
-        const crease=taupe?face**32*step*(1-.87*knee):0;
+        const crease=taupe?face**32*step*(1-(.31+.50*fold)*knee):0;
         const pad=wrinkle+seam*step+.004*crease-.004*inside*inside*seat
           -(.70*ease+.0021)*inside**3*(1-.60*ankle)+.0016*shin*rear;
         const p=point(u,v,pad);
         p[0]+=s*(-.0038*knee+.0017*shin);
-        ring.push(fit(p,f,u,v,w+ease+.006*ankle+pad,d+ease+.004*ankle+pad,z));
+        ring.push(fit(p,f,u,v,lineWidth+pad,lineDepth+pad,z+.65*kneeEase));
         const fade=step*(.18*face**4+.087*shin+.10*knee*face);
         const light=.84+fade+.048*side-.18*inside**2-.09*rear-.19*seat
           +.134*crease+wrinkle*64+(outer?(taupe?.083:.43)*step:edge?-.245*step:0);
@@ -1764,7 +1860,7 @@
   }
   function winterLeg(g,s,hip,knee,heel,yaw,foot,roll,mate,waist){
     const U=knee.map((v,i)=>v-hip[i]),V=heel.map((v,i)=>v-knee[i]);
-    const bend=1-(U[0]*V[0]+U[1]*V[1]+U[2]*V[2])/(.452*.448);
+    const bend=1-(U[0]*V[0]+U[1]*V[1]+U[2]*V[2])/(avatar.thigh*avatar.shin);
     const joint=.182+.079*bend,side=.15*sin(yaw);
     function frame([f,w,d,z]){
       const a=f-1,b=Math.min(1,max(0,(a+joint)/(2*joint)));
@@ -1802,6 +1898,7 @@
     if(long){
       [prev,shade]=trouserLeg(g,s,frame,fold,cloth.kind,taupe,hip,knee,heel,mate,yaw,roll,wide);
     }else{
+      const clear=inseamFit(hip,knee,heel,mate,false);
       for(const station of jersey){
         // End the stocking inside the boot's return, 7.5 mm below its lip.
         if(layers.boot&&station[0]>1.798)break;
@@ -1826,9 +1923,9 @@
           const pad=.0053*taper+.0032*muscle+.0033*patella*front**4+.0016*shin
             -(.0019+.0035*fold)*hollow+(.0004+.00185*fold)*(crease+fan)+.0012*turn+.0007*ankle;
           // The upper stocking is covered by both the waistband and the shorts.
-          const lining=waist && f < .153 ? .66 : 1;
+          const lining=f<.16?.64:f<.425?.79:f<.5?.86:f<.56?.965:1;
           const p=point(u*lining,v*lining,pad);p[0]+=s*align;
-          ring.push(g.p(...p));
+          ring.push(p);
           // The yarn is opaque. Fold shadows narrow under tension, leaving
           // a soft penumbra under the coat and on the medial side of the calf.
           const ridge=max(0,.512*outer-.86*v);
@@ -1838,6 +1935,16 @@
           // The two sub-byte differences encode a continuous, seam-split UV.
           // Ordinary RGB consumers still read a neutral gray (within 0.375).
           tone.push([gray,gray+.375*i/n,gray+.375*(f+.06)/2.17]);
+        }
+        // Follow the weighted skin from mid-thigh down to the ankle.
+        // At the rolled boot seam retain the exact, shared pattern edge.
+        if(f>.45&&f<1.79){
+          const mix=Math.min(1,(f-.45)/.22,(1.79-f)/.21);
+          avatar.fitLeg(s,f,ring,.68*mix*(1-.66*fold));
+        }
+        for(let j=0;j<ring.length;j++){
+          if(f<1.61)clear(ring[j],f<.55?.009:.003);
+          ring[j]=g.p(...ring[j]);
         }
         tone.push([tone[0][0],tone[0][0]+.375,tone[0][2]]);
         if(prev)for(let i=0;i<n;i++){
@@ -1864,6 +1971,7 @@
           const ix=side<0?max(.003,-side*.005):0;
           const point=frame([f-turn,w-ix,d,z]);
           const p=point(u,v,wave);p[0]-=.0017*s;
+          clear(p,.003);
           coords.push(g.p(...p));value.push(gain+.11*side-.096*v+.07*cos(.57*j));
         }
         if(last)for(let i=0;i<n;i++){
@@ -2207,7 +2315,7 @@
       return drop*folds;
     }
     const cut=shirt?.cut||coats[0],flight=cut.flight;
-    function rawSurface(a,v,pad=0,fold=shaping(sin(a),cos(a),v)){
+    function patternPoint(a,v,pad=0,fold=shaping(sin(a),cos(a),v)){
       if(flight&&v>0){
         // Sample only the part of the cloth simulation actually worn.
         // A softly gathered bag sits above the doubled stretch waistband.
@@ -2390,6 +2498,17 @@
     const front=v=>flight?0:cut.cream?.545-.432*smooth((v+.426)/1.258):.606-(spine.balance?.527:.577)*smooth((v+.443)/1.8)+.018*cos(4*v);
     const vent=v=>flight?0:(spine.balance?.038:.062)*smooth((v-.62)/.417);
     const sideAt=(s,v,pad=0)=>surface(front(v)+s*vent(v),v,pad);
+    const opening=(t,da)=>flight?[-(1.045-.351*t+.023*sin(PI*t)+da),.243+.508*t+.23*da]:[-((cut.cream?.955:1.021)-.23*t+.023*sin(PI*t)+da),
+      cut.cream?.251+.312*t+.054*da:.268+.331*t+.091*da];
+    // Load the fabric before solving the elbow. The tessellated coat, wrist,
+    // folded returns and facing all sample this same deformed pattern.
+    let rawSurface=patternPoint;
+    if(shirt?.pocket){
+      const world=shirt.p(-.179,1.447-shirt.pocket.drop,.006);
+      const dx=world[0]-g.x,dz=world[2]-g.z,inv=1/(g.s*g.s);
+      const shoulder=[(dx*g.a+dz*g.b)*inv,(world[1]-g.y)/g.s,(dz*g.a-dx*g.b)*inv];
+      rawSurface=window.fitSnowPocket(patternPoint,opening,shoulder,flight);
+    }
     const shellRows=[];
     for(const v of rows){
       const ring=[],tone=[],a0=front(v),split=vent(v);
@@ -2417,8 +2536,6 @@
     }
     // Evaluate both raglan sleeves and the torso at the same instant.
     // The facings, placket and pocket lips share the outer panel's map.
-    const opening=(t,da)=>flight?[-(1.045-.351*t+.023*sin(PI*t)+da),.243+.508*t+.23*da]:[-((cut.cream?.955:1.021)-.23*t+.023*sin(PI*t)+da),
-      cut.cream?.251+.312*t+.054*da:.268+.331*t+.091*da];
     if(shirt?.pocket)pocketArm(g,shirt,rawSurface,opening);
     const contact=shirt?.panels&&fitWool(g,shirt,shellRows);
     function surface(...args){
@@ -2601,19 +2718,12 @@
     }else fastening(front(-.326)-.124,-.326,.019,false);
   }
 
-  function dress(g,knees,lean,m,t,bank,detail,land,phase,run,turn,twist,facing,jump,spine,fabric=null,plan=null){
-    const q=g.local(.435*bank+spine.x,spine.y,-lean,twist);
+  function dress(q,g,knees,lean,m,t,bank,detail,land,phase,run,turn,twist,facing,jump,spine,fabric=null,plan=null){
     q.cut=worn.coat;
     if(plan)q.panels=both.map(s=>plan(q,s,true));
     wrapCoat(g,knees,lean,bank,detail,m,t,phase,run,turn,jump,twist,spine,fabric,q);
     q.sink.section?.('neck');
-    shell(q.mat('paint'),42,[[1.486,.064,.069,'#d6a398'],[1.545,.048,.051,'#c8968b'],
-      [1.582,.045,.047,'#d3a598'],[1.616,.046,.052,'#a87b77'],
-      [1.65,.055,.06,'#a87b77',.009]],(p,u,v,i)=>{
-        // The chin casts a single diagonal shadow over the throat.
-        if(i===2)p[1]=Math.min(1.612,1.607-.038*u+.011*v);
-        if(i===2||i===3)p[0]+=.002*(1+max(0,-u));
-      });
+    avatar.neck();
     if(layers.innerCollar){
       // With the scarf off the turned edge of the knitted inner layer
       // takes over around the neck. Keep the rim below the chin.
@@ -3091,13 +3201,14 @@
     return {sway,sit,hipTurn,rollHip,bob,lean:.039+.0021*air,twist:.048-.012*weight+.004*release,
       feet:[foot(free,raised,-.154+.009*toe,.124+.015*toe,.809-.012*shin),foot(hip(1),planted,angle,pitch,footRoll,true)],
       spine:{x:.148-.005*rib,y:-.024+.0034*air,drop:-.014-.0024*rib+.0006*release,balance:true},
-      headX:.006-.002*shin,headYaw:.251+.009*rib-.004*air,headTilt:.297-.011*shin+.004*release};
+      headX:-.008-.002*shin,headYaw:.086+.009*rib-.004*air,headTilt:.012-.006*shin+.003*release};
   }
 
-  // Set the left flat slightly ahead of the loaded foot. Both soles
-  // follow the actual bank independently of the fitting-room camera.
-  function pocketStance(t,ground={x:0,z:0}){
-    const sway=.074+.004*sin(.91*t),sit=.009,hipTurn=.049;
+  // Keep both soles flush with the bank. The resting leg is slightly
+  // ahead of the support leg. The pocket pose crosses at the ankles.
+  function fittingStance(t,ground={x:0,z:0},pocket=false){
+    const sway=pocket?.049+.003*sin(.91*t):.042+.005*sin(.91*t);
+    const sit=.009,hipTurn=pocket?.045:.078;
     const flat=(x,z,yaw)=>{
       const c=cos(yaw),s=sin(yaw),cross=ground.x*c+ground.z*s,rise=ground.z*c-ground.x*s;
       const cant=-Math.atan(cross),base=Math.atan2(.007,.199);
@@ -3106,23 +3217,34 @@
       const ankle=[x,ground.x*x+ground.z*z+height+.0008-.003,z];
       return {x,z,y:ankle[1]-.124,yaw,tilt,cant,ankle,support:true};
     };
-    const feet=[flat(.031,.052,-.121),flat(-.089,-.16,.015)];
+    const feet=pocket?[flat(.043,.052,-.121),flat(-.038,-.151,.015)]:
+      [flat(-.064,-.058,-.124),flat(.083,.006,.105)];
     // Keep pressure on the back heel. Turn the forward thigh inward
     // from the hip before bending the knee to clear the loaded leg.
     const limits=both.map((s,i)=>{
-      const f=feet[i],x=sway+s*.083,z=sit-s*.034;
+      const f=feet[i],x=sway+s*.083,z=sit+s*(pocket?-.034:.083*sin(hipTurn));
       f.hip=[x,0,z];
+      if(!pocket)f.kneeOut=.085;
       return f.ankle[1]+Math.sqrt(.894**2-(x-f.x)**2-(z-f.z)**2);
     });
-    feet[0].hip[1]=limits[0];feet[1].hip[1]=limits[1]-.018;
-    const rollHip=(feet[1].hip[1]-feet[0].hip[1])*.5,bob=limits[0]+rollHip-.998;
+    if(pocket){
+      feet[0].hip[1]=limits[0];feet[1].hip[1]=limits[1]-.018;
+    }else{
+      // A small counter-tilt follows weight transfer. Respect the reach
+      // of both legs, even when the unloaded shoe stands on higher snow.
+      const rise=.010+.002*sin(.91*t-.25);
+      feet[1].hip[1]=Math.min(limits[1],limits[0]+rise);
+      feet[0].hip[1]=feet[1].hip[1]-rise;
+    }
+    const rollHip=(feet[1].hip[1]-feet[0].hip[1])*.5,bob=feet[0].hip[1]+rollHip-.998;
     return {sway,sit,rollHip,hipTurn,bob,feet};
   }
 
   function voyager(mesh,phase,m,t,soaring,aura,pose){
     const balance=pose?.camera?.balance===1?balancePose(t,pose.camera.footing):null;
     const pocket=!balance&&(pose?.camera?.pocket===true||pose?.camera?.pocket===1);
-    const stance=balance||(pocket?pocketStance(t,pose.camera.footing):null);
+    const fitting=pocket||!!pose?.camera?.outfit;
+    const stance=balance||(fitting?fittingStance(quietMotion?0:t,pose.camera.footing,pocket):null);
     if(stance){
       pose={...pose,grounded:true,lean:0,land:0,bank:0,steps:null};
       soaring=false;m=0;aura=0;
@@ -3130,7 +3252,7 @@
     // The feet stay anchored while the hip settles after a landing.
     const detail=pose?.detail!==false;
     const deploy=stance?0:pose?.motion?.deploy??(soaring?1:0);
-    const source=pocket?null:pose?.motion?.outgoing;
+    const source=stance?null:pose?.motion?.outgoing;
     const fade=1-deploy;
     const bank=pose?.bank||0,land=source?source.land*fade:pose?.land||0,steps=source||pose?.steps;
     const run=steps?.run||0,turn=(steps?.turn||0)*.154;
@@ -3158,7 +3280,7 @@
     // A running reversal crosses zero speed with both feet still in motion.
     const restLoad=settled*(1-ease(Math.abs(turn)*2))*(1-ease(run*2));
     const rollHip=stance?stance.rollHip:.0076*settled+.0023*restLoad-(.005-.0009*run)*load*cos(beat-.96);
-    const sway=stance?stance.sway:settled*(.042+.0035*sin(.942*t))+restLoad*(.017+.001*sin(.942*t))+fade*(steps?steps.sway:.025*stride)+.004*sin(t*1.58)+.285*bank-fade*(keys?jump.lead*keys.shift:0);
+    const sway=stance?stance.sway:settled*(.033+.0035*sin(.942*t))+restLoad*(.014+.001*sin(.942*t))+fade*(steps?steps.sway:.025*stride)+.004*sin(t*1.58)+.285*bank-fade*(keys?jump.lead*keys.shift:0);
     let bob=stance?stance.bob:.0032*breath+(.0168-.0025*breath)*settled+fade*(steps?steps.heave:.042*abs(swing)-.049*walk)-land;
     if(jump)bob-=fade*.68*jump.load*steps.heave;
     const hipTurn=stance?stance.hipTurn:.091*settled+.015*restLoad+(.102-.012*run)*stride-fade*(jump?jump.lead*(keys?keys.hip:.086*jump.swing):0);
@@ -3228,25 +3350,31 @@
     }
     mesh.sink.section?.('coat');
     const g=material(mesh,'fabric');
+    const pelvis=g.local(sway,bob,sit,hipTurn);
+    avatar.begin(g,pelvis);
     const knees=both.map((s,i)=>leg(g,s,sway,bob,stride,swing,walk,soaring,stance?.feet[i]||steps?.feet[i],run,jump?0:air,steps?.velocity||0,hipTurn,sit,max(soft,sprint),pose?.grounded?sprint:push,rollHip,pose?.grounded&&!soaring?0:deploy));
     if(pose?.camera)pose.camera.soles=knees.flatMap(leg=>leg.patch);
-    const pelvis=g.local(sway,bob,sit,hipTurn);
-    // The shoulders are still turning away when she looks over to us.
-    // Keep her feet, line of sight and the orbit around her unchanged.
-    const facing=-.607*(pose?.acting?.portrait||0);
-    const easeBack=settled*(1-(pose?.acting?.portrait||0));
+    // A portrait looks back over one shoulder. Fitting has its own
+    // anchored feet and small counterturn, even during a portrait fade.
+    const portrait=stance?0:pose?.acting?.portrait||0;
+    const facing=-.607*portrait;
+    const easeBack=settled*(1-portrait);
     const spine=balance?.spine||{
       x:-.025*settled+.007*load*cos(beat-1.21),
       y:.008+.0018*breath-.30*load*(bob+.034+.019*run)+.0035*load*sin(2*beat-.95-.97*run),
-      drop:-.014*settled+(.0055+.0016*run)*load*cos(beat-1.28)
+      drop:-.015*settled+(.0055+.0016*run)*load*cos(beat-1.28)
     };
-    if(pocket){spine.x+=.019;spine.drop-=.014;}
+    if(fitting&&!balance){
+      const time=quietMotion?0:t;
+      spine.x=(pocket?-.022:-.016)+.002*sin(1.07*time+.31);
+      spine.drop=(pocket?-.011:-.009)+.0016*sin(1.72*time-.27);
+    }
     // Closing just above the snow can engage the planted-foot solver
     // before the arm sweep finishes. Let the spine absorb that brief
     // reach correction without moving a boot or changing flight speed.
     if(deploy>0&&pose?.grounded&&!soaring&&!balance)
       spine.y+=.64*ease(deploy*7)*((steps?.heave||0)-land-bob);
-    const twist=balance?balance.twist:-hipTurn-.162*easeBack-(.093+.034*run)*cos(beat-.13+.33*run)*walk+.114*turn+facing+fade*(keys?jump.lead*keys.twist:0);
+    const twist=balance?balance.twist:-hipTurn-(pocket?.176:.134)*easeBack-(.093+.034*run)*cos(beat-.13+.33*run)*walk+.114*turn+facing+fade*(keys?jump.lead*keys.twist:0);
     const armPhase=beat-.082+.785*run;
     const foreSwing=cos(armPhase-.125-.045*run)*walk;
     const plan=(q,s,fit)=>{
@@ -3259,8 +3387,27 @@
       return balance?carry(q,s,spine.drop,t,pose?.motion?.woolSleeves,fit):
         sleeve(q,s,cos(armPhase)*walk,walk,t,soaring,aura,run,jump,bank,settled,spine.drop,foreSwing,deploy,pose?.motion?.woolSleeves,fit);
     };
-    const q=dress(pelvis,knees,lean,walk,t,bank,detail,land,beat,run,turn,twist,facing,jump,spine,pose?.motion?.woolBody,plan);
+    const q=pelvis.local(.435*bank+spine.x,spine.y,-lean,twist);
+    q.settle=pocket||balance?0:settled;
+    q.fitting=fitting;
+    avatar.torso(pelvis,q);
+    const scale=.77;
+    const acting=pose?.acting;
+    const glance=quietMotion||acting?0:(1-walk)*(1-air)*max(0,cos(t*1.118-3.89))**3;
+    const h=q.local(balance?balance.headX:fitting?-.003:-sway*.265+.157*bank,-.017+.003*breath-.046*lean+1.59*(1-scale)-bob*.204,-.25*lean,
+      balance?balance.headYaw+(acting?.headYaw??.059):.066*stride+(acting?.headYaw??.028*sin(t*1.35))-.34*bank+.129*turn+.088*easeBack-.206*glance-facing,scale);
+    // q and h carry only yaw relative to world up. Aim with yaw and pitch,
+    // then allow a single roll about that level frame. A facial expression,
+    // a turn of the shoulders and a pose must not each add a resting tilt.
+    const roll=balance?balance.headTilt:fitting?
+      (quietMotion?0:-.012*Math.tanh((acting?.headRoll||0)/.012)+.004*sin(1.37*t+.46)):
+      .036*glance-(acting?.headRoll||0)+.006*sin(1.37*t+.46)+.024*turn-.019*stride;
+    if(!quietMotion||acting)incline(h,(acting?.headPitch||0)-.098*glance+.005*breath-.048*run+.014*walk*cos(beat*2-.6),roll);
+    if(pose?.camera)pose.camera.crown=h.p(0,1.765,.006);
+    avatar.finish(h);
+    dress(q,pelvis,knees,lean,walk,t,bank,detail,land,beat,run,turn,twist,facing,jump,spine,pose?.motion?.woolBody,plan);
     const arms=both.map(s=>plan(q,s,false));
+    avatar.complete();
     if(balance)winterBag(q);
     const wind=.821*deploy+fade*(steps?steps.wind:m*.47);
     const lag=walk*cos(beat-.87);
@@ -3268,14 +3415,6 @@
     cape(q,t,wind,lag,aura,soaring,detail,arms);
     mesh.sink.section?.('scarf');
     winterScarf(q,t,wind,lag,detail,turn,soaring,facing,pose?.motion,jump?.swing,arms[1],!!balance);
-    const scale=.77;
-    const acting=pose?.acting;
-    const glance=quietMotion||acting?0:(1-walk)*(1-air)*max(0,cos(t*1.118-3.89))**3;
-    const h=q.local(balance?balance.headX:-sway*.265+.157*bank,.004+.003*breath-.046*lean+1.59*(1-scale)-bob*.204,-.25*lean,
-      balance?balance.headYaw+(acting?.headYaw??.059):.066*stride+(acting?.headYaw??.028*sin(t*1.35))-.34*bank+.129*turn+.088*easeBack-.206*glance-facing,scale);
-    if(!quietMotion||acting)incline(h,(acting?.headPitch||0)-.098*glance+.005*breath-.048*run+.014*walk*cos(beat*2-.6),
-      balance?balance.headTilt:.036*glance-(acting?.headRoll||0)+.006*sin(1.37*t+.46)+.024*turn-.019*stride+.063*easeBack+.067*facing-(pocket?.272:0));
-    if(pose?.camera)pose.camera.crown=h.p(0,1.765,.006);
     mesh.sink.section?.('face');
     drawSnowFace(h,detail,acting);
     mesh.sink.section?.('hair');

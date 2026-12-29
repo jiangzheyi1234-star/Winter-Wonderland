@@ -13,11 +13,17 @@ const {values:opts}=parseArgs({options:{
 const samples=Number(opts.samples),fps=Number(opts.fps),dt=1/fps;
 assert(Number.isInteger(samples)&&samples>0&&fps>=12&&fps<=480);
 global.window=global;
-for(const s of ['drawing','acting','skyway','footwork','leap','control','rig','face','features','locks','wool-cache','wool-body','wool-sleeve','motion'])require('../journey/'+s+'.js');
+for(const s of ['drawing','acting','skyway','footwork','leap','control','rig','face','features','locks','wool-cache','oat-cache','wool-body','wool-sleeve','motion'])require('../journey/'+s+'.js');
 const stopAt=opts.arms?"mesh.sink.section?.('cape');":"const arms=both.map(s=>plan(q,s,false))";
 const js=fs.readFileSync(path.join(__dirname,'../journey/traveler.js'),'utf8');
 assert(js.includes(stopAt));
 Function(js.replace(stopAt,'return;'))();
+let front;
+if(opts.modes.split(',').includes('front')){
+  for(const s of ['trees','town','citadel','isles','starfir','festival','snow','shore','icegarden','valley'])
+    require('../journey/'+s+'.js');
+  front={outfit:true,footing:snowOutfitStage(buildValley()).footing};
+}
 if(process.env.WINTER_COAT){
   snowWardrobe.wear({coat:process.env.WINTER_COAT});
   assert.equal(snowWardrobe.current().coat,process.env.WINTER_COAT);
@@ -54,7 +60,7 @@ g.sink.add=add;
 g.sink.flat=(a,b,c,d)=>{add(a,b,c);if(d)add(a,c,d)};
 function test(p,t,detail,mode,tick){
   triangles=0;panels.length=lows.length=0;grid.clear();parts.clear();
-  drawTraveler(g.local(0,0,0),p.phase,p.move,t,0,p.flying,0,{...p,detail});
+  drawTraveler(g.local(0,0,0),p.phase,p.move,t,0,p.flying,0,{...p,detail,camera:mode==='front'?front:null});
   const {rightLeg,rightBoot,leftLeg,leftBoot,hips,top}=Object.fromEntries(parts);
   assert(rightLeg===0&&rightBoot>rightLeg&&leftLeg>rightBoot&&leftBoot>leftLeg&&hips>leftBoot&&top>hips);
   assert(lows.length>820&&panels.length>900,'No clothing captured');
@@ -85,10 +91,10 @@ for(const mode of opts.modes.split(',')){
   stats={frames:0,rightLeg:0,leftLeg:0,rightShorts:0,leftShorts:0,hips:0,neckEnd:0};
   const ctrl=createTravelerControl({height:()=>0,blocked:()=>false,garden:{distance:()=>100}});
   const p=ctrl.p,actor=createSnowActing();
-  p.acting=actor.pose;actor.set('auto');
+  p.acting=actor.pose;actor.set(mode==='front'?'soft':'auto');actor.reset({fitting:mode==='front'});
   const motion=createTravelerMotion(p);
   let tick=0;
-  const input={forward:['rest','portrait','jump'].includes(mode)?0:1,
+  const input={forward:['rest','portrait','front','jump'].includes(mode)?0:1,
     sprint:['run','swerve','leap','turnJump','stop','reverse'].includes(mode)};
   for(let j=0;j<samples;j++){
     const t=.18+j*4.83/samples;
@@ -101,7 +107,7 @@ for(const mode of opts.modes.split(',')){
       if(mode==='flight'&&tick===round(.05*fps))ctrl.fly();
       input.jump=['jump','leap','turnJump','flight'].includes(mode)&&beat%151<24;
       ctrl.step(dt,input);
-      actor.tick(dt,{portrait:mode==='portrait',viewer:mode==='portrait'?.0934:0,
+      actor.tick(dt,{fitting:mode==='front',portrait:mode==='front'||mode==='portrait',viewer:mode==='portrait'?.0934:0,
         walk:p.move,run:p.steps.run,air:p.steps.air,jump:p.steps.jump,flight:p.flying});
       motion.tick(dt);tick++;
     }

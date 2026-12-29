@@ -6,7 +6,7 @@ const {parseArgs}=require('node:util');
 const {intersects}=require('./intersections.cjs');
 const {values:opts}=parseArgs({options:{
   samples:{type:'string',default:'24'},fps:{type:'string',default:'60'},strict:{type:'boolean'},
-  modes:{type:'string',default:'rest,walk,run,stop,reverse,swerve,jump,leap,turnJump,glide,reach'}
+  modes:{type:'string',default:'front,pocket,rest,walk,run,stop,reverse,swerve,jump,leap,turnJump,glide,reach'}
 }});
 const samples=+opts.samples,rate=+opts.fps;
 assert(Number.isInteger(samples)&&samples>0&&Number.isInteger(rate)&&rate>=12);
@@ -75,7 +75,7 @@ function check(mode,tick,side,wrist){
 }
 for(const mode of opts.modes.split(',')){
   const ctrl=createTravelerControl({height:()=>0,blocked:()=>false,garden:{distance:()=>100}});
-  const input={forward:['rest','jump','reach'].includes(mode)?0:1,
+  const input={forward:['rest','front','pocket','jump','reach'].includes(mode)?0:1,
     sprint:['run','swerve','leap','turnJump','stop','reverse'].includes(mode)};
   let tick=0;
   for(let j=0;j<samples;j++){
@@ -91,10 +91,14 @@ for(const mode of opts.modes.split(',')){
       ctrl.step(1/rate,input);tick++;
     }
     const p=ctrl.p,{walk,run,air,phase,jump}=p.steps,m=walk*(1-air);
-    for(const side of [-1,1]){
+    for(const side of mode==='pocket'?[1]:[-1,1]){
       hands.length=cloth.length=0;
-      const {wrist}=sleeve(g,side,cos(phase-.126)*m,m,t,p.flying,mode==='reach'?.5+.5*sin(4*t):0,
-        run,jump,mode==='swerve'?.12*sin(t*5):0,mode==='rest'?1:0);
+      const q=g.local(0,0,0);
+      q.fitting=mode==='front'||mode==='pocket';
+      if(mode==='pocket')q.pocket={};
+      q.settle=mode==='front'?1:0;
+      const {wrist}=sleeve(q,side,cos(phase-.126)*m,m,t,p.flying,mode==='reach'?.5+.5*sin(4*t):0,
+        run,jump,mode==='swerve'?.12*sin(t*5):0,mode==='rest'||q.fitting?1:0);
       check(mode,tick,side,wrist);
     }
   }

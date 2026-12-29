@@ -6,6 +6,58 @@ This local edition runs from `index.html` and the native WebGL 2 / Canvas module
 
 The notices below document earlier versions and reference material. The current entry point does not load the historical snow-globe code, particle-tree experiments, React or Three.js.
 
+## Cloth fitting at the pocket
+
+The distance projection in `journey/welt-fit.js` is a JavaScript port of [XPBD::solve_DistanceConstraint](https://github.com/InteractiveComputerGraphics/PositionBasedDynamics/blob/master/PositionBasedDynamics/XPBD.cpp) from [PositionBasedDynamics](https://github.com/InteractiveComputerGraphics/PositionBasedDynamics). The source file's Git blob is `1efa560e6caf7e44d2140e9dd6c5717b78b1bf0f`. The patch topology, hand load and pattern-space transfer are local to this game.
+
+> The MIT License (MIT)
+>
+> Copyright (c) 2015-present, PositionBasedDynamics contributors
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+## Body and motion in the 初绒 edition
+
+The body, feet, hand and scalp vertices, the bind skeleton and the skin weights in `studio/rig/body.npz` are extracted from the same CC0 VRoid Studio beta Base_Female file identified below. The game uses a compact local build, `journey/base-body.js`. The source model's clothing, textures and hair are excluded. See the [body compiler notes](studio/rig/README.md).
+
+[gl-matrix 3.4.4](https://github.com/toji/gl-matrix/tree/v3.4.4) is bundled locally as `journey/gl-matrix.js`. It supplies vector, quaternion and matrix operations for the pose and skin. The MIT licence and copyright notice are included in that file and reproduced here.
+
+> Copyright (c) 2015-2025, Brandon Jones, Colin MacKenzie IV.
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in
+> all copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+> THE SOFTWARE.
+
 ## Facial base geometry in the 回眸 edition
 
 The source for the skin topology and the initial facial shape deltas is **Base_Female** by VRoid Project, pixiv Inc., from the beta version of VRoid Studio. The source VRM declares CC0 in its metadata. See [pixiv's beta sample model terms](https://vroid.pixiv.help/hc/ja/articles/4402614652569), the [Base_Female mirror](https://handy.moe/3d/base-female/) and [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
