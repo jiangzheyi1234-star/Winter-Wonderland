@@ -1825,7 +1825,9 @@
           const shin=tibia*max(0,.24*outer-.971*v)**7;
           const pad=.0053*taper+.0032*muscle+.0033*patella*front**4+.0016*shin
             -(.0019+.0035*fold)*hollow+(.0004+.00185*fold)*(crease+fan)+.0012*turn+.0007*ankle;
-          const p=point(u,v,pad);p[0]+=s*align;
+          // The upper stocking is covered by both the waistband and the shorts.
+          const lining=waist && f < .153 ? .66 : 1;
+          const p=point(u*lining,v*lining,pad);p[0]+=s*align;
           ring.push(g.p(...p));
           // The yarn is opaque. Fold shadows narrow under tension, leaving
           // a soft penumbra under the coat and on the medial side of the calf.
