@@ -37,7 +37,7 @@ async function verify(browser,touch){
     assert(!await see('#outfitBar'));
     await page.waitForTimeout(450);await shot('wear');
     const outfit=()=>page.evaluate(()=>snowWardrobe.current());
-    assert.deepEqual(await outfit(),{coat:'oat',scarf:'fjord'});
+    assert.deepEqual(await outfit(),{coat:'oat',pants:'tights',shoes:'bow',scarf:'fjord'});
     assert.deepEqual(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),save),await outfit());
     if(touch){
       for(const [width,height] of [[320,568],[568,320],[390,844]]){
@@ -50,13 +50,17 @@ async function verify(browser,touch){
     await pick('#tryAtLake');assert(await see('#outfitBar')&&await see('#closetPanel'));
     if(touch)await page.touchscreen.tap(180,330);else await page.mouse.click(580,345);
     assert(!await see('#closetPanel')&&await see('#outfitBar'),'tap dismisses drawer only');
-    await pick('[data-look=shoes]');await pick('#closetToggle');await pick('[data-coat=ash]');
+    await pick('[data-look=shoes]');await pick('#closetToggle');
+    await pick('[data-pants=denim]');await pick('[data-shoes=loafer]');await pick('[data-shoes=lace]');
+    assert.equal(await page.locator('[data-look=shoes]').getAttribute('aria-pressed'),'true');
+    assert.deepEqual(await outfit(),{coat:'oat',pants:'denim',shoes:'lace',scarf:'fjord'});
+    await pick('[data-coat=ash]');
     assert.equal(await page.locator('[data-look=front]').getAttribute('aria-pressed'),'true');
     await pick('[data-look=pocket]');await pick('[data-coat=oat]');
     assert.equal(await page.locator('[data-look=pocket]').getAttribute('aria-pressed'),'true');
     await pick('#leaveLook');assert(await see('#quickDress')&&!await see('#closetPanel'));
     await page.reload({waitUntil:'load',timeout:50000});await ready();
-    assert.deepEqual(await outfit(),{coat:'oat',scarf:'fjord'});
+    assert.deepEqual(await outfit(),{coat:'oat',pants:'denim',shoes:'lace',scarf:'fjord'});
     assert.deepEqual(errors,[]);console.log(tag,'in-place wear, fitting, reload passed');
   }catch(e){await shot('failure');console.error(errors);throw e}
   finally{await page.close()}

@@ -318,44 +318,85 @@ body.portrait-mode nav{opacity:1;pointer-events:auto}
   border:1px solid #fff9ec8c;background:#192538df;box-shadow:0 5px 22px #13233938}
 #closetToggle svg:last-child{width:14px;height:14px;opacity:.8}
 #closetToggle[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
-#closetPanel{margin-top:10px;width:244px;padding:14px 15px 12px;border:1px solid #fff5dd59;
-  background:linear-gradient(133deg,#18263def,#243851eb);backdrop-filter:blur(14px);
-  box-shadow:0 10px 28px #15263836;border-radius:20px}
-#closetPanel [role=group]+[role=group]{margin-top:13px}
-#closetPanel span{display:block;font-size:13px;letter-spacing:.12em;color:#e3eaf1;margin:0 0 6px 3px}
-#coatItems,#scarfItems{display:flex;gap:5px}
-#closetPanel button{height:42px;gap:6px;flex:1;white-space:nowrap;font-size:14px;line-height:1;background:#0b13242e;color:#fff9ef;box-shadow:none;border:1px solid #e6ecfa30;border-radius:12px}
-#closetPanel button[aria-pressed=true]{background:#fff0d9;color:#382f36;border-color:#ffefdb;font-weight:600}
-#closetPanel button::before{content:"";display:block;background:linear-gradient(120deg,#ffffff29,#0001),var(--fabric);
-  border:1px solid #fff8df8c;box-shadow:0 0 0 1px #16223233 inset;width:15px;height:15px;border-radius:50%}
-#closetPanel [data-scarf=none]::before{background:linear-gradient(135deg,transparent 45%,#a5958c 46% 54%,transparent 55%);border-color:#b8aeaa}
-#fittingNote{margin:10px 2px 0;color:#d9e2ea;font-size:12px;letter-spacing:.04em}
-@media (max-width:920px),(max-height:520px){
+#closetPanel{
+  width:clamp(276px,23vw,334px);margin-top:10px;padding:16px;border:1px solid #fff4de72;
+  border-radius:22px;box-shadow:0 12px 35px #13233438;
+  background:linear-gradient(143deg,#23354bf2,#233044e8);backdrop-filter:blur(18px)
+}
+#closetPanel [role=group]+[role=group]{margin-top:12px}
+#closetPanel span{
+  display:flex;align-items:center;gap:10px;margin:0 1px 6px;font-size:13px;
+  line-height:18px;letter-spacing:.15em;color:#f5f0e8
+}
+#closetPanel span::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,#dbcda068,#fff1)}
+#closetPanel [role=group]>div{display:flex;gap:7px}
+#closetPanel button{
+  position:relative;flex:1;min-width:0;flex-direction:column;gap:2px;
+  color:#26364b;background:linear-gradient(145deg,#e7ebecd9,#bdcad8df);
+  border:1px solid #edf4ff99;box-shadow:inset 0 1px #fff4;border-radius:13px;
+  height:clamp(64px,10.9vh,92px);font-size:13px;font-weight:530;line-height:1.2;white-space:nowrap
+}
+#closetPanel button svg{
+  display:block;width:clamp(39px,7.1vh,64px);height:clamp(39px,7.1vh,64px);
+  opacity:.92;filter:drop-shadow(0 2px 1px #13233225)
+}
+#closetPanel button:hover{background-color:#faebce;color:#192e48}
+#closetPanel button[aria-pressed=true]{
+  background:linear-gradient(145deg,#fff7e5,#ffe5c4);color:#472d2e;
+  border-color:#ffdda0;box-shadow:0 0 0 2px #ffc98566,inset 0 0 0 1px #fff6e9
+}
+#closetPanel button[aria-pressed=true] svg{opacity:1}
+#closetPanel button[aria-pressed=true]::after{
+  content:"";position:absolute;right:6px;top:5px;width:14px;height:14px;border-radius:50%;
+  background:#634338 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath fill='none' stroke='%23ffeccd' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' d='M3.5 7l2.2 2.3 4.8-5'/%3E%3C/svg%3E") center / 100%
+}
+#fittingNote{margin:13px 2px 0;color:#dae2ee;font-size:12px;text-align:center;letter-spacing:.06em}
+#closetPanel #tryAtLake{width:100%;height:36px;margin-top:10px;color:#f4deb8;background:#c6d6ef16}
+@media(max-width:920px),(max-height:600px){
   #closet{left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top))}
   #hud #closetToggle{font-size:14px;min-height:39px;padding:0 12px;gap:5px}
   #closetToggle svg:first-child{width:19px}
-  #closetPanel{width:205px;padding:10px;border-radius:15px}
-  #closetPanel button{font-size:12px;gap:4px;height:36px}
-  #closetPanel button::before{width:12px;height:12px}
+  #closetPanel{width:248px;padding:11px;border-radius:17px}
+  #closetPanel button{font-size:12px}
 }
-@media (max-aspect-ratio:1/1){
-  #closetPanel{position:fixed;top:auto;bottom:calc(75px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
-    width:min(360px,calc(100vw - 18px));padding:10px 12px;border-radius:18px}
-  #closetPanel [role=group]{display:grid;grid-template-columns:42px auto;align-items:center}
+@media(max-aspect-ratio:1/1),(max-height:585px),(max-width:775px){
+  #closetPanel{width:clamp(285px,38vw,345px);padding:11px 12px;border-radius:17px}
+  #closetPanel [role=group]{display:grid;grid-template-columns:39px auto;align-items:center}
   #closetPanel [role=group]+[role=group]{margin-top:6px}
-  #closetPanel span{margin:0;font-size:13px}
-  #closetPanel button{height:39px;font-size:13px}
-  #fittingNote{display:none}
+  #closetPanel [role=group]>div{gap:5px}
+  #closetPanel span{margin:0;letter-spacing:.045em;font-size:13px}
+  #closetPanel span::after,#fittingNote,#closetPanel button[aria-pressed=true]::after{display:none}
+  #closetPanel button{height:38px;gap:3px;flex-direction:row;font-size:12px;border-radius:10px}
+  #closetPanel button svg{width:23px;height:23px;flex-shrink:0}
+  #closetPanel button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #ffcf85}
 }
-@media (max-aspect-ratio:1/1) and (min-height:660px){
+@media(max-aspect-ratio:1/1){
+  #closetPanel{
+    position:fixed;top:auto;bottom:calc(74px + env(safe-area-inset-bottom));left:50%;
+    transform:translateX(-50%);width:min(420px,calc(100vw - 18px))
+  }
+  #closetPanel button{height:40px;font-size:clamp(12px,3.25vw,14px)}
+  #closetPanel button svg{width:clamp(22px,7vw,31px);height:clamp(22px,7vw,31px)}
   .rehearsal.tracking #closetPanel{bottom:auto;top:calc(var(--top) + 92px)}
 }
-@media (max-height:410px) and (min-aspect-ratio:1.001/1){
-  #closetPanel{width:min(191px,39vw);margin-top:6px;padding:9px}
-  #closetPanel [role=group]+[role=group]{margin-top:7px}
-  #closetPanel button{height:34px;font-size:12px}
-  #closetPanel button::before{display:none}
-  #fittingNote{display:none}
+@media(max-aspect-ratio:1/1) and (max-width:355px){
+  #closetPanel{padding:9px}
+  #closetPanel [role=group]{grid-template-columns:33px auto}
+  #closetPanel span{font-size:12px}
+  #closetPanel button{height:35px;gap:1px}
+}
+@media(min-aspect-ratio:1.001/1) and (max-height:585px),
+       (min-aspect-ratio:1.001/1) and (max-width:775px){
+  #closetPanel{width:min(241px,40vw);padding:8px;margin-top:7px}
+  #closetPanel [role=group]{display:block}
+  #closetPanel span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #closetPanel button{height:35px}
+  #closetPanel button svg{width:18px;height:18px}
+}
+@media(min-aspect-ratio:1.001/1) and (max-width:587px){
+  #closetPanel{width:192px}
+  #closetPanel button svg{display:none}
+  #closetPanel button{font-size:11px}
 }
 .outfit-mode #hud>:not(#outfitBar):not(#closet),.outfit-mode #vignette,.outfit-mode #notice{display:none!important}
 #outfitBar{
@@ -393,8 +434,6 @@ body.portrait-mode nav{opacity:1;pointer-events:auto}
 #hud #quickDress[aria-expanded=true] svg{filter:none}
 .quick-dress #closet{left:auto;right:var(--right);top:calc(var(--top) + 45px)}
 .quick-dress #closetToggle{display:none}
-#closetPanel #tryAtLake{width:100%;margin-top:12px;color:#f4deb8;background:#c6d6ef16}
-#closetPanel #tryAtLake::before{display:none}
 @media(max-width:840px),(max-height:510px){
   #hud nav #quickDress{width:37px;padding:0}
   #quickDress span{display:none}
@@ -410,11 +449,11 @@ body.portrait-mode nav{opacity:1;pointer-events:auto}
 }
 @media(min-aspect-ratio:1.001/1) and (max-height:510px){
   .quick-dress #closet{left:var(--left);right:auto;top:calc(var(--top) + 48px)}
-  .quick-dress #closetPanel{margin-top:6px;max-height:calc(100dvh - var(--top) - 66px);overflow:auto}
+  .quick-dress #closetPanel{margin-top:5px;max-height:calc(100dvh - var(--top) - 66px);overflow:auto}
 }
 @media(min-aspect-ratio:1.001/1) and (max-height:410px){
-  .quick-dress #closetPanel{padding:7px 9px}
-  .quick-dress #closetPanel [role=group]+[role=group]{margin-top:5px}
-  .quick-dress #closetPanel span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  .quick-dress #closetPanel #tryAtLake{margin-top:5px;height:31px}
+  .quick-dress #closetPanel{padding:5px 7px}
+  .quick-dress #closetPanel [role=group]+[role=group]{margin-top:3px}
+  .quick-dress #closetPanel button{height:clamp(23px,7.7vh,31px)}
+  .quick-dress #closetPanel #tryAtLake{margin-top:3px;height:clamp(23px,7.7vh,31px)}
 }

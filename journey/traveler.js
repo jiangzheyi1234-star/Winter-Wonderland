@@ -9,18 +9,32 @@
     {id:'ash',title:'灰呢偏襟',swatch:'#586170',short:0,room:0,cream:false},
     {id:'oat',title:'杏白双排',swatch:'#e1ccb3',short:.055,room:.006,cream:true}
   ];
+  const trousers=[
+    {id:'tights',title:'灰绒打底',swatch:'#525768'},
+    {id:'denim',title:'靛蓝牛仔',swatch:'#465c7c'},
+    {id:'taupe',title:'卡其锥裤',swatch:'#b19b85'}
+  ];
+  const footwear=[
+    {id:'bow',title:'蝴蝶结鞋',swatch:'#252936'},
+    {id:'loafer',title:'栗棕乐福',swatch:'#814b39'},
+    {id:'lace',title:'奶白系带',swatch:'#efdeca'}
+  ];
   const wraps=[
     {id:'berry',title:'酒红',swatch:'#8b3747'},
     {id:'fjord',title:'湖蓝',swatch:'#40617a'},
     {id:'none',title:'不戴',swatch:'transparent'}
   ];
-  let worn={coat:coats[0],scarf:wraps[0]};
+  const items={coat:coats,pants:trousers,shoes:footwear,scarf:wraps};
+  const parts=Object.keys(items);
+  const worn=Object.fromEntries(parts.map(part=>[part,items[part][0]]));
   window.snowWardrobe={
-    items:{coat:coats,scarf:wraps},
+    items,
     get coat(){return worn.coat.id},
-    current(){return {coat:worn.coat.id,scarf:worn.scarf.id}},
+    current(){return Object.fromEntries(parts.map(part=>[part,worn[part].id]))},
     wear(selection){
-      for(const part of ['coat','scarf']){
+      // A partial choice must not disturb any other piece. Old two-part
+      // saves inherit the original tights and bow flats.
+      for(const part of parts){
         const item=this.items[part].find(x=>x.id===selection?.[part]);
         if(item)worn[part]=item;
       }
@@ -972,6 +986,12 @@
     const ux=bx-dx*projection,uy=-dy*projection,uz=bz-dz*projection;
     const l=flex/(Math.hypot(ux,uy,uz)||1);
     const knee=[hip[0]+dx*along/d+ux*l,hip[1]+dy*along/d+uy*l,hip[2]+dz*along/d+uz*l];
+
+    // Resolve the opposite knee before draping an inseam. The temporary
+    // carrier is local to this figure and the right leg still draws first.
+    const long=worn.pants?.id==='denim'||worn.pants?.id==='taupe';
+    const mate=long&&s>0?g.trouserMate:null;
+    if(mate)mate.draw([hip,knee,heel]);
     g.sink.section?.(s<0?'rightLeg':'leftLeg');
     const c=cos(tilt),a=sin(tilt);
     X=heel[0];lift=heel[1]-.124;Z=heel[2];
@@ -984,8 +1004,16 @@
         p[0]=w*x+v*u;p[1]=.124+w*u-v*x;
       }
     };
-    winterLeg(g,s,hip,knee,heel,angle,foot,roll);
-    flats(g,foot,roll,s);
+
+    const draw=other=>{
+      winterLeg(g,s,hip,knee,heel,angle,foot,roll,other);
+      flats(g,foot,roll,s);
+    };
+    if(long&&s<0)g.trouserMate={draw,bones:[hip,knee,heel]};
+    else{
+      draw(mate?.bones);
+      if(mate)g.trouserMate=null;
+    }
     // Feed the garment driver the same solved positions in the rotating hip frame.
     const local=([x,y,z])=>[(x-sway)*cos(hipTurn)+(z-sit)*sin(hipTurn),y-bob,(z-sit)*cos(hipTurn)-(x-sway)*sin(hipTurn)];
     // Publish the same two contact points to the ground-shadow pass.
@@ -1028,10 +1056,181 @@
       -.032+.082*v-.002*s*u*front];
   }
 
+  // Pattern pieces are cut on the unpitched last. Build once per side and
+  // apply the same ankle roll to every layer, including the stitching.
+  const uppers=new Map();
+  function closedUpper(foot,roll,s,last,lace){
+    const key=lace?2*s:s;
+    if(!uppers.has(key))uppers.set(key,makeUpper(s,last,lace));
+    const {vertices,faces}=uppers.get(key);
+    const world=vertices.map(([p])=>{
+      const a=p.slice();roll(a);return foot.p(...a);
+    });
+    for(const [i,j,k,kind] of faces)
+      foot.sink.add(world[i],world[j],world[k],vertices[i][1],vertices[j][1],vertices[k][1],kind);
+  }
+  function makeUpper(s,last,lace){
+    const vertices=[],faces=[];
+    const hide=19,metal=20,thread=14;
+    const shade=l=>lace?[l+111,l+97,l+78]:[l+10,.67*l+7,.456*l+8];
+    function sheet(n,rows,point,kind=hide){
+      let prev=-1;
+      for(const row of rows){
+        const start=vertices.length;
+        for(let j=0;j<=n;j++)vertices.push(point(2*j/n-1,row));
+        if(prev>=0)for(let i=0;i<n;i++){
+          const a=prev+i,b=start+i;
+          faces.push([a,b,b+1,kind],[a,b+1,a+1,kind]);
+        }
+        prev=start;
+      }
+    }
+    // The opening follows the final stocking courses, higher at the heel
+    // and over the tongue. Leave a narrow allowance for the turned edge.
+    function shape(a,k,h=0){
+      const u=sin(a),v=-cos(a),f=max(0,-v),b=max(0,v);
+      const [w,shift,rise]=last(u,v),edge=[.049*w+shift,.020+rise,-.060+.122*v];
+      const t=(lace?.455:.53)+.21*v-.24*f*f,r=t*t*(2-t),lip=throat(u,v,s);
+      const rim=between([u*(.033-.003*v),.095,-.010+.053*v],lip,r);
+      rim[0]+=(.0021+.0008*sin(PI*t))*u;
+      rim[1]=.095+(lip[1]-.097)*t+.002*sin(PI*t)*f;
+      rim[2]+=.0021*v;
+      const wall=[.049*w+shift+u*(.0015+(lace?.002:.006)*f*f),.039+rise,.001*v+edge[2]];
+      const box=[u*(.045+(lace?.001:.005)*f*f-.003*b)+shift,.055+(lace?.003:.006)*f*f+.005*b,-.052+.107*v+.002*b];
+      const instep=between(box,rim,.598);
+      instep[0]+=.004*u;instep[1]+=.004+.003*f*f;
+      const p=curve([edge,wall,box,instep,rim],k);
+      const top=Math.min(1,max(0,(k-1.2)*.89))*f*f;
+      p[0]+=h*u*(1-.42*top);p[1]+=h*(.15+.88*top);p[2]+=h*v*(1-.57*top);
+      return p;
+    }
+    const cuts=[0,.087,.234,.51,.912,1.24,1.53,1.8,2,2.28,2.60,2.96,3.28,3.63,3.89,4];
+    sheet(48,cuts,(q,k)=>{
+      const a=q*PI,heel=max(0,-cos(a)),toe=max(0,cos(a));
+      const dye=72+24*sin(.83*k)+4*s*sin(a)+9*toe**3-7*heel**4-19*max(0,1-3*k)-20*max(0,(k-3.54)/.46);
+      return [shape(a,k),shade(dye)];
+    });
+    // Rolled topline with the return seated inside the sock.
+    sheet(48,[[.002,-.0025,43],[.0022,.0003,77],[.0009,.0016,116],[-.0007,.0013,65],[-.00108,.00012,31]],(q,[out,y,l])=>{
+      const p=shape(PI*q,4);p[0]+=out*sin(PI*q);p[1]+=y;p[2]-=out*cos(PI*q);
+      return [p,shade(l)];
+    });
+    const facing=(a,k,h,l)=>[shape(a,k,h),shade(l)];
+    // Reinforced heel counter, with a raised centre seam.
+    sheet(20,[[0,.0003,51],[.23,.0012,76],[.9,.0015,76],[1.4,.0016,80],[1.85,.0016,79],[2.1,.0014,77],[2.17,.0013,104],[2.24,.0005,59]],(q,[k,h,l])=>
+      facing(PI+q*(1.08-.097*k),k,h+.0009*max(0,1-8*abs(q)),l));
+    // Burnished edge where the welt meets the hand-stitched upper.
+    sheet(48,[[.04,.0002,25],[.086,.0015,44],[.204,.0015,106],[.25,.0002,43]],(q,[k,h,l])=>facing(q*PI,k,h,l));
+    if(lace){
+      laceUpper(sheet,shape,facing,metal,thread);
+      return {vertices,faces};
+    }
+    // Raised apron folds over the front seam. Mark each saddle stitch
+    // individually so the thread follows the turn around the toe.
+    const apron=(q,k,h)=>shape(1.012*q,1.762+.412*q*q+k,h*(1-.83*q**8));
+    sheet(32,[[-.119,.00025,33],[-.077,.0016,75],[-.02,.0026,122],[.021,.0022,99],[.057,.0007,40],[.093,.00042,87]],
+      (q,[k,h,l])=>[apron(q,k,h),shade(l)]);
+    for(let j=0;j<20;j++)sheet(1,[.102,.143],(v,k)=>
+      [apron(.916*((j+.5+.31*v)/10-1),k,.00091),[192,144,100]],thread);
+    // Saddle ends curve down to the quarters. The bit and its leather
+    // keepers share these pattern coordinates with the broad strap.
+    const saddle=(x,v,h)=>shape((1.31+.116*v)*x,3.08+.234*v-2.34*abs(x)**3,h*(1-.956*x**14));
+    sheet(30,[[-1,.0006,41],[-.94,.002,105],[-.79,.0025,84],[-.69,.0025,67],
+      [.31,.0029,91],[.81,.0024,86],[.946,.0022,108],[1,.0005,44]],
+      (q,[v,h,l])=>[saddle(q,v,h),shade(l-19*abs(q)**6)]);
+    const gold=[[88,51,24],[184,118,54],[249,221,159],[206,158,81],[134,89,45],[71,45,29],[88,51,24]];
+    for(const d of both){
+      sheet(5,[[-.46,.003,48],[-.39,.005,103],[0,.0055,89],[.39,.005,99],[.46,.003,42]],
+        (q,[v,h,l])=>[saddle(d*(.488+.111*q),v,h),shade(l)]);
+      sheet(14,gold.map((tone,i)=>[i*PI/3,tone]),(q,[a,tone])=>{
+        const x=d*(.313+(.114+.023*cos(a))*cos(q*PI));
+        const v=(.49+.102*cos(a))*sin(q*PI);
+        return [saddle(x,v,.0054+.00145*sin(a)),tone];
+      },metal);
+    }
+    sheet(12,gold.map((tone,i)=>[i*PI/3,tone]),(q,[a,tone])=>{
+      const w=.113*(1+.43*q**6+.48*(1-abs(q))**6);
+      return [saddle(.254*q,w*cos(a)+.033*q,.0065+.0018*sin(a)),tone];
+    },metal);
+    return {vertices,faces};
+  }
+
+  function laceUpper(sheet,shape,facing,metal,thread){
+    // A short toe cap with a doubled seam, curving into the welt.
+    const cap=(x,v,h)=>shape(1.22*x,2.004-1.789*x*x+v,h*(1-.81*x**12));
+    sheet(32,[[-.134,.0004,102],[-.089,.0018,121],[-.026,.0018,108],[0,.0006,46],[.066,.0003,84]],
+      (q,[v,h,l])=>[cap(q,v,h),[l+104,l+87,l+64]]);
+    for(let i=0;i<20;i++)sheet(1,[-.127,-.102],
+      (q,k)=>[cap(.91*((i+.5+.292*q)/10-1),k,.0017),[168,135,96]],thread);
+    // A padded tongue under two floating quarters. The eyelet flaps
+    // widen and settle against the last towards the outside of each shoe.
+    sheet(10,[[2.15,.0004,57],[2.32,.001,76],[2.68,.0013,79],[3.06,.0014,77],
+      [3.47,.0016,70],[3.85,.002,68],[3.95,.004,106],[4,.006,119]],(q,[k,h,l])=>{
+      const p=shape(q*(.364+.046*(k-2)),k,h);
+      const top=max(0,(k-3.5)*2);
+      p[1]+=(.006-.003*q**4)*top;p[2]+=.0034*top;
+      return [p,[l+103,l+85,l+65]];
+    });
+    const eye=(j,d)=>[d*(.345+.034*j),2.483+.342*j];
+    const brass=[[.086,.0023,[120,91,67]],[.074,.0036,[217,179,107]],
+      [.058,.0039,[244,220,171]],[.042,.0031,[99,64,37]],[.034,.002,[71,45,32]]];
+    for(const d of both){
+      sheet(18,[[0,.0014,54],[.029,.002,107],[.064,.0022,77],[.127,.0022,85],
+        [.212,.0022,86],[.323,.0022,87],[.452,.0022,88],[.59,.0022,86],
+        [.704,.0022,86],[.812,.0022,83],[.915,.0021,87],[.965,.0021,101],[1,.0007,63]],
+        (q,[v,h,l])=>{
+          const u=.5*(q+1),a=.18+.095*v+1.47*u;
+          const k=(2.215-1.98*u**1.56)*(1-v)+v*(3.982-.144*u);
+          return facing(d*a,k,h*(1-.73*u**14),l-8*u-17*max(0,1-13*u));
+        });
+      for(let j=0;j<4;j++){
+        const [a,v]=eye(j,d);
+        sheet(10,brass,(q,[r,h,c])=>[shape(a+r*cos(PI*q),v+1.04*r*sin(PI*q),h),c],metal);
+      }
+    }
+    // Alternate the raised and lowered crossings instead of drawing a
+    // single X on the vamp. The last pair disappears inside the knot.
+    const cord=[[-1,-.0003,[151,125,96]],[-.658,.0006,[239,216,185]],
+      [.17,.0008,[254,238,211]],[.77,.00055,[226,201,167]],[1,-.00047,[153,124,94]]];
+    function pass(from,to,lift){
+      sheet(10,cord,(q,[w,h,c])=>{
+        const u=(q+1)*.5,arch=1-q*q;
+        const a=from[0]+(to[0]-from[0])*u;
+        const k=from[1]+(to[1]-from[1])*u+.029*arch+w*.044;
+        return [shape(a,k,.0031+arch*lift+h),c];
+      });
+    }
+    pass(eye(0,-1),eye(0,1),.0014);
+    for(let j=0;j<3;j++)for(const d of both)
+      pass(eye(j,d),eye(j+1,-d),d===1?.0036:.0011);
+    for(const d of both)pass(eye(3,d),[0,3.716],.0039);
+    const knot=shape(0,3.76,.0079);
+    // Flat woven bows: two returning loops and two shorter tipped ends.
+    function ribbon(points,d,tip){
+      const end=points.length-1;
+      sheet(end*3,cord,(q,[w,h,c])=>{
+        const t=.5*(q+1)*end,[x,y,z]=curve(points,t);
+        const a=curve(points,max(0,t-.14)),b=curve(points,Math.min(end,t+.14));
+        const dx=b[0]-a[0],dz=b[2]-a[2],scale=.00232*w/Math.hypot(dx,dz);
+        return [[knot[0]+d*(x+scale*dz),knot[1]+y+h,knot[2]+z-scale*dx],tip&&t>end-.48?[182,143,96]:c];
+      });
+    }
+    for(const d of both){
+      ribbon([[0,0,0],[.009,.003,.001],[.02,.003,.001],[.028,.0004,.005],
+        [.026,-.002,.012],[.016,-.002,.009],[.006,.0017,.005],[0,-.001,0]],d);
+      ribbon([[0,0,0],[.009,.0005,-.003],[.016,-.004,-.009],[.023,-.009,-.016],
+        [.029,-.017+.0017*d,-.024+.004*d]],d,true);
+    }
+    sheet(8,[[-1,.0021],[0,.0034],[1,.0024]],(q,[u,r])=>
+      [[knot[0]+u*.0046,knot[1]+r*cos(q*PI),knot[2]+r*sin(q*PI)],q<0?[235,210,177]:[203,176,147]]);
+  }
+
   // Keep the heel and the forefoot contact patches used by footwork.js.
   // Let the welt turn up toward the toe and narrow below the inner arch.
   function flats(g,foot,roll,s){
-    const ink='#15141b',sole='#201e24',facing='#39343a';
+    const shoe=worn.shoes?.id,lace=shoe==='lace',closed=lace||shoe==='loafer';
+    const ink=lace?'#46332b':closed?'#211b1c':'#15141b',sole=lace?'#74523d':closed?'#302323':'#201e24';
+    const facing=lace?'#b38051':closed?'#5e3728':'#39343a';
     const curveLast=(u,v)=>{
       const arch=Math.exp(-((v-.34)**2)/.172);
       const taper=-.071*max(0,v)**5+.026*max(0,v)+.11*max(0,-v)**4;
@@ -1046,10 +1245,18 @@
       roll(p);
     };
     shell(foot,32,[[.008,.001,.001,ink,-.092],[.009,.046,.101,ink,-.084],
-      [.011,.049,.115,sole,-.068],[.014,.050,.122,'#26232a',-.06],
+      [.011,.049,.115,sole,-.068],[.014,.050,.122,lace?'#765038':'#26232a',-.06],
       [.0162,.050,.1225,facing,-.06],[.0178,.049,.122,ink,-.06],
-      [.020,.049,.122,'#353039',-.06]],soleShape);
+      [.020,.049,.122,lace?'#98704e':'#353039',-.06]],soleShape);
 
+    if(closed)closedUpper(foot,roll,s,curveLast,lace);
+    else bowUpper(foot,roll,s,curveLast);
+    shell(foot,16,[[.002,.031,.024,ink,.038],[.0055,.031,.024,sole,.038],
+      [.0068,.031,.024,lace?'#9c7757':'#413838',.038],[.008,.031,.024,ink,.038],
+      [.015,.031,.024,lace?'#745139':'#252129',.038],[.018,.0315,.0245,ink,.037],
+      [.0185,.022,.017,sole,.035],[.0186,.0001,.0001,sole,.034]],roll);
+  }
+  function bowUpper(foot,roll,s,curveLast){
     const leather=material(foot,'leather'),patent=material(foot,'patent');
     // Rounded box, flexible side wall, finished opening. Row positions
     // are sampled in cross section before applying pitch and terrain cant.
@@ -1159,12 +1366,140 @@
     const corners=[[0,.0695,-.114],[.0036,.069,-.117],[0,.066,-.123],[-.0036,.069,-.117]].map(toWorld);
     const enamel=['#8c8180','#655d60','#b8ae9d','#827b79'];
     for(let i=0;i<4;i++)leather.face(corners[i],pin,corners[(i+1)%4],null,enamel[i]);
-    shell(foot,16,[[.002,.031,.024,ink,.038],[.0055,.031,.024,sole,.038],
-      [.0068,.031,.024,'#413838',.038],[.008,.031,.024,ink,.038],
-      [.015,.031,.024,'#252129',.038],[.018,.0315,.0245,ink,.037],
-      [.0185,.022,.017,sole,.035],[.0186,.0001,.0001,sole,.034]],roll);
   }
-  function winterLeg(g,s,hip,knee,heel,yaw,foot,roll){
+  function pantYarn(taupe,light,u,v){
+    const r=taupe?Math.min(228,max(54,163*light)):Math.min(192,max(13,48*light));
+    return [r,r+(taupe?-24:17)+.375*u,r+(taupe?-46:36)+.375*v];
+  }
+
+  // A continuous trouser leg replaces both the shorts and the visible
+  // stocking. The turned hem closes onto the same ankle as the flats.
+  function trouserLeg(g,s,frame,fold,kind,taupe,hip,knee,heel,mate,yaw,roll){
+    // Use the nearest points of both articulated leg axes. This separator
+    // follows a crossing stride in depth instead of forcing both knees apart.
+    const mine=[hip,knee,heel],left=[],right=[];
+    const press=(x,r)=>x<=-r?0:x>=r?x:(x+r)**2/(4*r);
+    function closest(p,axis,q){
+      let best=Infinity;
+      for(let i=0;i<2;i++){
+        const a=axis[i],b=axis[i+1],x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2];
+        const u=p[0]-a[0],v=p[1]-a[1],w=p[2]-a[2];
+        const k=max(0,Math.min(1,(x*u+y*v+z*w)/(x*x+y*y+z*z)));
+        const d=(u-x*k)**2+(v-y*k)**2+(w-z*k)**2;
+        if(d<best){
+          best=d;q[0]=a[0]+x*k;q[1]=a[1]+y*k;q[2]=a[2]+z*k;
+        }
+      }
+      return best;
+    }
+    const up=[0,1.124,0];roll(up);
+    const U=up[0]*cos(yaw)-up[2]*sin(yaw),V=up[1]-.124,W=up[0]*sin(yaw)+up[2]*cos(yaw);
+    function fit(p,f,u,v,w,d,z){
+      if(f>1.6){
+        // Ease into the exact 47% shoe-frame blend used by the first
+        // stocking ring, so even a pivot cannot expose it through the cuff.
+        const a=[u*(w-.003*v),.124+(2-f)*.448,z+v*d];roll(a);
+        const k=.47*smooth((f-1.6)/.245);
+        p[0]+=k*(heel[0]+a[0]*cos(yaw)-a[2]*sin(yaw)-p[0]);
+        p[1]+=k*(heel[1]+a[1]-.124-p[1]);
+        p[2]+=k*(heel[2]+a[0]*sin(yaw)+a[2]*cos(yaw)-p[2]);
+        // On a fast reversal the heel rolls underneath the returning cuff.
+        const h=(p[0]-heel[0])*U+(p[1]-heel[1])*V+(p[2]-heel[2])*W;
+        const lift=press(.020-h,.008)*smooth((f-1.6)/.22);
+        p[0]+=U*lift;p[1]+=V*lift;p[2]+=W*lift;
+      }
+      const far=closest(p,mate,right);
+      if(far<.0169){
+        const near=closest(p,mine,left),x=left[0]-right[0],y=left[1]-right[1],z=left[2]-right[2];
+        const size=Math.sqrt(x*x+y*y+z*z)||1;
+        const shift=press(.003-.5*(far-near)/size,.006)/size;
+        p[0]+=x*shift;p[1]+=y*shift;p[2]+=z*shift;
+      }
+      return g.p(...p);
+    }
+    const kneeY=knee[1];
+    const circle=polar(32),n=circle.length;
+    const bell=x=>Math.exp(-x*x);
+    const smooth=x=>{x=Math.min(1,max(0,x));return x*x*(3-2*x)};
+    // RGB remains a useful diffuse colour in fallback renderers. The
+    // small fractional parts encode U, V for the close-up weave.
+    const ringColor=(v,i,f)=>pantYarn(taupe,v,i/n,(f+.06)/2.17);
+    let prev,shade;
+    function stitch(ring,tone){
+      tone.push([tone[0][0],tone[0][1]+.375,tone[0][2]]);
+      if(prev)for(let i=0;i<n;i++){
+        const j=(i+1)%n;
+        g.sink.add(prev[i],prev[j],ring[j],shade[i],shade[i+1],tone[i+1],kind);
+        g.sink.add(prev[i],ring[j],ring[i],shade[i],tone[i+1],tone[i],kind);
+      }
+      prev=ring;shade=tone;
+    }
+    for(const [f,w,d,z] of jersey){
+      if(f>1.845)break;
+      const step=smooth((f-.29)/.36),seat=1-step;
+      const knee=bell((f-1)/.23),shin=bell((f-1.43)/.21);
+      const ankle=smooth((f-1.41)/.38);
+      const space=taupe?.018:.011;
+      const lift=smooth((kneeY-.52)/.23)*(1-smooth((f-.85)/.38));
+      const ease=(space*step+.001*seat+knee*(taupe?.008:.005))*(1-.79*lift);
+      const point=frame([f,w+ease+.006*ankle,d+ease+.004*ankle,z]);
+      const ring=[],tone=[];
+      for(let i=0;i<n;i++){
+        const outer=i===(s>0?0:16);
+        // Concentrate the two neighbouring vertices at the topstitched
+        // outseam. Its narrow raised welt is part of the trouser leg.
+        const [x,y]=circle[i],edge=x*s>.97;
+        const u=edge&&!outer?s*.9982:x,v=edge&&!outer?Math.sign(y)*.06:y;
+        const side=u*s,inside=max(0,-side),face=max(0,-v),rear=max(0,v);
+        const seam=outer?.0021:edge?-.00045:0;
+        const bias=.044*side+.019*s;
+        const tuck=bell((f-1.011-bias)/.034)*(.23+.77*rear);
+        const lip=bell((f-1.063+.046*side)/.031)*(.32+.68*rear);
+        const saddle=bell((f-.91+.066*side)/.045)*max(0,side+.18);
+        const front=bell((f-1.119-.052*side)/.027)*face;
+        const diagonal=bell((f-.907+.082*side+.015*s)/.022)*face*max(0,.55+.60*side);
+        const ridge=bell((f-.956+.051*side+.018*s)/.032)*face*max(0,.49+.5*side);
+        const breakLine=bell((f-1.676+.026*side+.023*v)/.033)*(.6+.4*face);
+        const stack=bell((f-1.742-.038*side+.021*v)/.036);
+        const tension=.77+.43*fold;
+        const wrinkle=tension*(-.005*tuck+.005*lip+.004*saddle-.0046*front-.0044*diagonal+.0049*ridge)
+          +.0037*breakLine-.0026*stack;
+        const crease=taupe?face**32*step*(1-.87*knee):0;
+        const pad=wrinkle+seam*step+.004*crease-.004*inside*inside*seat
+          -(.70*ease+.0021)*inside**3*(1-.60*ankle)+.0016*shin*rear;
+        const p=point(u,v,pad);
+        p[0]+=s*(-.0038*knee+.0017*shin);
+        ring.push(fit(p,f,u,v,w+ease+.006*ankle+pad,d+ease+.004*ankle+pad,z));
+        const fade=step*(.18*face**4+.087*shin+.10*knee*face);
+        const light=.84+fade+.048*side-.18*inside**2-.09*rear-.19*seat
+          +.134*crease+wrinkle*64+(outer?(taupe?.083:.43)*step:edge?-.245*step:0);
+        tone.push(ringColor(light,i,f));
+      }
+      stitch(ring,tone);
+    }
+    // Keep the marker for the separate folded edge. Its outer roll, dark
+    // underside and inner return have real thickness even in silhouette.
+    g.sink.section?.(s<0?'rightShorts':'leftShorts');
+    const depth=taupe?.053:.047;
+    const cuff=taupe?
+      [[1.864,-.0004,.78],[1.871,-.001,.57],[1.876,.0008,.96],[1.894,.0009,.96],
+       [1.916,.0005,.91],[1.921,-.001,.65],[1.918,-.004,.44],[1.907,-.006,.37],[1.905,.030-depth,.46]]:
+      [[1.853,-.001,.61],[1.858,.002,1.13],[1.864,.003,1.53],[1.875,.003,1.36],
+       [1.918,.0028,1.34],[1.924,.002,1.62],[1.928,-.0007,.87],[1.922,-.005,.4],[1.909,.030-depth,.43]];
+    for(const [f,pad,shade] of cuff){
+      const ring=[],tone=[];
+      for(let i=0;i<n;i++){
+        const [u,v]=circle[i],side=u*s;
+        const bias=.004*v+.003*side+.003*sin(5*v+.4*s);
+        const edge=frame([f+bias,depth+pad,depth+pad+.004,.002]);
+        ring.push(fit(edge(u,v),f+bias,u,v,depth+pad,depth+pad+.004,.002));
+        tone.push(ringColor(shade*(.964+.072*side-.067*v),i,f));
+      }
+      stitch(ring,tone);
+    }
+    return [prev,shade];
+  }
+  function winterLeg(g,s,hip,knee,heel,yaw,foot,roll,mate){
     const U=knee.map((v,i)=>v-hip[i]),V=heel.map((v,i)=>v-knee[i]);
     const bend=1-(U[0]*V[0]+U[1]*V[1]+U[2]*V[2])/(.452*.448);
     const joint=.182+.079*bend,side=.15*sin(yaw);
@@ -1186,74 +1521,79 @@
     }
     const n=32,circle=polar(n);
     let prev,shade;
+    const pants=worn.pants?.id,taupe=pants==='taupe',long=taupe||pants==='denim';
     const cloth=material(g,'jersey');
     const bell=x=>Math.exp(-x*x);
     const fold=Math.min(1,bend*.92);
-    for(const station of jersey){
-      const [f,,,,light]=station,point=frame(station),ring=[],tone=[];
-      const patella=bell((f-.984)/.064),thigh=bell((f-.81)/.123);
-      const outerHead=bell((f-1.28)/.105),innerHead=bell((f-1.351)/.128);
-      const tibia=bell((f-1.38)/.274);
-      // Follow a subtle inward line from hip to knee and ease away again
-      // toward the ankle. The inner and outer heads peak at different levels.
-      const align=-.012*bell((f-.935)/.34)+.0018*outerHead-.0009*innerHead;
-      const ankle=bell((f-1.894)/.028);
-      for(let i=0;i<n;i++){
-        const [u,v]=circle[i],outer=u*s,inside=max(0,-outer),outside=max(0,outer);
-        const post=max(0,v),front=max(0,-v);
-        const hollow=bell((f-1.021-.031*outer)/.036)*post*post;
-        const crease=bell((f-.988-.033*outer)/.013)*post;
-        const fan=bell((f-1.061+.039*outer)/.014)*post;
-        const turn=bell((f-1.863-.02*outer-.009*v)/.012);
-        const taper=inside*inside*thigh;
-        const muscle=innerHead*inside*inside+outerHead*outside*outside;
-        const shin=tibia*max(0,.24*outer-.971*v)**7;
-        const pad=.0053*taper+.0032*muscle+.0033*patella*front**4+.0016*shin
-          -(.0019+.0035*fold)*hollow+(.0004+.00185*fold)*(crease+fan)+.0012*turn+.0007*ankle;
-        const p=point(u,v,pad);p[0]+=s*align;
-        ring.push(g.p(...p));
-        // The yarn is opaque. Fold shadows narrow under tension, leaving
-        // a soft penumbra under the coat and on the medial side of the calf.
-        const ridge=max(0,.512*outer-.86*v);
-        const gray=light+8*ridge*ridge+3*shin+3*patella*front+3*muscle
-          -13*inside*inside-4*post-(7+11*fold)*hollow-(1.5+7*fold)*(crease+fan)
-          -5*turn+2*ankle-4*bell((outer+.72)/.066)*post-9*bell((f-.48)/.071);
-        // The two sub-byte differences encode a continuous, seam-split UV.
-        // Ordinary RGB consumers still read a neutral gray (within 0.375).
-        tone.push([gray,gray+.375*i/n,gray+.375*(f+.06)/2.17]);
+    if(long){
+      [prev,shade]=trouserLeg(g,s,frame,fold,cloth.kind,taupe,hip,knee,heel,mate,yaw,roll);
+    }else{
+      for(const station of jersey){
+        const [f,,,,light]=station,point=frame(station),ring=[],tone=[];
+        const patella=bell((f-.984)/.064),thigh=bell((f-.81)/.123);
+        const outerHead=bell((f-1.28)/.105),innerHead=bell((f-1.351)/.128);
+        const tibia=bell((f-1.38)/.274);
+        // Follow a subtle inward line from hip to knee and ease away again
+        // toward the ankle. The inner and outer heads peak at different levels.
+        const align=-.012*bell((f-.935)/.34)+.0018*outerHead-.0009*innerHead;
+        const ankle=bell((f-1.894)/.028);
+        for(let i=0;i<n;i++){
+          const [u,v]=circle[i],outer=u*s,inside=max(0,-outer),outside=max(0,outer);
+          const post=max(0,v),front=max(0,-v);
+          const hollow=bell((f-1.021-.031*outer)/.036)*post*post;
+          const crease=bell((f-.988-.033*outer)/.013)*post;
+          const fan=bell((f-1.061+.039*outer)/.014)*post;
+          const turn=bell((f-1.863-.02*outer-.009*v)/.012);
+          const taper=inside*inside*thigh;
+          const muscle=innerHead*inside*inside+outerHead*outside*outside;
+          const shin=tibia*max(0,.24*outer-.971*v)**7;
+          const pad=.0053*taper+.0032*muscle+.0033*patella*front**4+.0016*shin
+            -(.0019+.0035*fold)*hollow+(.0004+.00185*fold)*(crease+fan)+.0012*turn+.0007*ankle;
+          const p=point(u,v,pad);p[0]+=s*align;
+          ring.push(g.p(...p));
+          // The yarn is opaque. Fold shadows narrow under tension, leaving
+          // a soft penumbra under the coat and on the medial side of the calf.
+          const ridge=max(0,.512*outer-.86*v);
+          const gray=light+8*ridge*ridge+3*shin+3*patella*front+3*muscle
+            -13*inside*inside-4*post-(7+11*fold)*hollow-(1.5+7*fold)*(crease+fan)
+            -5*turn+2*ankle-4*bell((outer+.72)/.066)*post-9*bell((f-.48)/.071);
+          // The two sub-byte differences encode a continuous, seam-split UV.
+          // Ordinary RGB consumers still read a neutral gray (within 0.375).
+          tone.push([gray,gray+.375*i/n,gray+.375*(f+.06)/2.17]);
+        }
+        tone.push([tone[0][0],tone[0][0]+.375,tone[0][2]]);
+        if(prev)for(let i=0;i<n;i++){
+          const j=(i+1)%n;
+          g.sink.add(prev[i],prev[j],ring[j],shade[i],shade[i+1],tone[i+1],cloth.kind);
+          g.sink.add(prev[i],ring[j],ring[i],shade[i],tone[i+1],tone[i],cloth.kind);
+        }
+        prev=ring;shade=tone;
       }
-      tone.push([tone[0][0],tone[0][0]+.375,tone[0][2]]);
-      if(prev)for(let i=0;i<n;i++){
-        const j=(i+1)%n;
-        g.sink.add(prev[i],prev[j],ring[j],shade[i],shade[i+1],tone[i+1],cloth.kind);
-        g.sink.add(prev[i],ring[j],ring[i],shade[i],tone[i+1],tone[i],cloth.kind);
+      // Two softly tailored shorts legs sit over the opaque layer. The
+      // outseam is a little shorter and the inturned hem casts a fine shadow.
+      g.sink.section?.(s<0?'rightShorts':'leftShorts');
+      let last,dyed;
+      for(const [f,w,d,z,gain] of [
+        [-.048,.073,.091,0,.35],[.065,.081,.103,.002,.46],[.165,.085,.105,.004,.48],
+        [.285,.086,.104,.005,.54],[.35,.086,.102,.004,.61],[.388,.086,.101,.004,.60],
+        [.423,.087,.1,.004,.53],[.432,.087,.1,.004,.38],[.455,.087,.1,.004,.61],
+        [.461,.085,.098,.004,.27],[.462,.076,.089,.004,.12]
+      ]){
+        const coords=[],value=[];
+        for(let j=0;j<n;j++){
+          const [u,v]=circle[j],side=s*u,turn=side*.032*f+.026*f*v;
+          const wave=(.0017*cos(j*PI*.25)+.0013*sin(.71*j+f))*(max(0,side)+.3);
+          const ix=side<0?max(.003,-side*.005):0;
+          const point=frame([f-turn,w-ix,d,z]);
+          const p=point(u,v,wave);p[0]-=.0017*s;
+          coords.push(g.p(...p));value.push(gain+.11*side-.096*v+.07*cos(.57*j));
+        }
+        if(last)for(let i=0;i<n;i++){
+          const j=(i+1)%n;
+          g.wash(last[i],last[j],coords[j],coords[i],'#12131d','#323341',dyed[i],dyed[j],value[j],value[i]);
+        }
+        last=coords;dyed=value;
       }
-      prev=ring;shade=tone;
-    }
-    // Two softly tailored shorts legs sit over the opaque layer. The
-    // outseam is a little shorter and the inturned hem casts a fine shadow.
-    g.sink.section?.(s<0?'rightShorts':'leftShorts');
-    let last,dyed;
-    for(const [f,w,d,z,gain] of [
-      [-.048,.073,.091,0,.35],[.065,.081,.103,.002,.46],[.165,.085,.105,.004,.48],
-      [.285,.086,.104,.005,.54],[.35,.086,.102,.004,.61],[.388,.086,.101,.004,.60],
-      [.423,.087,.1,.004,.53],[.432,.087,.1,.004,.38],[.455,.087,.1,.004,.61],
-      [.461,.085,.098,.004,.27],[.462,.076,.089,.004,.12]
-    ]){
-      const coords=[],value=[];
-      for(let j=0;j<n;j++){
-        const [u,v]=circle[j],side=s*u,turn=side*.032*f+.026*f*v;
-        const wave=(.0017*cos(j*PI*.25)+.0013*sin(.71*j+f))*(max(0,side)+.3);
-        const ix=side<0?max(.003,-side*.005):0;
-        const point=frame([f-turn,w-ix,d,z]);
-        const p=point(u,v,wave);p[0]-=.0017*s;
-        coords.push(g.p(...p));value.push(gain+.11*side-.096*v+.07*cos(.57*j));
-      }
-      if(last)for(let i=0;i<n;i++){
-        const j=(i+1)%n;
-        g.wash(last[i],last[j],coords[j],coords[i],'#12131d','#323341',dyed[i],dyed[j],value[j],value[i]);
-      }
-      last=coords;dyed=value;
     }
     // "Boot" is kept as the motion tools' anatomical footwear marker.
     // Continue the stocking onto the instep in the tilted shoe frame.
@@ -1283,9 +1623,12 @@
         // Pressure at the topline darkens only the last few millimetres.
         const grey=106+6*max(0,-v)-8*max(0,-s*u)+4.5*sin(PI*t)-22*t**6;
         const course=instep?.957+.039*t:.919+.0076*k;
-        tone.push([grey,grey+.375*i/n,grey+.375*course]);
+        if(long){
+          const w=(grey/106)*(.72+.28*Math.min(1,k*.36));
+          tone.push(pantYarn(taupe,w,i/n,course));
+        }else tone.push([grey,grey+.375*i/n,grey+.375*course]);
       }
-      tone.push([tone[0][0],tone[0][0]+.375,tone[0][2]]);
+      tone.push([tone[0][0],tone[0][1]+.375,tone[0][2]]);
       for(let i=0;i<n;i++){
         const j=(i+1)%n;
         g.sink.add(prev[i],prev[j],ring[j],shade[i],shade[i+1],tone[i+1],cloth.kind);

@@ -346,6 +346,40 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         c*=1.-.094*smoothstep(.59,.97,edge);
         float glow=smoothstep(.145,.68,nl+.35*n.y)*(.43+.57*vis);
         c+=vec3(.133,.092,.069)*glow*(.69*rim+.31*smoothstep(.42,.9,edge)+.25*slope);
+      }else if(m==17&&abs(color.g-color.r)>.018){
+        // The two twills use fixed dye offsets. Their fractional parts
+        // carry a continuous pattern through knee bend and ankle roll.
+        float jeans=step(color.r,color.g);
+        vec2 dye=mix(vec2(-24.,-46.),vec2(17.,36.),jeans);
+        vec2 uv=((color.gb-color.rr)*255.-dye)/.375;
+        vec2 yarn=uv*vec2(123.,342.);
+        float footprint=max(length(dFdx(yarn)),length(dFdy(yarn)));
+        float detail=1.-smoothstep(.52,2.7,footprint);
+        float angle=uv.x*6.2831853;
+        vec2 around=vec2(cos(angle),sin(angle));
+        float front=max(0.,-around.y);
+        float leg=uv.y*2.17-.06;
+        float sock=smoothstep(.908,.928,uv.y);
+        vec2 twill=mat2(.82,-.572,.572,.82)*yarn;
+        float warp=noiseAt(twill*vec2(1.8,.44))-.5;
+        float weft=noiseAt(yarn*1.43)-.5;
+        float grain=noiseAt(yarn*.41)-.5;
+        float pills=warp*.066+weft*.046+grain*.028;
+        float fabric=pills*(.18+.82*detail)*(1.-.76*sock);
+        fabric+=.014*cos(6.2831853*twill.x)*(1.-smoothstep(.31,.68,footprint));
+        float wash=noiseAt(uv*vec2(11.6,24.4));
+        float knee=1.-smoothstep(.028,.224,abs(leg-.962+.036*around.x));
+        float wear=jeans*front*front*(.14+.86*knee)*(.62+.60*wash);
+        float fold=color.r*255./mix(163.,48.,jeans);
+        float sun=smoothstep(-.53,.69,nl+.17*top)*(.49+.51*vis);
+        float shade=smoothstep(-.16,.12,nl+.32*(fold-.84)+.17*(vis-1.));
+        vec3 light=mix(vec3(.77,.815,.926),vec3(1.159,1.099,1.017),.64*sun+.19*shade+.15*top);
+        vec3 base=mix(vec3(.626,.516,.395),vec3(.163,.23,.303),jeans)*fold;
+        base+=vec3(.105,.109,.105)*wear;
+        base=mix(base,mix(vec3(.278,.214,.198),vec3(.122,.149,.197),jeans)*fold,sock);
+        c=(base+fabric*(.78+.22*sun))*light;
+        c*=1.-.143*smoothstep(.49,.96,edge);
+        c+=vec3(.095,.067,.046)*rim*(.39+.61*sun);
       }else if(m==17){
         // Heathered charcoal. The yarn coordinates, in the two fractional
         // channel differences, follow the knee through flexion and rotation.

@@ -1,4 +1,4 @@
-# 星铃物语 · 雪晴 | 晴岚
+# 星铃物语 · 雪晴 | 冬笺
 
 [在白桦湾看她浅笑](https://jiangzheyi1234-star.github.io/Winter-Wonderland/?view=portrait&scene=lake)　·　[开始旅程](https://jiangzheyi1234-star.github.io/Winter-Wonderland/)　·　[看她抬头望雪](https://jiangzheyi1234-star.github.io/Winter-Wonderland/?view=portrait)
 
@@ -6,11 +6,22 @@
 
 角色、建筑和近景均为实时三维模型。三张原创远山绘景由内置图像生成工具生成，原图、提示词及封装方法见 [绘景记录](studio/paintings/PROMPTS.md)。
 
-## 晴岚 · 随身衣橱
+## 冬笺 · 换装模式
 
-[直接试穿](https://jiangzheyi1234-star.github.io/Winter-Wonderland/?view=outfit&look=pocket)　·　[试跑、跳跃和展翼](https://jiangzheyi1234-star.github.io/Winter-Wonderland/?view=motion)
+[打开换装衣橱](https://jiangzheyi1234-star.github.io/Winter-Wonderland/?view=wardrobe)　·　[插袋试穿](https://jiangzheyi1234-star.github.io/Winter-Wonderland/?view=wardrobe&look=pocket)　·　[试跑、跳跃和展翼](https://jiangzheyi1234-star.github.io/Winter-Wonderland/?view=motion)
 
-在冒险中点右上角的衣架或按 **I**，可在原地更换外套与围巾。想看正面和搭配细节时，点「湖畔全身试穿」。退出后回到原来的冒险地点。轻点面板外只会收起衣橱。
+进入换装模式，点一件单品即可试穿，其他部位保持原样。四个部位能自由搭出 **54 种组合**。
+
+| 部位 | 款式 |
+| --- | --- |
+| 外套 | 灰呢偏襟、杏白双排 |
+| 裤装 | 灰绒打底、靛蓝牛仔、卡其锥裤 |
+| 鞋履 | 蝴蝶结鞋、栗棕乐福、奶白系带 |
+| 围巾 | 酒红、湖蓝、不戴 |
+
+点「看鞋」时可以直接换鞋和裤子，比较鞋面和裤脚。拖动画面可环视，滚轮或双指缩放。点「全身」看整体比例。
+
+在冒险中点右上角的衣架或按 **I**，可在原地换装。点「湖畔全身试穿」看正面，退出后回到原来的冒险地点。轻点面板外可收起衣橱。
 
 ### 试穿与画质
 
@@ -18,13 +29,13 @@
 
 全身穿搭里点「插袋」，或打开 `?view=outfit&look=pocket`。袖口、腕部和袋唇随两件大衣各自的袋口定位。拖动旋转时保留姿势。站姿里的手肘与掌指分时跟随重心，衣身侧面的阴影根据弯曲后的袖子位置计算。围巾下端沿风向轻微退捻。
 
-在探索指南的画面精细度旁可检查版本名「晴岚」。自动模式会在持续卡顿时降低分辨率，恢复流畅后提高分辨率。反复卡顿会延后再次尝试。手动选择「高清」或「流畅」时保持所选模式。单文件和网站的渲染逻辑相同，网站用 WebP 远山图，单文件使用 PNG。
+在探索指南的画面精细度旁可检查版本名「冬笺」。自动模式会在持续卡顿时降低分辨率，恢复流畅后提高分辨率。反复卡顿会延后再次尝试。手动选择「高清」或「流畅」时保持所选模式。单文件和网站的渲染逻辑相同，网站用 WebP 远山图，单文件使用 PNG。
 
 ### 换装与动作
 
-湖岸穿搭和动作练习左上角都有「衣橱」。进入冒险后可在菜单选择「全身穿搭」，换好衣服按「退出」返回原位置。灰呢偏襟与杏白双排使用不同的衣长、袖量、口袋、翻领和扣子布局，围巾可选酒红长款、湖蓝短款或不戴。选择自动存入 `starbell.wardrobe.1`，与冒险进度分开。离线单文件的存储范围取决于浏览器，各文件可能各自记忆。
+湖岸穿搭和动作练习左上角都有「衣橱」。进入冒险后可在菜单选择「换装模式」，换好衣服按「退出」返回原位置。灰呢偏襟与杏白双排使用不同的衣长、袖量、口袋、翻领和扣子布局，围巾可选酒红长款、湖蓝短款或不戴。选择自动存入 `starbell.wardrobe.1`，与冒险进度分开。旧存档保留原来的外套和围巾，裤装和鞋履默认沿用灰绒打底和蝴蝶结鞋。离线单文件的存储范围取决于浏览器，各文件可能各自记忆。
 
-`journey/traveler.js` 中的 `snowWardrobe` 管理服装选项。添加相近版型时，可沿用肩部和手腕的定位、衣身分片、衣领以及袖口的接触约束。版型变化较大时，需要重新适配网格和动作。两款分别读取 `journey/wool-cache.js` 和 `journey/oat-cache.js`。两款大衣的低分辨率布料网格独立跟随同一组运动输入。切换大衣只选择当前帧的对应结果，保留速度和运动相位。浏览器没有加载任意第三方衣服的接口。
+`journey/traveler.js` 中的 `snowWardrobe` 管理服装选项。添加相近版型时，可沿用肩部和手腕的定位、衣身分片、衣领以及袖口的接触约束。版型变化较大时，需要重新适配网格和动作。两款分别读取 `journey/wool-cache.js` 和 `journey/oat-cache.js`。两款大衣的低分辨率布料网格独立跟随同一组运动输入。切换大衣只选择当前帧的对应结果，保留速度和运动相位。长裤根据膝盖弯曲、两腿间距和脚踝姿态收放，牛仔和卡其有各自的裤型与织纹。三双鞋共用脚跟和前掌着地点，鞋面按款式单独建模。浏览器没有加载任意第三方衣服的接口。
 
 为了减少站姿手腕的折角，内袖在接近腕骨前就开始转向。手掌的旋转和手指松紧随呼吸和重心微变，向步行及展翼过渡时淡出。提包继续用包柄位置反求肘腕，避免双手脱离提柄。
 
@@ -32,6 +43,8 @@
 node test/render-tier.cjs
 node test/coat-switch.cjs
 node test/quick-dress.cjs
+node test/mix-and-match.cjs
+node test/pocket.cjs --all --samples 2
 node test/wardrobe-sweep.cjs --source . --detail both --fps 60,120 --strict
 node test/pocket.cjs --samples 8
 node test/pocket.cjs --flat
@@ -67,7 +80,7 @@ node test/wool-body.cjs
 
 ## 湖岸穿搭
 
-直接打开 `星铃物语-晴岚-穿搭.html`，或在本地网页地址后加 `?view=outfit`。默认从全身站姿开始。点「迎风」或使用 `?view=outfit&look=balance` 切换到提包姿势。这时，她向一侧倾身，用一只脚支撑，双手提包。呼吸时胸廓微微起伏，悬脚和下巴错开一点时间跟随重心变化。她从远处看回镜头，笑意加深，再移开视线看雪。鞋跟和前掌顺着湖边坡面着地。点「背侧」后切到「无风」，可查看发尾和巾尾静止后的垂向。再次切换可恢复湖风。开启减少动态效果时不显示风力开关。点「鞋袜」可转动镜头观察灰色连裤袜、鞋口和蝴蝶结。也可直接使用 `?view=outfit&look=shoes`。
+直接打开 `星铃物语-冬笺-穿搭.html`，或在本地网页地址后加 `?view=outfit`。默认从全身站姿开始。点「迎风」或使用 `?view=outfit&look=balance` 切换到提包姿势。这时，她向一侧倾身，用一只脚支撑，双手提包。呼吸时胸廓微微起伏，悬脚和下巴错开一点时间跟随重心变化。她从远处看回镜头，笑意加深，再移开视线看雪。鞋跟和前掌顺着湖边坡面着地。点「背侧」后切到「无风」，可查看发尾和巾尾静止后的垂向。再次切换可恢复湖风。开启减少动态效果时不显示风力开关。点「鞋袜」可转动镜头观察灰色连裤袜、鞋口和蝴蝶结。也可直接使用 `?view=outfit&look=shoes`。
 
 拖动转动镜头，用滚轮或两指缩放。按 **P** 隐藏或恢复界面，触屏上点空白处可恢复。按 **Esc** 离开机位，或移动以回到探索。拍照时的地点、朝向和单脚姿势不写入冒险存档。黑色手提包仅出现在迎风姿势中。
 
@@ -75,9 +88,9 @@ node test/wool-body.cjs
 - 双手取自同一套 VRoid 基础网格。每只手用 15 个指节变换控制弯曲、张开和拇指对握，手腕边界跟随内袖。来源见 [模型说明](THIRD_PARTY_NOTICES.md)。
 - 实机中的髋部、胸廓和头颈分别调整转角与起伏，头发与围巾各自跟随运动。可在 [Blender 迎风工程](studio/posed/README.md) 里分开查看肩、袖、手指、提带和包身。
 
-## 晴岚动作练习
+## 冬笺动作练习
 
-直接打开离线版 `星铃物语-晴岚-动作练习.html`，或在本地网页地址后加 `?view=motion`。这个入口独立于探索存档。上方的公开站链接指向已发布的版本。
+直接打开离线版 `星铃物语-冬笺-动作练习.html`，或在本地网页地址后加 `?view=motion`。这个入口独立于探索存档。上方的公开站链接指向已发布的版本。
 
 - 点「跳跃」或按空格看一次站跳。点「跑跳」从湖面标记点开始一段助跑、起跳和急停。
 - 点「展翼」从后面观察挂点、羽翼和围巾。可先点「半速」再选动作。
@@ -103,7 +116,7 @@ node test/wool-body.cjs
 
 ## 游玩
 
-在支持 WebGL 2 的 Chrome 或 Edge 中打开 `星铃物语-晴岚-冒险.html` 即可离线游玩。按 V 进入人物近景，再按 V 或移动返回探索。如果拿到的是源码，按下方方法生成单文件，或直接打开源码中的 `index.html`，保持它与 `journey` 文件夹相邻。首次进入从白桦湾开始，已有存档则恢复上次位置。
+在支持 WebGL 2 的 Chrome 或 Edge 中打开 `星铃物语-冬笺-冒险.html` 即可离线游玩。按 V 进入人物近景，再按 V 或移动返回探索。如果拿到的是源码，按下方方法生成单文件，或直接打开源码中的 `index.html`，保持它与 `journey` 文件夹相邻。首次进入从白桦湾开始，已有存档则恢复上次位置。
 
 | 操作 | 键盘与鼠标 |
 | --- | --- |
@@ -135,9 +148,10 @@ node test/wool-body.cjs
 python export-offline.py
 python export-offline.py --portrait Portrait.html
 python export-offline.py --lake 星铃物语-湖风.html
-python export-offline.py --motion 星铃物语-晴岚-动作练习.html
-python export-offline.py --outfit 星铃物语-晴岚-穿搭.html
-python export-offline.py --pocket 星铃物语-晴岚-插袋.html
+python export-offline.py --wardrobe 星铃物语-冬笺-换装.html
+python export-offline.py --motion 星铃物语-冬笺-动作练习.html
+python export-offline.py --outfit 星铃物语-冬笺-穿搭.html
+python export-offline.py --pocket 星铃物语-冬笺-插袋.html
 python install-castle.py
 python -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
@@ -221,7 +235,7 @@ node verify-winter-scene.cjs
 
 ```powershell
 python install-castle.py
-python export-offline.py --outfit 星铃物语-晴岚-穿搭.html
+python export-offline.py --outfit 星铃物语-冬笺-穿搭.html
 node test/site-parity.cjs --native --repeat --out winter-visual-report/desktop
 node test/site-parity.cjs --native --mobile --control --out winter-visual-report/phone
 node test/site-parity.cjs --detail light --control --out winter-visual-report/software

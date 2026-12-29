@@ -1,9 +1,9 @@
 'use strict';
-// node test/pocket.cjs [--source .] [--samples 8] [--fps 120] [--flat]
-// All wardrobe combinations, both LODs. Read the actual renderer buffers.
+// node test/pocket.cjs [--source .] [--samples 8] [--fps 120] [--flat] [--all]
+// Use --all to include each pair of trousers and shoes, both LODs. Read the actual renderer buffers.
 const assert=require('node:assert/strict'),path=require('node:path');
 const {values:o}=require('node:util').parseArgs({options:{
-  source:{type:'string',default:path.resolve(__dirname,'..')},flat:{type:'boolean'},
+  source:{type:'string',default:path.resolve(__dirname,'..')},flat:{type:'boolean'},all:{type:'boolean'},
   samples:{type:'string',default:'4'},fps:{type:'string',default:'120'}
 }});
 const root=path.resolve(o.source),samples=+o.samples,fps=+o.fps;
@@ -59,9 +59,9 @@ function foot(start,end){
   ground=min(ground,low);gap=max(gap,low);
   assert(low>.0005&&low<.0011,label+' shoe '+mm(low)+' mm');
 }
-function check(p,t,coat,scarf,detail,pocket){
-  label=[coat,scarf,detail?'fine':'low',t].join('/');
-  snowWardrobe.wear({coat,scarf});g.reset();
+function check(p,t,outfit,detail,pocket){
+  label=[...Object.values(outfit),detail?'fine':'low',t].join('/');
+  snowWardrobe.wear(outfit);g.reset();
   const camera={pocket,footing};
   drawTraveler(g.local(0,.003,0),p.phase,p.move,t,0,false,0,{...p,detail,camera});
   ({data,surface}=g.build());
@@ -107,7 +107,10 @@ for(let i=0;i<samples;i++){
   for(;tick<Math.round(t*fps);tick++){
     ctrl.step(1/fps,{});actor.tick(1/fps,{walk:0,run:0});motion.tick(1/fps);
   }
-  for(const {id:coat} of snowWardrobe.items.coat)for(const {id:scarf} of snowWardrobe.items.scarf)
-    for(const detail of [true,false])check(p,t,coat,scarf,detail,i%2?true:1);
+  const items=snowWardrobe.items;
+  for(const {id:coat} of items.coat)for(const {id:scarf} of items.scarf)
+    for(const {id:pants} of o.all?items.pants:items.pants.slice(0,1))
+      for(const {id:shoes} of o.all?items.shoes:items.shoes.slice(0,1))
+        for(const detail of [true,false])check(p,t,{coat,pants,shoes,scarf},detail,i%2?true:1);
 }
 console.log(JSON.stringify({poses,fps,samples,footing,groundMm:[mm(ground),mm(gap)],weltVertexMm:[mm(nearest),mm(widest)]}));
