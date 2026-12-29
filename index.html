@@ -81,9 +81,10 @@
   <div id="closet" hidden>
    <button id="closetToggle" aria-expanded="false" aria-controls="closetPanel">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.8 6a2.4 2.4 0 1 1 3.6 2.1c-.9.53-1.4.95-1.4 2v.82M12 11l9.3 5.65c.94.57.6 2.15-.57 2.15H3.27c-1.17 0-1.51-1.58-.57-2.15Z"/></svg>
-    换装衣橱<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 5.5 7 10l4.5-4.5"/></svg>
+    <span id="closetCaption">换装衣橱</span><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 5.5 7 10l4.5-4.5"/></svg>
    </button>
    <section id="closetPanel" aria-label="衣橱" hidden>
+    <div role="group" aria-labelledby="styleLabel"><span id="styleLabel">套装</span><div id="styleItems"></div></div>
     <div role="group" aria-labelledby="coatLabel"><span id="coatLabel">外套</span><div id="coatItems"></div></div>
     <div role="group" aria-labelledby="pantsLabel"><span id="pantsLabel">裤装</span><div id="pantsItems"></div></div>
     <div role="group" aria-labelledby="shoesLabel"><span id="shoesLabel">鞋履</span><div id="shoesItems"></div></div>

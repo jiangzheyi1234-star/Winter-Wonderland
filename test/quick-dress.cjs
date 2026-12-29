@@ -61,7 +61,32 @@ async function verify(browser,touch){
     await pick('#leaveLook');assert(await see('#quickDress')&&!await see('#closetPanel'));
     await page.reload({waitUntil:'load',timeout:50000});await ready();
     assert.deepEqual(await outfit(),{coat:'oat',pants:'denim',shoes:'lace',scarf:'fjord'});
-    assert.deepEqual(errors,[]);console.log(tag,'in-place wear, fitting, reload passed');
+    const saved=await outfit();
+    const preview=new URL(base);
+    preview.search='?view=wardrobe&style=cocoa';
+    await page.goto(preview.href,{waitUntil:'load',timeout:50000});await ready();
+    const cocoa={coat:'flight',pants:'wide',shoes:'chelsea',scarf:'none'};
+    const stored=()=>page.evaluate(k=>JSON.parse(localStorage.getItem(k)),save);
+    assert.deepEqual(await outfit(),cocoa);
+    assert.deepEqual(await stored(),saved,'opening a look wrote to wardrobe storage');
+    await check();await shot('preview');
+    await pick('#leaveLook');
+    assert.deepEqual(await outfit(),saved,'leaving a preview lost the previous outfit');
+    await pick('#quickDress');
+    await pick('[data-style=berry]');
+    assert.deepEqual(await outfit(),{coat:'ash',pants:'tights',shoes:'bow',scarf:'berry'});
+    await pick('[data-style=lake]');
+    assert.deepEqual(await outfit(),{coat:'oat',pants:'denim',shoes:'loafer',scarf:'fjord'});
+    await pick('[data-style=cocoa]');
+    assert.deepEqual(await outfit(),cocoa);assert.deepEqual(await stored(),cocoa);
+    await pick('[data-shoes=bow]');
+    assert.deepEqual(await outfit(),{...cocoa,shoes:'bow'});
+    assert.equal(await page.locator('[data-style][aria-pressed=true]').count(),0);
+    await pick('[data-shoes=chelsea]');
+    assert.equal(await page.locator('[data-style=cocoa]').getAttribute('aria-pressed'),'true');
+    await page.goto(base,{waitUntil:'load',timeout:50000});await ready();
+    assert.deepEqual(await outfit(),cocoa);
+    assert.deepEqual(errors,[]);console.log(tag,'in-place wear, fitting, preview, looks and reload passed');
   }catch(e){await shot('failure');console.error(errors);throw e}
   finally{await page.close()}
 }

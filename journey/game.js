@@ -262,6 +262,7 @@
     if(rig.outfit){
       motion?.setWindScale(1);
       $('stillAir').setAttribute('aria-pressed','false');
+      if(beforePreview){clothes.wear(beforePreview);beforePreview=null;syncClothes()}
       delete rig.outfit;
       $('outfitBar').hidden=true;
       showCloset(false);closet.hidden=true;
@@ -314,7 +315,15 @@
   const closet=$('closet'),drawer=$('closetPanel'),toggle=$('closetToggle');
   const clothes=window.snowWardrobe,keyClothes='starbell.wardrobe.1';
   const quick=$('quickDress'),tryAtLake=$('tryAtLake');
-  const options=[];
+  // A look is simply four ordinary choices. The next click can replace
+  // any one of them. Opening a shared preview never rewrites a saved set.
+  const styles=[
+    ['cocoa','焦糖奶油',{coat:'flight',pants:'wide',shoes:'chelsea',scarf:'none'}],
+    ['lake','湖蓝学院',{coat:'oat',pants:'denim',shoes:'loafer',scarf:'fjord'}],
+    ['berry','灰呢酒红',{coat:'ash',pants:'tights',shoes:'bow',scarf:'berry'}]
+  ];
+  const options=[],presets=[];
+  let beforePreview=null;
   function showCloset(open){
     const travel=!rig.outfit&&!(rehearsal&&sideSaved);
     if(travel)closet.hidden=!open;
@@ -330,7 +339,11 @@
     const set=clothes.current();
     for(const {button,part,id} of options)
       button.setAttribute('aria-pressed',String(id===set[part]));
-    let note=body.classList.contains('quick-dress')?'点选即穿，搭配自动保存':rehearsal?'可试跑和展翼':'拖动环视 · 点选即穿';
+    for(const {button,pieces} of presets)
+      button.setAttribute('aria-pressed',String(Object.keys(pieces).every(k=>set[k]===pieces[k])));
+    if(store)beforePreview=null;
+    $('closetCaption').textContent=beforePreview?'试穿预览':'换装衣橱';
+    let note=beforePreview?'预览中 · 点选套装或单品即可保存':body.classList.contains('quick-dress')?'点选即穿，搭配自动保存':rehearsal?'可试跑和展翼':'拖动环视 · 点选即穿';
     if(store)try{
       localStorage.setItem(keyClothes,JSON.stringify(set));
       note='已记住这套搭配';
@@ -338,6 +351,20 @@
     $('fittingNote').textContent=note;
   }
   try{clothes.wear(JSON.parse(localStorage.getItem(keyClothes)))}catch{}
+  for(const [id,name,pieces] of styles){
+    const button=document.createElement('button');
+    button.type='button';button.dataset.style=id;
+    button.title=Object.entries(pieces).map(([part,slug])=>clothes.items[part].find(v=>v.id===slug).title).join(' · ');
+    button.append(document.createTextNode(name));
+    button.onclick=e=>{
+      if(e.detail)button.blur();
+      clothes.wear(pieces);
+      if(['shoes','close'].includes(rig.outfit?.view))chooseLook('front');
+      syncClothes(true);wake();
+    };
+    $('styleItems').append(button);
+    presets.push({button,pieces});
+  }
   for(const [part,list] of Object.entries(clothes.items)){
     for(const {id,title,swatch} of list){
       const button=document.createElement('button');
@@ -471,8 +498,10 @@
     const footFocal=min((h-lower)*(3.13+1.58*t),available*4.65);
     const focal=highFocal+(footFocal-highFocal)*low;
     const pan=panBase+(portrait?0:(lateral-64*extra)*.5*dist/focal);
+    // A steep downward camera shift magnifies the crown on small phones.
+    const shift=inset*h*.5-max(0,inset-.34)*68*(1-low);
     return {x:p.x-dist*s-pan*c,y:p.y+eye,z:p.z+dist*c-pan*s,
-      yaw,pitch:atan2(aim-eye,dist)-atan2(inset*h*.5,focal),focal,
+      yaw,pitch:atan2(aim-eye,dist)-atan2(shift,focal),focal,
       macro:.23+.77*t,outfit:true,outfitZoom:t,balance,pocket:!!rig.outfit.pocket,footing:rig.outfit.footing};
   }
   $('outfit').onclick=()=>{outfit();if(rig.outfit)showCloset(true)};
@@ -1150,6 +1179,14 @@
     const look=query.get('look')??document.documentElement.dataset.look;
     outfit(look==='shoes'||look==='pocket'?look:look==='balance');
     if(launch==='wardrobe'&&rig.outfit){
+      const preview=styles.find(([id])=>id===query.get('style'));
+      if(preview){
+        const saved=clothes.current();
+        if(Object.keys(saved).some(part=>saved[part]!==preview[2][part])){
+          beforePreview=saved;
+          clothes.wear(preview[2]);
+        }
+      }
       showCloset(true);
       rig.outfit.drawer=1;
     }

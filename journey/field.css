@@ -319,48 +319,56 @@ body.portrait-mode nav{opacity:1;pointer-events:auto}
 #closetToggle svg:last-child{width:14px;height:14px;opacity:.8}
 #closetToggle[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
 #closetPanel{
-  width:clamp(276px,23vw,334px);margin-top:10px;padding:16px;border:1px solid #fff4de72;
+  width:clamp(308px,24.5vw,364px);margin-top:10px;padding:14px;border:1px solid #fff4de72;
   border-radius:22px;box-shadow:0 12px 35px #13233438;
-  background:linear-gradient(143deg,#23354bf2,#233044e8);backdrop-filter:blur(18px)
+  background:linear-gradient(145deg,#243244f2,#282634f1);backdrop-filter:blur(18px)
 }
-#closetPanel [role=group]+[role=group]{margin-top:12px}
+#closetPanel [role=group]+[role=group]{margin-top:9px}
 #closetPanel span{
   display:flex;align-items:center;gap:10px;margin:0 1px 6px;font-size:13px;
   line-height:18px;letter-spacing:.15em;color:#f5f0e8
 }
 #closetPanel span::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,#dbcda068,#fff1)}
-#closetPanel [role=group]>div{display:flex;gap:7px}
+#closetPanel [role=group]>div{display:flex;gap:5px}
 #closetPanel button{
   position:relative;flex:1;min-width:0;flex-direction:column;gap:2px;
-  color:#26364b;background:linear-gradient(145deg,#e7ebecd9,#bdcad8df);
-  border:1px solid #edf4ff99;box-shadow:inset 0 1px #fff4;border-radius:13px;
-  height:clamp(64px,10.9vh,92px);font-size:13px;font-weight:530;line-height:1.2;white-space:nowrap
+  color:#313642;background:#e3e2e1;
+  border:1px solid #fff5;box-shadow:none;border-radius:9px;
+  height:clamp(53px,9.8vh,89px);font-size:13px;font-weight:530;line-height:1.2;white-space:nowrap
 }
 #closetPanel button svg{
-  display:block;width:clamp(39px,7.1vh,64px);height:clamp(39px,7.1vh,64px);
+  display:block;width:clamp(30px,6.25vh,60px);height:clamp(30px,6.25vh,60px);
   opacity:.92;filter:drop-shadow(0 2px 1px #13233225)
 }
 #closetPanel button:hover{background-color:#faebce;color:#192e48}
 #closetPanel button[aria-pressed=true]{
-  background:linear-gradient(145deg,#fff7e5,#ffe5c4);color:#472d2e;
-  border-color:#ffdda0;box-shadow:0 0 0 2px #ffc98566,inset 0 0 0 1px #fff6e9
+  background:#fff0d8;color:#542f29;
+  border-color:#f1bf85;box-shadow:inset 0 0 0 1px #d59862
 }
 #closetPanel button[aria-pressed=true] svg{opacity:1}
 #closetPanel button[aria-pressed=true]::after{
-  content:"";position:absolute;right:6px;top:5px;width:14px;height:14px;border-radius:50%;
+  content:"";position:absolute;right:3px;top:3px;width:12px;height:12px;border-radius:50%;
   background:#634338 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath fill='none' stroke='%23ffeccd' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' d='M3.5 7l2.2 2.3 4.8-5'/%3E%3C/svg%3E") center / 100%
 }
-#fittingNote{margin:13px 2px 0;color:#dae2ee;font-size:12px;text-align:center;letter-spacing:.06em}
+#closetPanel #styleItems button{
+  height:32px;font-size:13px;letter-spacing:.06em;color:#f9f3ed;
+  background:#ffffff0c;border-color:#fff4;border-radius:16px
+}
+#closetPanel #styleItems button::after{display:none}
+#closetPanel #styleItems button[aria-pressed=true]{background:#f2d6b4;color:#432924;border-color:transparent;box-shadow:none}
+#closetPanel #styleItems button:hover{border-color:#ffdbac}
+#closetPanel #styleLabel{color:#ffe2be}
+#fittingNote{margin:10px 2px 0;color:#dae2ee;font-size:12px;text-align:center;letter-spacing:.06em}
 #closetPanel #tryAtLake{width:100%;height:36px;margin-top:10px;color:#f4deb8;background:#c6d6ef16}
 @media(max-width:920px),(max-height:600px){
   #closet{left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top))}
   #hud #closetToggle{font-size:14px;min-height:39px;padding:0 12px;gap:5px}
   #closetToggle svg:first-child{width:19px}
-  #closetPanel{width:248px;padding:11px;border-radius:17px}
+  #closetPanel{width:275px;padding:11px;border-radius:17px}
   #closetPanel button{font-size:12px}
 }
 @media(max-aspect-ratio:1/1),(max-height:585px),(max-width:775px){
-  #closetPanel{width:clamp(285px,38vw,345px);padding:11px 12px;border-radius:17px}
+  #closetPanel{width:clamp(300px,38vw,345px);padding:10px;border-radius:17px}
   #closetPanel [role=group]{display:grid;grid-template-columns:39px auto;align-items:center}
   #closetPanel [role=group]+[role=group]{margin-top:6px}
   #closetPanel [role=group]>div{gap:5px}
@@ -368,7 +376,10 @@ body.portrait-mode nav{opacity:1;pointer-events:auto}
   #closetPanel span::after,#fittingNote,#closetPanel button[aria-pressed=true]::after{display:none}
   #closetPanel button{height:38px;gap:3px;flex-direction:row;font-size:12px;border-radius:10px}
   #closetPanel button svg{width:23px;height:23px;flex-shrink:0}
-  #closetPanel button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #ffcf85}
+  #closetPanel button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #d59862}
+  #closetPanel :is(#shoesItems,#pantsItems) button{font-size:12px;gap:1px}
+  #closetPanel :is(#shoesItems,#pantsItems) svg{width:19px;height:21px}
+  #closetPanel #styleItems button{font-size:12px;height:30px;letter-spacing:0}
 }
 @media(max-aspect-ratio:1/1){
   #closetPanel{
@@ -379,6 +390,9 @@ body.portrait-mode nav{opacity:1;pointer-events:auto}
   #closetPanel button svg{width:clamp(22px,7vw,31px);height:clamp(22px,7vw,31px)}
   .rehearsal.tracking #closetPanel{bottom:auto;top:calc(var(--top) + 92px)}
 }
+@media(max-aspect-ratio:1/1) and (max-width:384px), (min-aspect-ratio:1.001/1) and (max-height:585px), (min-aspect-ratio:1.001/1) and (max-width:775px){
+  #closetPanel :is(#shoesItems,#pantsItems) svg{display:none}
+}
 @media(max-aspect-ratio:1/1) and (max-width:355px){
   #closetPanel{padding:9px}
   #closetPanel [role=group]{grid-template-columns:33px auto}
@@ -387,16 +401,17 @@ body.portrait-mode nav{opacity:1;pointer-events:auto}
 }
 @media(min-aspect-ratio:1.001/1) and (max-height:585px),
        (min-aspect-ratio:1.001/1) and (max-width:775px){
-  #closetPanel{width:min(241px,40vw);padding:8px;margin-top:7px}
+  #closetPanel{width:min(258px,42vw);padding:8px;margin-top:7px}
   #closetPanel [role=group]{display:block}
   #closetPanel span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   #closetPanel button{height:35px}
   #closetPanel button svg{width:18px;height:18px}
 }
 @media(min-aspect-ratio:1.001/1) and (max-width:587px){
-  #closetPanel{width:192px}
+  #closetPanel{width:min(222px,45vw);padding:6px}
   #closetPanel button svg{display:none}
-  #closetPanel button{font-size:11px}
+  #closetPanel [role=group]>div{gap:3px}
+  #closetPanel button,#closetPanel :is(#shoesItems,#pantsItems) button{font-size:11px}
 }
 .outfit-mode #hud>:not(#outfitBar):not(#closet),.outfit-mode #vignette,.outfit-mode #notice{display:none!important}
 #outfitBar{
@@ -453,6 +468,7 @@ body.portrait-mode nav{opacity:1;pointer-events:auto}
 }
 @media(min-aspect-ratio:1.001/1) and (max-height:410px){
   .quick-dress #closetPanel{padding:5px 7px}
+  .quick-dress #closetPanel #styleItems button{height:clamp(23px,7.7vh,31px)}
   .quick-dress #closetPanel [role=group]+[role=group]{margin-top:3px}
   .quick-dress #closetPanel button{height:clamp(23px,7.7vh,31px)}
   .quick-dress #closetPanel #tryAtLake{margin-top:3px;height:clamp(23px,7.7vh,31px)}

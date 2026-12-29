@@ -10,13 +10,17 @@
 
 [打开换装衣橱](https://jiangzheyi1234-star.github.io/Winter-Wonderland/?view=wardrobe)　·　[插袋试穿](https://jiangzheyi1234-star.github.io/Winter-Wonderland/?view=wardrobe&look=pocket)　·　[试跑、跳跃和展翼](https://jiangzheyi1234-star.github.io/Winter-Wonderland/?view=motion)
 
-进入换装模式，点一件单品即可试穿，其他部位保持原样。四个部位能自由搭出 **54 种组合**。
+进入换装模式，点一件单品即可试穿，其他部位保持原样。四个部位能自由搭出 **144 种组合**。试穿套装后还可以单独换裤子、鞋或围巾。
+
+[焦糖奶油](https://jiangzheyi1234-star.github.io/Winter-Wonderland/?view=wardrobe&style=cocoa)　·　[湖蓝学院](https://jiangzheyi1234-star.github.io/Winter-Wonderland/?view=wardrobe&style=lake)　·　[灰呢酒红](https://jiangzheyi1234-star.github.io/Winter-Wonderland/?view=wardrobe&style=berry)
+
+打开套装链接先预览。点套装名或任一单品即可保存。预览时直接退出会恢复自己的穿搭。
 
 | 部位 | 款式 |
 | --- | --- |
-| 外套 | 灰呢偏襟、杏白双排 |
-| 裤装 | 灰绒打底、靛蓝牛仔、卡其锥裤 |
-| 鞋履 | 蝴蝶结鞋、栗棕乐福、奶白系带 |
+| 外套 | 灰呢偏襟、杏白双排、焦糖夹克 |
+| 裤装 | 灰绒打底、靛蓝牛仔、卡其锥裤、奶油阔腿 |
+| 鞋履 | 蝴蝶结鞋、栗棕乐福、奶白系带、切尔西靴 |
 | 围巾 | 酒红、湖蓝、不戴 |
 
 点「看鞋」时可以直接换鞋和裤子，比较鞋面和裤脚。拖动画面可环视，滚轮或双指缩放。点「全身」看整体比例。
@@ -35,7 +39,15 @@
 
 湖岸穿搭和动作练习左上角都有「衣橱」。进入冒险后可在菜单选择「换装模式」，换好衣服按「退出」返回原位置。灰呢偏襟与杏白双排使用不同的衣长、袖量、口袋、翻领和扣子布局，围巾可选酒红长款、湖蓝短款或不戴。选择自动存入 `starbell.wardrobe.1`，与冒险进度分开。旧存档保留原来的外套和围巾，裤装和鞋履默认沿用灰绒打底和蝴蝶结鞋。离线单文件的存储范围取决于浏览器，各文件可能各自记忆。
 
-`journey/traveler.js` 中的 `snowWardrobe` 管理服装选项。添加相近版型时，可沿用肩部和手腕的定位、衣身分片、衣领以及袖口的接触约束。版型变化较大时，需要重新适配网格和动作。两款分别读取 `journey/wool-cache.js` 和 `journey/oat-cache.js`。两款大衣的低分辨率布料网格独立跟随同一组运动输入。切换大衣只选择当前帧的对应结果，保留速度和运动相位。长裤根据膝盖弯曲、两腿间距和脚踝姿态收放，牛仔和卡其有各自的裤型与织纹。三双鞋共用脚跟和前掌着地点，鞋面按款式单独建模。浏览器没有加载任意第三方衣服的接口。
+`journey/traveler.js` 中的 `snowWardrobe` 管理服装选项。添加相近版型时，可沿用肩部和手腕的定位、衣身分片、衣领以及袖口的接触约束。版型变化较大时，需要重新适配网格和动作。两款分别读取 `journey/wool-cache.js` 和 `journey/oat-cache.js`。两款大衣的低分辨率布料网格独立跟随同一组运动输入。切换大衣只选择当前帧的对应结果，保留速度和运动相位。长裤根据膝盖弯曲、两腿间距和脚踝姿态收放，牛仔和卡其有各自的裤型与织纹。四双鞋共用脚跟和前掌着地点，鞋面按款式单独建模。短夹克复用原有羊毛大衣的动态输入，改用独立的收口、领口和口袋轮廓。浏览器没有加载任意第三方衣服的接口。
+
+### 换装时怎样处理交叠
+
+- 每帧先算同一套身体动作和脚底接触点。裤管跟随髋、膝、踝，鞋面跟随脚掌滚动。阔腿裤用另一只脚的前掌和脚跟位置校正内侧裤脚，抬脚和转向时仍保留裤口余量。
+- 每次换装时由 `resolveLayers` 根据款式确定哪些部位需要衔接。短夹克露出的腰部使用所选裤装的材质。围巾覆盖内领时省去内领。穿打底裤和短靴时，在靴口之内终止袜面，直接连接两侧边环。穿长裤和短靴时改用短靴筒并接在内折的裤口。
+- 做新款时，要提供轮廓、材质和接缝。检查站立、插袋、抬腿、跑跳和极限转身，尤其是腰、袖、袜口与靴口。不同体型、任意外部服装文件的自动重拓扑不在当前支持范围内。
+
+共用动作参考了 [Epic 模块化角色](https://dev.epicgames.com/documentation/unreal-engine/working-with-modular-characters-in-unreal-engine?lang=en-US)，覆盖和边界处理参考了 [Roblox 的分层服装指南](https://create.roblox.com/docs/avatar/layered-accessories/caging-best-practices)。靴内袜面的裁切参考了 [Character Creator 的内层网格隐藏](https://manual.reallusion.com/character-creator-4/Content/ENU/4.0/08_Cloth/How_to_Show_Hide_Inner_Meshes.htm)。游戏使用自己的 WebGL 网格和局部贴合规则。
 
 为了减少站姿手腕的折角，内袖在接近腕骨前就开始转向。手掌的旋转和手指松紧随呼吸和重心微变，向步行及展翼过渡时淡出。提包继续用包柄位置反求肘腕，避免双手脱离提柄。
 

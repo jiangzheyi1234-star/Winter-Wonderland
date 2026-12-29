@@ -314,9 +314,12 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         // Brushed double-face melton. Both coordinates are attached to
         // the pattern pieces, so the granular fibre never swims over a fold.
         vec2 code=(color.gb-color.rr)*255.;
-        float ivory=1.-step(-5.,code.x);
-        vec2 uv=(code-mix(vec2(3.,10.),vec2(-15.,-32.),ivory))/.375;
-        float shade=color.r-ivory*(88./255.);
+        float hide=1.-step(-42.,code.x);
+        float pile=(1.-step(-21.,code.x))-hide;
+        float ivory=1.-step(-5.,code.x)-pile-hide;
+        vec2 offset=vec2(3.,10.)+ivory*vec2(-18.,-42.)+hide*vec2(-61.,-97.)+pile*vec2(-30.,-66.);
+        vec2 uv=(code-offset)/.375;
+        float shade=color.r-(ivory*88.+hide*54.+pile*109.)/255.;
         vec2 nap=uv*vec2(271.,198.);
         float footprint=max(length(dFdx(nap)),length(dFdy(nap)));
         float fibres=noiseAt(nap)*.47+noiseAt(nap.yx*2.22)*.29+noiseAt(nap*.41)*.24;
@@ -335,6 +338,13 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         float slope=smoothstep(.25,.84,n.y);
         vec3 dye=mix(vec3(.784,.794,.833),vec3(1.156,1.11,1.062),sun*.57+.262*cut+.113*top+.054*slope);
         vec3 base=mix(vec3(shade,shade+.009,shade+.016),vec3(.877,.807,.724)*pow(max(.01,shade/.411),.83),ivory);
+        if(hide>.5){
+          base=vec3(.647,.389,.249)*pow(max(.02,shade/.411),.97);
+          base+=vec3(.061,.043,.032)*pow(max(0.,dot(reflect(-v,n),vec3(-.31,.82,-.473))),11.);
+        }else if(pile>.5){
+          base=vec3(.900,.814,.680)*pow(max(.02,shade/.411),.89);
+          p+=(noiseAt(nap*.20)-.5)*.093+(noiseAt(nap*.47)-.5)*.053;
+        }
         // Brushed wool: a soft band on grazing shoulders, cooler reflected
         // snow on the underside. Keep the facing plane matte even at sunset.
         float velvet=pow(clamp(edge,0.,1.),2.7)*smoothstep(-.35,.66,key+.22*fold);
@@ -346,6 +356,24 @@ window.adventureRenderer = function adventureRenderer(canvas, force2d) {
         c*=1.-.094*smoothstep(.59,.97,edge);
         float glow=smoothstep(.145,.68,nl+.35*n.y)*(.43+.57*vis);
         c+=vec3(.133,.092,.069)*glow*(.69*rim+.31*smoothstep(.42,.9,edge)+.25*slope);
+      }else if(m==17&&color.r-color.g>.027&&color.r-color.g<.055){
+        // Ivory worsted serge. The press line has a narrow light ridge
+        // with a cooler, broader falloff on its inner face.
+        vec2 uv=((color.gb-color.rr)*255.+vec2(10.,27.))/.375;
+        float side=cos(uv.x*6.2831853),front=-sin(uv.x*6.2831853);
+        vec2 grain=uv*vec2(139.,287.);
+        float aa=max(length(dFdx(grain)),length(dFdy(grain)));
+        float nap=(noiseAt(grain*vec2(1.4,.37))-.5)*.041+(noiseAt(grain*.37)-.5)*.023;
+        float sun=smoothstep(-.52,.72,nl+.19*top)*(.78+.22*vis);
+        float gain=color.r*255./225.;
+        float flare=smoothstep(.15,.38,uv.y)*(1.-smoothstep(.913,.941,uv.y));
+        float press=(exp(-abs(side)*51.)-.82*exp(-abs(side-.1)*14.))*max(front,0.)*flare;
+        float sock=smoothstep(.927,.944,uv.y)*(1.-smoothstep(.47,.74,gain));
+        vec3 shade=mix(vec3(.92,.868,.856),vec3(1.102,1.032,.947),sun);
+        vec3 wool=mix(vec3(.992,.948,.88),vec3(.47,.414,.396),sock);
+        c=(wool*gain+nap*(1.-smoothstep(.27,2.25,aa))+.087*press)*shade;
+        c*=1.-.118*smoothstep(.56,.97,edge);
+        c+=vec3(.055,.045,.032)*rim*(.38+.62*sun);
       }else if(m==17&&abs(color.g-color.r)>.018){
         // The two twills use fixed dye offsets. Their fractional parts
         // carry a continuous pattern through knee bend and ankle roll.

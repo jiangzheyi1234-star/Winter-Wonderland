@@ -68,10 +68,30 @@ window.garmentIcon=(()=>{
       line('M12 19Q24 26 43 23M18 31L15 42',lit,2)+line('M16 41L30 44M15 44L30 47M38 41L49 39','#e5c292',1.7)+
       line('M15 47L13 52M19 48L17 54M23 49L21 55M27 50L25 56M30 50L29 56M39 46L40 51M44 45L45 50M48 44L49 49',dark,2.5);
   }
+  function flight(){
+    const leather='#a16342',dark='#603d33',shear='#fff1d8';
+    return path('M22 13Q6 13 4 39L6 48L15 50L19 35L17 49L47 49L45 35L49 50L58 48L60 39Q58 13 42 13Z',leather,dark,1.4)+
+      path('M20 20Q14 35 16 45L19 44M45 25L47 44L49 45M18 43Q32 48 46 43L46 49H18Z','#804a35')+
+      path('M19 10Q32 6 45 10L41 22L32 28L22 19Z',dark,dark)+
+      path('M19 10Q30 13 32 26L20 22L16 18ZM45 10Q34 13 32 26L44 22L48 18ZM4 43L16 46L14 52L3 49ZM48 46L60 43L61 49L50 52ZM17 46Q32 50 47 46L47 53L17 53Z',shear,dark)+
+      line('M32 26V48M24 34L19 41M40 34L45 41',dark,2)+line('M31 26V47M23 34L18 41M39 35L44 42','#ffd49b')+dot(33,29,1.5,'#deaf67');
+  }
+  function wide(){
+    return path('M19 6H45L49 17L54 56L35 58L32 25L29 58L10 56L15 17Z','#f7edda','#796254',1.5)+
+      path('M28 13L23 57H29L32 25L35 57H39L34 13ZM44 12L50 56H54L49 17Z','#d5c2a9')+
+      line('M18 12H46M19 14L15 22M45 14L49 22M32 12V21L29 23M24 14L19 56M40 14L44 56M10 53L28 55M36 55L54 53','#ad9681',1.1)+dot(32,9,1.4,'#795849');
+  }
+  function chelsea(){
+    return path('M31 8V16L30 29Q24 37 9 41C4 42 2 45 4 49L21 55L42 48L46 52L58 48L58 32L55 13Z','#382e30','#181724',1.3)+
+      path('M4 46Q11 54 26 50L58 40L58 49L46 54L44 49L24 57Q8 58 4 51Z','#211922','#1c161c')+
+      path('M41 14L51 15L52 31Q48 37 42 32Z','#211b25','#5f4a43')+
+      line('M31 11H55M56 15L56 7H52V13M11 43Q21 39 25 40M30 30Q37 32 38 38M5 47Q14 55 26 51L57 41','#88685a',1.5);
+  }
   return id=>{
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
     svg.setAttribute('viewBox','0 0 64 64');svg.setAttribute('aria-hidden','true');
     svg.innerHTML=id==='none'?'<circle cx="32" cy="32" r="18" fill="none" stroke="currentColor" stroke-width="3"/>'+line('M19 45L45 19','currentColor',3)
+      :id==='flight'?flight():id==='wide'?wide():id==='chelsea'?chelsea()
       :id==='berry'||id==='fjord'?scarf(id==='fjord')
       :id==='ash'||id==='oat'?coat(id==='oat')
       :['bow','loafer','lace'].includes(id)?shoe(id):pants(id);
